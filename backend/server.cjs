@@ -949,8 +949,9 @@ app.get("/api/staff/students", authenticateToken, async (req, res) => {
   }
 });
 
-// SPA fallback for React frontend (serve built dist/index.html)
-app.get("*", (req, res, next) => {
+// SPA fallback for React frontend (Express v5 compatible)
+app.use((req, res, next) => {
+  if (req.method !== "GET") return next();
   if (req.path.startsWith("/api/") || req.path.startsWith("/uploads/")) {
     return next();
   }
