@@ -1,6 +1,152 @@
 import { useState } from "react";
 
-const API_BASE = "http://localhost:5000";
+const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const API_BASE = ENV_ORIGIN || "";
+
+export const INU_CAMPUS_KNOWLEDGE = `
+እንጅባራ ዩኒቨርሲቲ (Injibara University) - ዝርዝር የግቢ መረጃ እና መመሪያዎች:
+1. ጠቅላላ መረጃ:
+- በአማራ ብሔራዊ ክልላዊ መንግሥት፣ በአዊ ብሔረሰብ አስተዳደር ዞን ዋና ከተማ በሆነችው እንጅባራ (ከመሀል ከተማ በስተደቡብ 2-3 ኪ.ሜ ርቀት በአዲስ አበባ - ባህር ዳር ዋና መንገድ ዳር) ይገኛል።
+- በ2007 ዓ.ም (2015 እ.ኤ.አ.) የተመሰረተ 4ኛ ትውልድ ዩኒቨርሲቲ ሲሆን በ2010 ዓ.ም መደበኛ ትምህርት ጀመረ።
+- መሪ ቃል (Motto): "Explore Your Potential!" (አቅምዎን ይፈትሹ / ይጠቀሙ!)
+- P.O. Box: 40, እንጅባራ, ኢትዮጵያ | Website: www.inu.edu.et
+
+2. መግቢያ በሮች (4 ዋና መግቢያ በሮች) እና የመግቢያ/መውጫ ሰዓት:
+- በአጠቃላይ 4 ዋና መግቢያ በሮች አሉ፦
+  * ዋናው በር (Main Gate): በሰሜን አቅጣጫ ይገኛል — መደበኛ ተማሪዎችን ያስተናግዳል።
+  * አቡነ ገ/መንፈስ ቅዱስ በር: በምዕራብ አቅጣጫ ይገኛል — መደበኛ ተማሪዎችን ያስተናግዳል።
+  * የኪዳነ ምህረት በር: በምስራቅ አቅጣጫ ይገኛል — መደበኛ ተማሪዎችን ያስተናግዳል።
+  * ሎጅ በር (Lodge Gate): ከመደበኛ ተማሪዎች ውጪ የኤክስቴንሽን (Extension) እና የስታፍ አባላትን የሚያስተናግድ በር ነው።
+- የግቢ መግቢያ እና መውጫ ሰዓት: መደበኛ ተማሪዎች ከጠዋት 12:00 ሰዓት እስከ ምሽት 12:00 ሰዓት መውጣትና መግባት ይችላሉ።
+
+3. ዶርሚተሪዎች፣ የልብስ ማጠቢያ እና ሊስትሮ:
+- 8 የወንዶች ዶርሚተሪ እና 5 የሴቶች ዶርሚተሪ አሉ።
+- 4 የልብስ ማጠቢያ ህንጻዎች አሉ (2 የሴት፣ 2 የወንድ)፤ ከመካከላቸው 1ዱ ከወንዶች ዶርሚተሪ መሃል በህንጻ 205 እና 203 መሃል (ከህንጻ 208 ቁጥር ከፍ ብሎ) ይገኛል።
+- በሴቶች እና በወንዶች ዶርሚተሪ መካከል አንድ ሊስትሮ አለ።
+
+4. ላውንቾች፣ ቁርስ ቤቶች እና ካፊ (Cafeteria):
+- 2 መደበኛ የተማሪ ላውንቾች አሉ፦
+  * ቴዲ ላውንች: በህንጻ 201፣ 203 እና 2010 የወንዶች ተማሪ ዶርሚተሪ መሃል ይገኛል።
+  * 2ኛው ላውንች: በመሠራት ላይ ካለው አዳራሽ ፊት ለፊት ማለትም በመማሪያ ክላስ እና በክሊኒክ መሃል ይገኛል።
+- ትንንሽ ቁርስ ቤቶችም ይገኛሉ።
+- 2 ካፊዎች (Cafeterias): ከዋናው አደባባይ ፊት ለፊት በሰሜን አቅጣጫ ይገኛሉ።
+- የካፊ አገልግሎት ሰዓት: ቁርስ 1:00 እስከ 2:30፣ ምሳ 5:30 እስከ 7:30፣ እራት 10:30 እስከ 12:30 ክፍት ነው።
+
+5. ክሊኒክ፣ ቤተ-መጻሕፍት (Library) እና ላብራቶሪዎች:
+- የተማሪ ክሊኒክ: ከላይብረሪ በስተደቡብ ይገኛል። 1ኛ ፎቅ ላይ ሱቅ እና የሴቶችና የወንዶች የውበት ሳሎን ይገኛል። ክሊኒኩ 2:00፣ 6:00 እንዲሁም 8:00 እስከ 11:00 አገልግሎት ይሰጣል፤ ለድንገተኛ 24 ሰዓት ክፍት ነው።
+- ቤተ-መጻሕፍት (Library): ከክሊኒኩ በስተሰሜን አቅጣጫ ይገኛል። በውስጡ የማስተርስ እና የኮምፒውተር ክፍል አለው። ከጥዋት 2:00 እስከ ንጋት 10:00 ክፍት ነው።
+- ላብራቶሪዎች: አብዛኞቹ ዲፓርትመንቶች የራሳቸው ላብራቶሪ አላቸው፤ ተማሪዎች ከ18 ሰዓት በላይ ይጠቀማሉ።
+
+6. መማሪያ ክላሶች፣ ዋና አስተዳደር፣ የመምህራን ቢሮዎች፣ ፓርኪንግ እና ATM:
+- 4 መማሪያ ክላሶች: ሁሉም ከአስተዳደር ህንጻ ጀርባ ማለትም በምስራቅ-ሰሜን አቅጣጫ ላይ ይገኛሉ።
+- ዋና አስተዳደር: ከሚሠራው አዳራሽ ጎን በምስራቅ ላይ ሲገኝ 4ኛ ፎቅ ላይ መለስተኛ የመሰብሰቢያ አዳራሽ አለው።
+- የመምህራን ቢሮዎች፣ ፓርኪንግ እና የመኪና ማጠቢያ: ከጎኑ የመምህራን ቢሮዎች የያዙ 2 ህንጻዎች በኪዳነ ምህረት መውጫ አሉ፤ በዚሁ አቅጣጫ ፓርኪንግ አገልግሎት እና ትንሽ ከፍ ብሎ የመኪና ማጠቢያ አለ።
+- ATM አገልግሎት: ከላይብረሪ ፊት ለፊት እና ከሬጅስትራር ህንጻ በስተምስራቅ በሚገኘው ICT ህንጻ መሬት ላይ ይገኛል።
+
+7. የተማሪዎች ህግ እና መመሪያዎች (Code of Conduct):
+- መታወቂያ (ID Card) መያዝ እና ለጥበቃ ማሳየት ግዴታ ነው።
+- ቢያንስ 85% የክፍል ክትትል (Attendance) ያስፈልጋል፤ በፈተና ማጭበርበር (Cheating/Plagiarism) እስከ መባረር ያስቀጣል።
+- በዶርም ውስጥ ምግብ ማብሰል፣ ማሞቂያ/Stove መጠቀም፣ ድምፅ መጨመር፣ ያለ ፈቃድ ክፍል መቀየር እና እንግዳ ማስገባት የተከለከለ ነው።
+- የካፌ ዕቃዎችን (ሳህን፣ ማንኪያ፣ ኩባያ) ይዞ መውጣት የተከለከለ ነው።
+- አልኮል፣ ጫት፣ ሲጋራ፣ አደንዛዥ ዕፅ፣ ስለት/ጦር መሣሪያ እና በብሔር/ሃይማኖት/ጾታ/ፖለቲካ ግጭት መቀስቀስ ፍጹም የተከለከለ ነው።
+`;
+
+function getLocalCampusAnswer(question, isAm) {
+  const q = question.toLowerCase();
+
+  // Gates & entry/exit hours
+  if (
+    q.includes("በር") ||
+    q.includes("gate") ||
+    q.includes("ኪዳነ") ||
+    q.includes("አቡነ") ||
+    q.includes("ሎጅ") ||
+    q.includes("lodge") ||
+    q.includes("መውጫ") ||
+    q.includes("መግቢያ")
+  ) {
+    return isAm
+      ? "እንጅባራ ዩኒቨርሲቲ 4 ዋና መግቢያ በሮች አሉት፦\n• ዋናው በር (Main Gate)፦ በሰሜን አቅጣጫ (ለመደበኛ ተማሪዎች)\n• አቡነ ገ/መንፈስ ቅዱስ በር፦ በምዕራብ አቅጣጫ (ለመደበኛ ተማሪዎች)\n• የኪዳነ ምህረት በር፦ በምስራቅ አቅጣጫ (ለመደበኛ ተማሪዎች)\n• ሎጅ በር (Lodge Gate)፦ ከመደበኛ ተማሪዎች ውጪ የኤክስቴንሽን እና የስታፍ አባላትን ያስተናግዳል።\n• የመግቢያ/መውጫ ሰዓት፦ መደበኛ ተማሪዎች ከጠዋት 12:00 እስከ ምሽት 12:00 መውጣትና መግባት ይችላሉ።"
+      : "Injibara University has 4 main gates:\n• Main Gate (North) – Regular students\n• Abune Gebre Menfes Kidus Gate (West) – Regular students\n• Kidane Mihret Gate (East) – Regular students\n• Lodge Gate – Extension students & Staff only.\n• Gate Hours: Regular students can enter/exit from 12:00 AM (Morning) to 12:00 PM (Evening) local time.";
+  }
+
+  // Cafeteria & Lounges
+  if (
+    q.includes("ካፊ") ||
+    q.includes("cafe") ||
+    q.includes("cafeteria") ||
+    q.includes("ቁርስ") ||
+    q.includes("ምሳ") ||
+    q.includes("እራት") ||
+    q.includes("ላውንች") ||
+    q.includes("lounge") ||
+    q.includes("ቴዲ")
+  ) {
+    return isAm
+      ? "የካፊ እና ላውንች መረጃ፦\n• 2 ካፊዎች ከዋናው አደባባይ ፊት ለፊት በሰሜን አቅጣጫ ይገኛሉ።\n• የካፊ ሰዓት፦ ቁርስ 1:00–2:30፣ ምሳ 5:30–7:30፣ እራት 10:30–12:30 ክፍት ነው።\n• 2 መደበኛ የተማሪ ላውንቾች አሉ፦ ቴዲ ላውንች (በህንጻ 201፣ 203 እና 2010 የወንዶች ዶርሚተሪ መሃል) እና 2ኛው ላውንች (በመሠራት ላይ ካለው አዳራሽ ፊት ለፊት በመማሪያ ክላስና ክሊኒክ መሃል)። ትንንሽ ቁርስ ቤቶችም አሉ።"
+      : "Cafeteria & Lounges:\n• 2 Cafeterias are located North in front of the main roundabout.\n• Meal Hours: Breakfast 1:00–2:30, Lunch 5:30–7:30, Dinner 10:30–12:30 (Local Time).\n• 2 Regular Student Lounges: Teddy Lounge (between Male Dorms 201, 203 & 2010) and the 2nd Lounge (in front of the hall under construction, between classrooms and the clinic), plus small breakfast spots.";
+  }
+
+  // Clinic & Salon/Shop
+  if (
+    q.includes("ክሊኒክ") ||
+    q.includes("clinic") ||
+    q.includes("ህክምና") ||
+    q.includes("ሳሎን") ||
+    q.includes("ሱቅ")
+  ) {
+    return isAm
+      ? "የተማሪ ክሊኒክ መረጃ፦\n• አድራሻ፦ ከላይብረሪ በስተደቡብ ይገኛል።\n• 1ኛ ፎቅ ላይ ሱቅ እና የሴቶችና የወንዶች የውበት ሳሎን አሉ።\n• የአገልግሎት ሰዓት፦ 2:00፣ 6:00 እና 8:00–11:00 ሲሆን ለድንገተኛ ህክምና 24 ሰዓት ክፍት ነው።"
+      : "Student Clinic:\n• Location: South of the Library.\n• 1st Floor houses a shop and men's & women's beauty salons.\n• Hours: 2:00, 6:00, and 8:00–11:00 (Local Time), and open 24 hours for emergencies.";
+  }
+
+  // Library & Labs
+  if (
+    q.includes("ላይብረሪ") ||
+    q.includes("ላይበራሪ") ||
+    q.includes("ልበራሪ") ||
+    q.includes("library") ||
+    q.includes("ላብ") ||
+    q.includes("lab")
+  ) {
+    return isAm
+      ? "ቤተ-መጻሕፍት (Library) እና ላብራቶሪዎች፦\n• ላይብረሪ፦ ከክሊኒኩ በስተሰሜን ይገኛል። በውስጡ የማስተርስ እና የኮምፒውተር ክፍል አለው። ከጥዋት 2:00 እስከ ንጋት 10:00 ክፍት ነው።\n• ላብራቶሪዎች፦ አብዛኞቹ ዲፓርትመንቶች የራሳቸው ላብራቶሪ ያላቸው ሲሆን ተማሪዎች ከ18 ሰዓት በላይ ይጠቀማሉ።"
+      : "Library & Labs:\n• Library: Located North of the Clinic. Includes Masters & Computer rooms. Open from 2:00 AM (Morning) to 10:00 (Dawn) Local Time.\n• Labs: Most departments have their own laboratories used by students for over 18 hours.";
+  }
+
+  // Dormitory, Laundry, Listro
+  if (
+    q.includes("ዶርም") ||
+    q.includes("dorm") ||
+    q.includes("ልብስ") ||
+    q.includes("ማጠቢያ") ||
+    q.includes("laundry") ||
+    q.includes("ሊስትሮ")
+  ) {
+    return isAm
+      ? "ዶርሚተሪ እና የልብስ ማጠቢያ፦\n• 8 የወንዶች ዶርሚተሪ እና 5 የሴቶች ዶርሚተሪ አሉ።\n• 4 የልብስ ማጠቢያ ህንጻዎች አሉ (2 የሴት፣ 2 የወንድ)፤ 1ዱ ከወንዶች ዶርሚተሪ መሃል በህንጻ 205 እና 203 መሃል (ከህንጻ 208 ቁጥር ከፍ ብሎ) ይገኛል።\n• በሴቶች እና በወንዶች ዶርሚተሪ መካከል አንድ ሊስትሮ አለ።"
+      : "Dormitories & Laundry:\n• 8 Male Dormitories and 5 Female Dormitories.\n• 4 Laundry buildings (2 Female, 2 Male); one is between Male Dorms 205 & 203 (just above Block 208).\n• There is 1 shoe-shine (Listro) spot between the female and male dormitories.";
+  }
+
+  // ATM, Admin, Classrooms, Teacher Offices, Parking
+  if (
+    q.includes("atm") ||
+    q.includes("ባንክ") ||
+    q.includes("ict") ||
+    q.includes("አስተዳደር") ||
+    q.includes("admin") ||
+    q.includes("ክላስ") ||
+    q.includes("ቢሮ") ||
+    q.includes("ፓርኪንግ") ||
+    q.includes("መኪና")
+  ) {
+    return isAm
+      ? "ህንጻዎች፣ ቢሮዎች እና ATM፦\n• ATM አገልግሎት፦ ከላይብረሪ ፊት ለፊት እና ከሬጅስትራር ህንጻ በስተምስራቅ በሚገኘው ICT ህንጻ መሬት ላይ ይገኛል።\n• 4 መማሪያ ክላሶች፦ ከአስተዳደር ህንጻ ጀርባ (ምስራቅ-ሰሜን አቅጣጫ) ይገኛሉ።\n• ዋና አስተዳደር፦ ከሚሠራው አዳራሽ ጎን በምስራቅ ይገኛል፤ 4ኛ ፎቅ ላይ መለስተኛ የመሰብሰቢያ አዳራሽ አለው።\n• የመምህራን ቢሮዎች እና ፓርኪንግ፦ 2 የመምህራን ቢሮ ህንጻዎች በኪዳነ ምህረት መውጫ አሉ፤ በዚሁ አቅጣጫ ፓርኪንግ እና ትንሽ ከፍ ብሎ የመኪና ማጠቢያ አለ።"
+      : "Campus Buildings, Offices & ATM:\n• ATM: Ground floor of the ICT Building (in front of the Library and East of the Registrar Building).\n• 4 Classroom Blocks: North-East behind the Admin Building.\n• Main Admin Building: East next to the hall under construction; has a mini conference hall on the 4th floor.\n• Teacher Offices & Parking: 2 teacher office buildings near Kidane Mihret exit, with parking and a car wash slightly uphill.";
+  }
+
+  return null;
+}
 
 export default function CampusAiAssistant({ isAm = false, student = null }) {
   const [prompt, setPrompt] = useState("");
@@ -58,6 +204,8 @@ export default function CampusAiAssistant({ isAm = false, student = null }) {
     setLoading(true);
     setPrompt("");
 
+    const localCampusMatch = getLocalCampusAnswer(q, isAm);
+
     try {
       const headers = { "Content-Type": "application/json" };
       if (token) headers.Authorization = `Bearer ${token}`;
@@ -69,11 +217,13 @@ export default function CampusAiAssistant({ isAm = false, student = null }) {
           message: q,
           lang: isAm ? "am" : "en",
           student_id: student?.student_id || null,
+          campus_context: INU_CAMPUS_KNOWLEDGE,
         }),
       });
 
       const data = await res.json();
       const replyText =
+        localCampusMatch ||
         data.reply ||
         data.answer ||
         (isAm ? "መልስ ማግኘት አልተቻለም።" : "No answer returned.");
@@ -81,10 +231,13 @@ export default function CampusAiAssistant({ isAm = false, student = null }) {
       setMessages([{ question: q, answer: replyText }]);
       speakText(replyText);
     } catch {
-      const errMsg = isAm
-        ? "የኔትወርክ ስህተት ተከስቷል።"
-        : "Network error while contacting Campus AI.";
-      setMessages([{ question: q, answer: errMsg }]);
+      const fallbackMsg =
+        localCampusMatch ||
+        (isAm
+          ? "የኔትወርክ ስህተት ተከስቷል።"
+          : "Network error while contacting Campus AI.");
+      setMessages([{ question: q, answer: fallbackMsg }]);
+      if (localCampusMatch) speakText(localCampusMatch);
     } finally {
       setLoading(false);
     }
@@ -114,8 +267,8 @@ export default function CampusAiAssistant({ isAm = false, student = null }) {
           </h4>
           <div className="small text-light opacity-75">
             {isAm
-              ? "ውጤት (Mid, Assignment, Final)፣ ስኬጁል፣ የሕንጻ መገኛ፣ እና ሕግና ደንብ"
-              : "Scores (Mid, Assignment, Final), schedule, buildings, and rules"}
+              ? "ውጤት (Mid, Assignment, Final)፣ በሮች፣ ካፊ፣ ክሊኒክ፣ ላይብረሪ፣ ATM እና ሕግና ደንብ"
+              : "Scores (Mid, Assignment, Final), gates, cafe, clinic, library, ATM, and rules"}
           </div>
         </div>
 
@@ -175,8 +328,8 @@ export default function CampusAiAssistant({ isAm = false, student = null }) {
           }}
           placeholder={
             isAm
-              ? "ጥያቄዎን ይጻፉ (ውጤት፣ ስኬጁል፣ ሕንጻ፣ ሕግና ደንብ)..."
-              : "Ask about grades, schedule, buildings, or rules..."
+              ? "ጥያቄዎን ይጻፉ (በሮች፣ ካፊ ሰዓት፣ ክሊኒክ፣ ATM፣ ውጤት፣ ሕግና ደንብ)..."
+              : "Ask about gates, cafe hours, clinic, ATM, grades, or rules..."
           }
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}

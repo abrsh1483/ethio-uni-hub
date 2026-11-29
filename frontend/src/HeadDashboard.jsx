@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
-const API_BASE = "http://localhost:5000";
+const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const API_BASE = ENV_ORIGIN || "";
 
 function getStoredToken() {
   return (
@@ -177,7 +178,7 @@ export default function HeadDashboard({
     } catch (err) {
       console.error(err);
       setNoticeType("danger");
-      setNotice("Cannot connect to backend server on http://localhost:5000");
+      setNotice("Cannot connect to backend server.");
     }
   }
 

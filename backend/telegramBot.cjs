@@ -1,4 +1,4 @@
-const { answerCampusQuery } = require("./campusAssistantService.cjs");
+const { answerCampusQuery, INU_WEBSITE } = require("./campusAssistantService.cjs");
 
 const linkedStudents = new Map(); // chatId -> student row
 
@@ -26,7 +26,7 @@ async function telegramApi(token, method, payload = {}) {
 }
 
 async function sendMessage(token, chatId, text) {
-  const cleanText = String(text || "").trim() || "ምላሽ ማዘጋጀት አልተቻለም።";
+  const cleanText = String(text || "").trim() || `ምላሽ ማዘጋጀት አልተቻለም። ድረ-ገጽ፦ ${INU_WEBSITE}`;
   const chunkSize = 3800;
   for (let i = 0; i < cleanText.length; i += chunkSize) {
     await telegramApi(token, "sendMessage", {
@@ -61,7 +61,7 @@ async function handleLoginCommand(pool, defaultPassword, chatId, args) {
   }
 
   linkedStudents.set(String(chatId), student);
-  return `እንኳን ደህና መጡ ${student.full_name}!\nመታወቂያ፦ ${student.institution_student_id}\nዲፓርትመንት፦ ${student.department || "N/A"}\n\nአሁን /results ፣ /courses ወይም ማንኛውንም የካምፓስ ጥያቄ መጠየቅ ይችላሉ።`;
+  return `እንኳን ደህና መጡ ${student.full_name}!\nመታወቂያ፦ ${student.institution_student_id}\nዲፓርትመንት፦ ${student.department || "N/A"}\nድረ-ገጽ፦ ${INU_WEBSITE}\n\nአሁን /results ፣ /courses ወይም ማንኛውንም የካምፓስ ጥያቄ መጠየቅ ይችላሉ።`;
 }
 
 async function handleResultsCommand(pool, chatId) {
@@ -92,7 +92,7 @@ async function handleResultsCommand(pool, chatId) {
 
 async function handleCoursesCommand(pool, chatId) {
   const student = linkedStudents.get(String(chatId));
-  const [courses] = await pool.query("SELECT code, title, credit_hours, department FROM courses LIMIT 15");
+  const [courses] = await pool.query("SELECT code, title, credit_hours, department FROM courses LIMIT 20");
 
   let regText = "";
   if (student) {
@@ -113,7 +113,7 @@ async function handleCoursesCommand(pool, chatId) {
     ? courses.map((c) => `• ${c.code}: ${c.title} (${c.credit_hours} Cr.Hr)`).join("\n")
     : "ምንም ኮርስ አልተገኘም።";
 
-  return `የሚሰጡ ኮርሶች፦\n${listText}${regText}`;
+  return `የሚሰጡ ኮርሶች፦\n${listText}${regText}\n\nኦፊሴላዊ ድረ-ገጽ፦ ${INU_WEBSITE}`;
 }
 
 async function processIncomingMessage(pool, defaultPassword, token, message) {
@@ -125,13 +125,24 @@ async function processIncomingMessage(pool, defaultPassword, token, message) {
     await sendMessage(
       token,
       chatId,
-      "እንኳን ወደ Injibara University Portal Telegram Bot በደህና መጡ!\n\n" +
+      "እንኳን ወደ Injibara University Portal Telegram Bot በደህና መጡ!\n" +
+        `ኦፊሴላዊ ድረ-ገጽ፦ ${INU_WEBSITE}\n\n` +
         "ትዕዛዞች፦\n" +
         "• /login <Student_ID> <Password> — ከአካውንትዎ ጋር ለመገናኘት\n" +
         "• /results — የተለቀቁ ውጤቶችን ለማየት\n" +
         "• /courses — ኮርሶችን እና የምዝገባ ሁኔታን ለማየት\n" +
+        "• /website — የዩኒቨርሲቲውን ሊንክ ለማግኘት\n" +
         "• /logout — ከአካውንት ለመውጣት\n\n" +
-        "ወይም ማንኛውንም የካምፓስ ጥያቄ በቀጥታ ይጻፉ!"
+        "ወይም ማንኛውንም የካምፓስ ጥያቄ (በሮች፣ ካፊ፣ ክሊኒክ፣ ላይብረሪ፣ ዶርም፣ ATM፣ ኮርስ፣ ውጤት) በቀጥታ ይጻፉ!"
+    );
+    return;
+  }
+
+  if (text.startsWith("/website") || text.startsWith("/link")) {
+    await sendMessage(
+      token,
+      chatId,
+      `የእንጅባራ ዩኒቨርሲቲ ኦፊሴላዊ ድረ-ገጽ፦\n${INU_WEBSITE}`
     );
     return;
   }

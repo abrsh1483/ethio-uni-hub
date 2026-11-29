@@ -6,7 +6,7 @@ const mysql = require("mysql2/promise");
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
-const { answerCampusQuery } = require("./campusAssistantService.cjs");
+const { answerCampusQuery, INU_CAMPUS_KNOWLEDGE } = require("./campusAssistantService.cjs");
 const { startTelegramBot } = require("./telegramBot.cjs");
 
 const app = express();
@@ -39,7 +39,7 @@ const upload = multer({
 });
 
 const pool = mysql.createPool({
-  host: process.env.DB_HOST || "localhost",
+  host: process.env.DB_HOST || "127.0.0.1",
   port: Number(process.env.DB_PORT || 3306),
   user: process.env.DB_USER || "root",
   password: process.env.DB_PASSWORD || "",
@@ -436,7 +436,7 @@ app.put("/api/student/profile", authenticateToken, (_req, res) => {
 // ==========================================
 app.post("/api/ai/chat", async (req, res) => {
   try {
-    const { message, prompt, lang, student_id } = req.body || {};
+    const { message, prompt, lang, student_id, campus_context } = req.body || {};
     const queryText = String(message || prompt || "").trim();
     const authedStudent = optionalStudentFromReq(req);
 
@@ -455,6 +455,7 @@ app.post("/api/ai/chat", async (req, res) => {
       prompt: queryText,
       student: fullStudent,
       forcedLang: lang === "am" || lang === "en" ? lang : null,
+      campusContext: String(campus_context || INU_CAMPUS_KNOWLEDGE || ""),
     });
 
     return res.json({ reply, answer: reply });
@@ -971,10 +972,10 @@ async function startServer() {
   }
 
   app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running on http://localhost:${PORT}`);
+    console.log(`Server listening on port ${PORT}`);
     if (process.env.TELEGRAM_BOT_TOKEN && typeof startTelegramBot === "function") {
       console.log("Starting Injibara University Telegram Bot...");
-      startTelegramBot({ pool, jwtSecret: JWT_SECRET });
+      startTelegramBot({ pool, defaultPassword: DEFAULT_STUDENT_PASSWORD, jwtSecret: JWT_SECRET });
     }
   });
 }

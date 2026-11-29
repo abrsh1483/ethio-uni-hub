@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 
-const API_BASE = "http://localhost:5000";
+const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const API_BASE = ENV_ORIGIN || "";
 
 export function HeadAssignStudentsPanel({ token, students = [], courses = [], authorities = [] }) {
   const teachers = authorities.filter((a) => String(a.role).toLowerCase() === "teacher");

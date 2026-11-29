@@ -209,3 +209,4 @@ export function AdminDashboard({ user, onLogout }) {
     </div>
   );
 }
+

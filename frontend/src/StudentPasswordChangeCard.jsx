@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-const API_BASE = "http://localhost:5000";
+const API_BASE = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 
 export default function StudentPasswordChangeCard({ student, isAm = false }) {
   const [currentPassword, setCurrentPassword] = useState("");

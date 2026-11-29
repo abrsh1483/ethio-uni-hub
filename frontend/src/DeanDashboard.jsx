@@ -21,10 +21,18 @@ export default function DeanDashboard({
             </small>
           </div>
           <div className="d-flex gap-2">
-            <button className="btn btn-success btn-sm rounded-pill" onClick={onRunPlacementByScore}>
+            <button
+              type="button"
+              className="btn btn-success btn-sm rounded-pill"
+              onClick={onRunPlacementByScore}
+            >
               {isAm ? "በውጤት Placement አካሂድ" : "Run Placement by Score"}
             </button>
-            <button className="btn btn-outline-dark btn-sm rounded-pill" onClick={onRefresh}>
+            <button
+              type="button"
+              className="btn btn-outline-dark btn-sm rounded-pill"
+              onClick={onRefresh}
+            >
               {isAm ? "አድስ" : "Refresh"}
             </button>
           </div>

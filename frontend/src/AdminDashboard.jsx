@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
 
+const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const API_BASE = ENV_ORIGIN
+  ? ENV_ORIGIN.endsWith("/api")
+    ? ENV_ORIGIN
+    : `${ENV_ORIGIN}/api`
+  : "/api";
+
 export default function AdminDashboard({
   staffUser,
   dashboardData,
@@ -20,7 +27,7 @@ export default function AdminDashboard({
 }) {
   const isAm = lang === "am";
   const [section, setSection] = useState("control");
-  const [orderMode, setOrderMode] = useState("alpha"); // "alpha" | "score"
+  const [orderMode, setOrderMode] = useState("alpha");
 
   const [myName, setMyName] = useState(staffUser?.full_name || "");
   const [myDept, setMyDept] = useState(staffUser?.department || "Administration");
@@ -29,25 +36,21 @@ export default function AdminDashboard({
 
   const [idPrefix, setIdPrefix] = useState(governance?.id_prefix || "IU2026");
 
-  // Add student with Entrance + Sem1 + Sem2 + COC scores
   const [freshName, setFreshName] = useState("");
   const [entranceScore, setEntranceScore] = useState("");
   const [sem1Score, setSem1Score] = useState("");
   const [sem2Score, setSem2Score] = useState("");
   const [cocScore, setCocScore] = useState("");
 
-  // Edit score breakdown modal/inline state
   const [editingStudentId, setEditingStudentId] = useState(null);
   const [editEntrance, setEditEntrance] = useState("0");
   const [editSem1, setEditSem1] = useState("0");
   const [editSem2, setEditSem2] = useState("0");
   const [editCoc, setEditCoc] = useState("0");
 
-  // Admin department list form
   const [deptCode, setDeptCode] = useState("");
   const [deptTitle, setDeptTitle] = useState("");
 
-  // Authority account CRUD form
   const [editingId, setEditingId] = useState(null);
   const [staffCode, setStaffCode] = useState("");
   const [fullName, setFullName] = useState("");
@@ -69,7 +72,7 @@ export default function AdminDashboard({
 
   const handleSaveMyProfile = async (e) => {
     e.preventDefault();
-    const res = await fetch("http://localhost:5000/api/staff/me/profile", {
+    const res = await fetch(`${API_BASE}/staff/me/profile`, {
       method: "PUT",
       headers: {
         Authorization: `Bearer ${authToken()}`,
@@ -153,7 +156,7 @@ export default function AdminDashboard({
   const handleAddStudentWithScores = async (e) => {
     e.preventDefault();
     if (!freshName.trim()) return;
-    const res = await fetch("http://localhost:5000/api/system/freshmen", {
+    const res = await fetch(`${API_BASE}/system/freshmen`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${authToken()}`,
@@ -188,7 +191,7 @@ export default function AdminDashboard({
   };
 
   const saveStudentScores = async (intakeId) => {
-    const res = await fetch(`http://localhost:5000/api/system/freshmen/${intakeId}/scores`, {
+    const res = await fetch(`${API_BASE}/system/freshmen/${intakeId}/scores`, {
       method: "PUT",
       headers: {
         Authorization: `Bearer ${authToken()}`,
@@ -310,7 +313,6 @@ export default function AdminDashboard({
 
       {section === "control" && (
         <div className="row g-4">
-          {/* Left column: Admin Departments List + Add Student Scores + Grade Visibility */}
           <div className="col-lg-5">
             <div className="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
               <h5 className="fw-bold mb-2">
@@ -444,7 +446,6 @@ export default function AdminDashboard({
             </div>
           </div>
 
-          {/* Right column: Admin Student List, Auto ID, Cumulative Score & Auto Department Assignment */}
           <div className="col-lg-7">
             <div className="card border-0 shadow-sm rounded-4 p-4 bg-white">
               <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">

@@ -1,6 +1,15 @@
 import React, { useEffect, useState } from "react";
 import { apiFetch } from "../api";
 
+function countFGrades(results = []) {
+  if (!Array.isArray(results)) return 0;
+  return results.filter((r) => {
+    const gr = String(r?.grade || r?.letter_grade || "").trim().toUpperCase();
+    const numScore = Number(r?.score);
+    return gr === "F" || (!Number.isNaN(numScore) && numScore > 0 && numScore < 40 && !gr);
+  }).length;
+}
+
 export default function StudentDashboard({ user, onLogout }) {
   const [tab, setTab] = useState("courses");
   const [courses, setCourses] = useState([]);
@@ -17,8 +26,43 @@ export default function StudentDashboard({ user, onLogout }) {
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
 
+  async function loadAll() {
+    try {
+      const cData = await apiFetch("/api/courses");
+      setCourses(cData.courses || []);
+      setRegistrations(cData.registrations || []);
+      const rData = await apiFetch("/api/results");
+      setResultsData(rData);
+      const eData = await apiFetch("/api/exams");
+      setExams(Array.isArray(eData) ? eData : []);
+    } catch (e) {
+      setErr(e.message);
+    }
+  }
+
   useEffect(() => {
-    loadAll();
+    let cancelled = false;
+    (async () => {
+      try {
+        const cData = await apiFetch("/api/courses");
+        if (cancelled) return;
+        setCourses(cData.courses || []);
+        setRegistrations(cData.registrations || []);
+
+        const rData = await apiFetch("/api/results");
+        if (cancelled) return;
+        setResultsData(rData);
+
+        const eData = await apiFetch("/api/exams");
+        if (cancelled) return;
+        setExams(Array.isArray(eData) ? eData : []);
+      } catch (e) {
+        if (!cancelled) setErr(e.message);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -38,23 +82,22 @@ export default function StudentDashboard({ user, onLogout }) {
     return () => document.removeEventListener("visibilitychange", handleVisibility);
   }, [activeExam, answers]);
 
-  async function loadAll() {
-    try {
-      const cData = await apiFetch("/api/courses");
-      setCourses(cData.courses || []);
-      setRegistrations(cData.registrations || []);
-      const rData = await apiFetch("/api/results");
-      setResultsData(rData);
-      const eData = await apiFetch("/api/exams");
-      setExams(Array.isArray(eData) ? eData : []);
-    } catch (e) {
-      setErr(e.message);
-    }
-  }
+  const isYear1Sem1 =
+    Number(user?.year_of_study) === 1 && Number(user?.semester) === 1;
+  const fCount = countFGrades(resultsData?.results || []);
+  const hasThreeOrMoreF = fCount >= 3;
 
   async function registerCourse(courseId) {
     setMsg("");
     setErr("");
+    if (isYear1Sem1) {
+      setErr("የ1ኛ ዓመት 1ኛ ሴሚስተር ተማሪዎች በዚህ ቅጽ መመዝገብ አይችሉም።");
+      return;
+    }
+    if (hasThreeOrMoreF) {
+      setErr(`3 ወይም ከዚያ በላይ 'F' ውጤት (${fCount} 'F') ስላለዎት መመዝገብ አይችሉም።`);
+      return;
+    }
     try {
       const res = await apiFetch("/api/courses/register", {
         method: "POST",
@@ -168,7 +211,12 @@ export default function StudentDashboard({ user, onLogout }) {
                 {reg ? (
                   <span>ተመዝግቧል ({reg.status})</span>
                 ) : (
-                  <button onClick={() => registerCourse(c.course_id)}>ተመዝገብ</button>
+                  <button
+                    disabled={isYear1Sem1 || hasThreeOrMoreF}
+                    onClick={() => registerCourse(c.course_id)}
+                  >
+                    ተመዝገብ
+                  </button>
                 )}
               </div>
             );

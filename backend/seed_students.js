@@ -1,9 +1,8 @@
 import fs from "fs";
-import path from "path";
-import { fileURLToPath } from "url";
 import bcrypt from "bcrypt";
 import pool from "./db.js";
-const CSV_FILE = "2nd II.csv"; // ፋይሉ 2nd II_2.csv ከሆነ እዚህ ይቀይሩት
+
+const CSV_FILE = process.env.STUDENTS_CSV_FILE || "2nd II.csv";
 
 async function runSeed() {
   const csvText = fs.readFileSync(CSV_FILE, "utf8");

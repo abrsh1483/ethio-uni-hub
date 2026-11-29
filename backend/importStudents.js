@@ -3,24 +3,29 @@ import fs from "fs";
 import mysql from "mysql2/promise";
 import bcrypt from "bcryptjs";
 
-const DB_HOST = process.env.DB_HOST || "localhost";
-const DB_USER = process.env.DB_USER || "root";
-const DB_PASSWORD = process.env.DB_PASSWORD || "";
-const DB_NAME = process.env.DB_NAME || "ethio_uni_hub";
+const DB_HOST = process.env.DB_HOST;
+const DB_PORT = Number(process.env.DB_PORT || 3306);
+const DB_USER = process.env.DB_USER;
+const DB_PASSWORD = process.env.DB_PASSWORD;
+const DB_NAME = process.env.DB_NAME;
 
 async function importStudents() {
   const pool = mysql.createPool({
     host: DB_HOST,
+    port: DB_PORT,
     user: DB_USER,
     password: DB_PASSWORD,
     database: DB_NAME,
+    ...(process.env.DB_SSL === "true"
+      ? { ssl: { rejectUnauthorized: false } }
+      : {}),
   });
 
   try {
     // 1. CSV ፋይሉን አንብብ
     const csvData = fs.readFileSync("students.csv", "utf-8");
     const lines = csvData.split("\n").filter((line) => line.trim() !== "");
-    
+
     // 2. የይለፍ ቃል ሃሽ አዘጋጅ (ለሁሉም ተማሪዎች "stud123" ይሆናል)
     const defaultPasswordHash = await bcrypt.hash("stud123", 10);
 
@@ -59,7 +64,7 @@ async function importStudents() {
          VALUES (?, ?, ?, ?, ?, ?)`,
         [1, studentId, fullName, defaultPasswordHash, 1, "regular"]
       );
-      
+
       console.log(`✅ Added: ${studentId} - ${fullName} (${gender})`);
       successCount++;
     }
@@ -67,7 +72,6 @@ async function importStudents() {
     console.log(`\n🎉 Import Finished!`);
     console.log(`Total Added: ${successCount}`);
     console.log(`Total Skipped: ${skipCount}`);
-
   } catch (err) {
     console.error("❌ Error during import:", err.message);
   } finally {

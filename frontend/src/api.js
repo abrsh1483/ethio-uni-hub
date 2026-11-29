@@ -1,7 +1,11 @@
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_BASE = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 
 export async function apiFetch(endpoint, options = {}) {
-  const token = localStorage.getItem("inu_token") || "";
+  const token =
+    localStorage.getItem("inu_token") ||
+    localStorage.getItem("ethio_uni_token") ||
+    localStorage.getItem("token") ||
+    "";
   const isFormData = options.body instanceof FormData;
 
   const headers = {
