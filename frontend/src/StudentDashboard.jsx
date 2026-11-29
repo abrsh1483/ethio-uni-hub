@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "../api";
 
 function countFGrades(results = []) {
@@ -26,44 +26,50 @@ export default function StudentDashboard({ user, onLogout }) {
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
 
-  async function loadAll() {
+  const loadAll = useCallback(async () => {
+    setErr("");
     try {
-      const cData = await apiFetch("/api/courses");
-      setCourses(cData.courses || []);
-      setRegistrations(cData.registrations || []);
-      const rData = await apiFetch("/api/results");
-      setResultsData(rData);
-      const eData = await apiFetch("/api/exams");
+      const [cData, rData, eData] = await Promise.all([
+        apiFetch("/api/courses"),
+        apiFetch("/api/results").catch(() => ({ released: false, results: [], message: "" })),
+        apiFetch("/api/exams").catch(() => []),
+      ]);
+      setCourses(cData?.courses || []);
+      setRegistrations(cData?.registrations || []);
+      setResultsData(rData || { released: false, results: [], message: "" });
       setExams(Array.isArray(eData) ? eData : []);
     } catch (e) {
       setErr(e.message);
     }
-  }
+  }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
+    loadAll();
+  }, [loadAll]);
+
+  const submitExam = useCallback(
+    async (auto = false, exits = tabExits) => {
+      if (!activeExam) return;
       try {
-        const cData = await apiFetch("/api/courses");
-        if (cancelled) return;
-        setCourses(cData.courses || []);
-        setRegistrations(cData.registrations || []);
-
-        const rData = await apiFetch("/api/results");
-        if (cancelled) return;
-        setResultsData(rData);
-
-        const eData = await apiFetch("/api/exams");
-        if (cancelled) return;
-        setExams(Array.isArray(eData) ? eData : []);
+        const res = await apiFetch(`/api/student/exams/${activeExam.exam_id}/submit`, {
+          method: "POST",
+          body: JSON.stringify({
+            answers,
+            tab_exit_count: exits,
+            auto_submitted: auto,
+          }),
+        });
+        setMsg(`${res.message} Score: ${res.score}/${res.total_questions}`);
+        setActiveExam(null);
+        setAnswers({});
+        setTabExits(0);
       } catch (e) {
-        if (!cancelled) setErr(e.message);
+        setErr(e.message);
+        setActiveExam(null);
       }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    },
+    [activeExam, answers, tabExits]
+  );
 
   useEffect(() => {
     if (!activeExam) return;
@@ -80,7 +86,7 @@ export default function StudentDashboard({ user, onLogout }) {
     };
     document.addEventListener("visibilitychange", handleVisibility);
     return () => document.removeEventListener("visibilitychange", handleVisibility);
-  }, [activeExam, answers]);
+  }, [activeExam, submitExam]);
 
   const isYear1Sem1 =
     Number(user?.year_of_study) === 1 && Number(user?.semester) === 1;
@@ -103,8 +109,8 @@ export default function StudentDashboard({ user, onLogout }) {
         method: "POST",
         body: JSON.stringify({ course_id: courseId }),
       });
-      setMsg(res.message);
-      loadAll();
+      setMsg(res.message || "ምዝገባ ተሳክቷል።");
+      await loadAll();
     } catch (e) {
       setErr(e.message);
     }
@@ -126,34 +132,16 @@ export default function StudentDashboard({ user, onLogout }) {
     }
   }
 
-  async function submitExam(auto = false, exits = tabExits) {
-    if (!activeExam) return;
-    try {
-      const res = await apiFetch(`/api/student/exams/${activeExam.exam_id}/submit`, {
-        method: "POST",
-        body: JSON.stringify({
-          answers,
-          tab_exit_count: exits,
-          auto_submitted: auto,
-        }),
-      });
-      setMsg(`${res.message} Score: ${res.score}/${res.total_questions}`);
-      setActiveExam(null);
-    } catch (e) {
-      setErr(e.message);
-      setActiveExam(null);
-    }
-  }
-
   async function askAi(e) {
     e.preventDefault();
+    setErr("");
     if (!aiPrompt.trim()) return;
     try {
       const res = await apiFetch("/api/ai/chat", {
         method: "POST",
         body: JSON.stringify({ message: aiPrompt }),
       });
-      setAiReply(res.reply);
+      setAiReply(res.reply || res.answer || "");
     } catch (e) {
       setErr(e.message);
     }
@@ -168,7 +156,7 @@ export default function StudentDashboard({ user, onLogout }) {
         method: "PUT",
         body: JSON.stringify(passwords),
       });
-      setMsg(res.message);
+      setMsg(res.message || "የይለፍ ቃል ተቀይሯል።");
       setPasswords({ current_password: "", new_password: "" });
     } catch (e) {
       setErr(e.message);
@@ -180,9 +168,12 @@ export default function StudentDashboard({ user, onLogout }) {
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
         <div>
           <h2>የተማሪ አካዳሚክ ፖርታል (Student Dashboard)</h2>
-          <p>{user.full_name} • {user.institution_student_id} • {user.department}</p>
+          <p>{user?.full_name} • {user?.institution_student_id} • {user?.department}</p>
         </div>
-        <button onClick={onLogout} style={{ background: "#dc2626", color: "#fff", padding: "8px 16px", border: "none", borderRadius: 6 }}>
+        <button
+          onClick={onLogout}
+          style={{ background: "#dc2626", color: "#fff", padding: "8px 16px", border: "none", borderRadius: 6 }}
+        >
           ውጣ (Logout)
         </button>
       </header>
@@ -204,7 +195,10 @@ export default function StudentDashboard({ user, onLogout }) {
           {courses.map((c) => {
             const reg = registrations.find((r) => Number(r.course_id) === Number(c.course_id));
             return (
-              <div key={c.course_id} style={{ background: "#1e293b", padding: 12, marginBottom: 8, borderRadius: 6, display: "flex", justifyContent: "space-between" }}>
+              <div
+                key={c.course_id}
+                style={{ background: "#1e293b", padding: 12, marginBottom: 8, borderRadius: 6, display: "flex", justifyContent: "space-between" }}
+              >
                 <div>
                   <strong>{c.code}</strong> - {c.title} ({c.credit_hours} Cr.Hr)
                 </div>
@@ -227,8 +221,8 @@ export default function StudentDashboard({ user, onLogout }) {
       {tab === "results" && (
         <div>
           <h3>የሴሚስተር ውጤቶች</h3>
-          {!resultsData.released ? (
-            <p>{resultsData.message || "ውጤት ገና አልተለቀቀም።"}</p>
+          {!resultsData?.released ? (
+            <p>{resultsData?.message || "ውጤት ገና አልተለቀቀም።"}</p>
           ) : (
             <table border="1" cellPadding="8" style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
@@ -242,14 +236,14 @@ export default function StudentDashboard({ user, onLogout }) {
                 </tr>
               </thead>
               <tbody>
-                {resultsData.results.map((r) => (
-                  <tr key={r.grade_id}>
+                {(resultsData.results || []).map((r, idx) => (
+                  <tr key={r.grade_id || idx}>
                     <td>{r.code} - {r.title}</td>
-                    <td>{r.mid_score}</td>
-                    <td>{r.assignment_score}</td>
-                    <td>{r.final_score}</td>
-                    <td>{r.score}</td>
-                    <td><strong>{r.grade}</strong></td>
+                    <td>{r.mid_score ?? "-"}</td>
+                    <td>{r.assignment_score ?? "-"}</td>
+                    <td>{r.final_score ?? "-"}</td>
+                    <td>{r.score ?? "-"}</td>
+                    <td><strong>{r.grade || "-"}</strong></td>
                   </tr>
                 ))}
               </tbody>
@@ -269,39 +263,49 @@ export default function StudentDashboard({ user, onLogout }) {
                 onChange={(e) => setVerifyCode(e.target.value)}
                 style={{ padding: 8, marginRight: 10 }}
               />
-              {exams.map((ex) => (
-                <div key={ex.exam_id} style={{ background: "#1e293b", padding: 12, marginTop: 10, borderRadius: 6, display: "flex", justifyContent: "space-between" }}>
-                  <span>{ex.title} ({ex.duration_minutes} ደቂቃ)</span>
-                  <button onClick={() => startExam(ex.exam_id)}>ፈተና ጀምር</button>
-                </div>
-              ))}
+              {exams.length === 0 ? (
+                <p style={{ marginTop: 10 }}>በአሁኑ ሰዓት የተዘጋጀ ፈተና የለም።</p>
+              ) : (
+                exams.map((ex) => (
+                  <div
+                    key={ex.exam_id}
+                    style={{ background: "#1e293b", padding: 12, marginTop: 10, borderRadius: 6, display: "flex", justifyContent: "space-between" }}
+                  >
+                    <span>{ex.title} ({ex.duration_minutes} ደቂቃ)</span>
+                    <button onClick={() => startExam(ex.exam_id)}>ፈተና ጀምር</button>
+                  </div>
+                ))
+              )}
             </div>
           ) : (
             <div style={{ background: "#1e293b", padding: 16, borderRadius: 8 }}>
               <h3>{activeExam.title} (Screen Exits: {tabExits}/3)</h3>
-              {activeExam.questions.map((q) => (
-                <div key={q.index} style={{ marginBottom: 14 }}>
-                  <p>{q.index + 1}. {q.prompt}</p>
-                  {q.type === "blank" ? (
-                    <input
-                      value={answers[q.index] || ""}
-                      onChange={(e) => setAnswers({ ...answers, [q.index]: e.target.value })}
-                    />
-                  ) : (
-                    ["A", "B", "C", "D"].map((opt) => (
-                      <label key={opt} style={{ display: "block" }}>
-                        <input
-                          type="radio"
-                          name={`q_${q.index}`}
-                          checked={answers[q.index] === opt}
-                          onChange={() => setAnswers({ ...answers, [q.index]: opt })}
-                        />{" "}
-                        {opt}. {q[`option_${opt.toLowerCase()}`]}
-                      </label>
-                    ))
-                  )}
-                </div>
-              ))}
+              {(activeExam.questions || []).map((q, qIdx) => {
+                const keyIdx = q.index ?? qIdx;
+                return (
+                  <div key={keyIdx} style={{ marginBottom: 14 }}>
+                    <p>{keyIdx + 1}. {q.prompt}</p>
+                    {q.type === "blank" ? (
+                      <input
+                        value={answers[keyIdx] || ""}
+                        onChange={(e) => setAnswers({ ...answers, [keyIdx]: e.target.value })}
+                      />
+                    ) : (
+                      ["A", "B", "C", "D"].map((opt) => (
+                        <label key={opt} style={{ display: "block" }}>
+                          <input
+                            type="radio"
+                            name={`q_${keyIdx}`}
+                            checked={answers[keyIdx] === opt}
+                            onChange={() => setAnswers({ ...answers, [keyIdx]: opt })}
+                          />{" "}
+                          {opt}. {q[`option_${opt.toLowerCase()}`]}
+                        </label>
+                      ))
+                    )}
+                  </div>
+                );
+              })}
               <button onClick={() => submitExam(false)}>ፈተና አስረክብ (Submit)</button>
             </div>
           )}

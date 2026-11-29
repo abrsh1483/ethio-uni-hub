@@ -14,7 +14,8 @@ export async function apiFetch(endpoint, options = {}) {
     ...(options.headers || {}),
   };
 
-  const res = await fetch(`${API_BASE}${endpoint}`, {
+  const normalizedEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+  const res = await fetch(`${API_BASE}${normalizedEndpoint}`, {
     ...options,
     headers,
   });

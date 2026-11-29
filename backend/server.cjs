@@ -10,9 +10,9 @@ const { answerCampusQuery, INU_CAMPUS_KNOWLEDGE } = require("./campusAssistantSe
 const { startTelegramBot } = require("./telegramBot.cjs");
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = Number(process.env.PORT || 5000);
 const JWT_SECRET = process.env.JWT_SECRET || "injibara_uni_secret_key_2026";
-const DEFAULT_STUDENT_PASSWORD = "stud123";
+const DEFAULT_STUDENT_PASSWORD = process.env.DEFAULT_STUDENT_PASSWORD || "stud123";
 
 app.use(cors());
 app.use(express.json({ limit: "15mb" }));
@@ -39,14 +39,17 @@ const upload = multer({
 });
 
 const pool = mysql.createPool({
-  host: process.env.DB_HOST || "127.0.0.1",
+  host: process.env.DB_HOST,
   port: Number(process.env.DB_PORT || 3306),
-  user: process.env.DB_USER || "root",
-  password: process.env.DB_PASSWORD || "",
-  database: process.env.DB_NAME || "ethio_uni_hub",
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME,
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
+  ...(process.env.DB_SSL === "true"
+    ? { ssl: { rejectUnauthorized: false } }
+    : {}),
 });
 
 function normStr(val) {
@@ -330,16 +333,20 @@ async function seedDefaultStaffUsers() {
 // ==========================================
 // 1. STUDENT AUTHENTICATION & PASSWORD CHANGE
 // ==========================================
-app.post("/api/auth/login", async (req, res) => {
+async function handleStudentLogin(req, res) {
   try {
-    const { institution_student_id, full_name, password } = req.body || {};
-    if (!institution_student_id || !password) {
+    const body = req.body || {};
+    const studentIdInput =
+      body.institution_student_id || body.student_code || body.student_id || "";
+    const { full_name, password } = body;
+
+    if (!studentIdInput || !password) {
       return res.status(400).json({ error: "Student ID and password are required." });
     }
 
     const [rows] = await pool.query(
       "SELECT * FROM students WHERE LOWER(TRIM(institution_student_id)) = LOWER(TRIM(?)) LIMIT 1",
-      [institution_student_id]
+      [studentIdInput]
     );
     const student = rows[0];
     if (!student) {
@@ -385,7 +392,10 @@ app.post("/api/auth/login", async (req, res) => {
     console.error("Student login error:", err);
     return res.status(500).json({ error: "Login failed." });
   }
-});
+}
+
+app.post("/api/auth/login", handleStudentLogin);
+app.post("/api/students/login", handleStudentLogin);
 
 app.put("/api/student/password", authenticateToken, async (req, res) => {
   try {
@@ -947,6 +957,158 @@ app.get("/api/staff/students", authenticateToken, async (req, res) => {
   } catch (err) {
     console.error("Students fetch error:", err);
     return res.status(500).json({ error: "Failed to load students." });
+  }
+});
+
+// ==========================================
+// 5. STUDENT RESULTS & ONLINE EXAMS
+// ==========================================
+app.get("/api/results", authenticateToken, async (req, res) => {
+  try {
+    const u = req.user || {};
+    if (u.actor_type !== "student") {
+      return res.json({ released: true, results: [] });
+    }
+    const [rows] = await pool.query(
+      `SELECT g.*, c.code, c.title
+       FROM grades g
+       LEFT JOIN courses c ON g.course_id = c.course_id
+       WHERE g.student_id = ?`,
+      [u.student_id]
+    );
+    const releasedRows = rows.filter((r) => Number(r.released_to_student) === 1);
+    if (releasedRows.length === 0) {
+      return res.json({
+        released: false,
+        results: [],
+        message: "ውጤት ገና በሬጅስትራር/ዲፓርትመንት አልተለቀቀም።",
+      });
+    }
+    return res.json({ released: true, results: releasedRows });
+  } catch (err) {
+    console.error("Results fetch error:", err);
+    return res.status(500).json({ error: "Failed to load results." });
+  }
+});
+
+app.get("/api/exams", authenticateToken, async (req, res) => {
+  try {
+    const u = req.user || {};
+    if (u.actor_type === "student") {
+      const [rows] = await pool.query(
+        `SELECT e.exam_id, e.course_id, e.title, e.duration_minutes, e.department, c.code, c.title AS course_title
+         FROM exams e
+         LEFT JOIN courses c ON e.course_id = c.course_id`
+      );
+      return res.json(rows);
+    }
+    const [rows] = await pool.query("SELECT * FROM exams");
+    return res.json(rows);
+  } catch (err) {
+    console.error("Exams fetch error:", err);
+    return res.status(500).json({ error: "Failed to load exams." });
+  }
+});
+
+app.post("/api/student/exams/:examId/start", authenticateToken, async (req, res) => {
+  try {
+    const u = req.user || {};
+    if (u.actor_type !== "student") {
+      return res.status(403).json({ error: "Only students can start exams." });
+    }
+    const examId = Number(req.params.examId);
+    const codeInput = String(req.body?.verification_code || "").trim();
+
+    const [rows] = await pool.query("SELECT * FROM exams WHERE exam_id = ? LIMIT 1", [examId]);
+    const exam = rows[0];
+    if (!exam) return res.status(404).json({ error: "Exam not found." });
+
+    if (exam.verification_code && String(exam.verification_code).trim() !== codeInput) {
+      return res.status(403).json({ error: "Invalid exam verification code." });
+    }
+
+    let questions = [];
+    try {
+      questions = JSON.parse(exam.questions_json || "[]");
+    } catch {
+      questions = [];
+    }
+
+    return res.json({
+      exam: {
+        exam_id: exam.exam_id,
+        title: exam.title,
+        duration_minutes: exam.duration_minutes,
+        questions,
+      },
+    });
+  } catch (err) {
+    console.error("Start exam error:", err);
+    return res.status(500).json({ error: "Failed to start exam." });
+  }
+});
+
+app.post("/api/student/exams/:examId/submit", authenticateToken, async (req, res) => {
+  try {
+    const u = req.user || {};
+    if (u.actor_type !== "student") {
+      return res.status(403).json({ error: "Only students can submit exams." });
+    }
+    const examId = Number(req.params.examId);
+    const { answers = {}, tab_exit_count = 0, auto_submitted = false } = req.body || {};
+
+    const [rows] = await pool.query("SELECT * FROM exams WHERE exam_id = ? LIMIT 1", [examId]);
+    const exam = rows[0];
+    if (!exam) return res.status(404).json({ error: "Exam not found." });
+
+    let questions = [];
+    try {
+      questions = JSON.parse(exam.questions_json || "[]");
+    } catch {
+      questions = [];
+    }
+
+    let score = 0;
+    questions.forEach((q, idx) => {
+      const keyIdx = q.index ?? idx;
+      const given = String(answers[keyIdx] ?? "").trim().toLowerCase();
+      const expected = String(q.correct_answer ?? q.answer ?? "").trim().toLowerCase();
+      if (expected && given === expected) {
+        score += Number(q.points || 1);
+      }
+    });
+
+    await pool.query(
+      `INSERT INTO exam_submissions
+       (exam_id, student_id, institution_student_id, student_name, answers_json, score, total_questions, tab_exit_count, auto_submitted)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         answers_json = VALUES(answers_json),
+         score = VALUES(score),
+         total_questions = VALUES(total_questions),
+         tab_exit_count = VALUES(tab_exit_count),
+         auto_submitted = VALUES(auto_submitted)`,
+      [
+        examId,
+        u.student_id,
+        u.institution_student_id || "",
+        u.full_name || "",
+        JSON.stringify(answers),
+        score,
+        questions.length,
+        Number(tab_exit_count || 0),
+        auto_submitted ? 1 : 0,
+      ]
+    );
+
+    return res.json({
+      message: "ፈተናዎ በተሳካ ሁኔታ ገብቷል።",
+      score,
+      total_questions: questions.length,
+    });
+  } catch (err) {
+    console.error("Submit exam error:", err);
+    return res.status(500).json({ error: "Failed to submit exam." });
   }
 });
 
