@@ -1,6 +1,20 @@
 import { useState } from "react";
 
-const API_BASE = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const API_BASE = ENV_ORIGIN
+  ? ENV_ORIGIN.endsWith("/api")
+    ? ENV_ORIGIN
+    : `${ENV_ORIGIN}/api`
+  : "/api";
+
+function getStoredToken() {
+  return (
+    localStorage.getItem("ethio_uni_token") ||
+    localStorage.getItem("inu_token") ||
+    localStorage.getItem("token") ||
+    ""
+  );
+}
 
 export default function StudentPasswordChangeCard({ student, isAm = false }) {
   const [currentPassword, setCurrentPassword] = useState("");
@@ -10,10 +24,7 @@ export default function StudentPasswordChangeCard({ student, isAm = false }) {
   const [statusMsg, setStatusMsg] = useState("");
   const [statusType, setStatusType] = useState("info");
 
-  const token =
-    localStorage.getItem("ethio_uni_token") ||
-    localStorage.getItem("token") ||
-    "";
+  const token = getStoredToken();
 
   const handlePasswordSubmit = async (e) => {
     e.preventDefault();
@@ -41,7 +52,7 @@ export default function StudentPasswordChangeCard({ student, isAm = false }) {
 
     setSaving(true);
     try {
-      const res = await fetch(`${API_BASE}/api/student/password`, {
+      const res = await fetch(`${API_BASE}/student/password`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
@@ -52,7 +63,7 @@ export default function StudentPasswordChangeCard({ student, isAm = false }) {
           new_password: newPassword.trim(),
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setStatusType("danger");
         setStatusMsg(data.error || "Failed to update password.");
@@ -64,12 +75,16 @@ export default function StudentPasswordChangeCard({ student, isAm = false }) {
       setStatusType("success");
       setStatusMsg(
         data.message ||
-          (isAm ? "የይለፍ ቃል በተሳካ ሁኔታ ተቀይሯል።" : "Password updated successfully!")
+          (isAm
+            ? "የይለፍ ቃል በተሳካ ሁኔታ ተቀይሯል።"
+            : "Password updated successfully!")
       );
     } catch {
       setStatusType("danger");
       setStatusMsg(
-        isAm ? "የኔትወርክ ስህተት ተከስቷል።" : "Network error while updating password."
+        isAm
+          ? "የኔትወርክ ስህተት ተከስቷል።"
+          : "Network error while updating password."
       );
     } finally {
       setSaving(false);
@@ -77,83 +92,195 @@ export default function StudentPasswordChangeCard({ student, isAm = false }) {
   };
 
   return (
-    <div className="card border-0 shadow-sm rounded-4 p-4 bg-white">
-      <div className="mb-3">
-        <span className="badge bg-dark text-info mb-1">STUDENT ACCOUNT</span>
-        <h5 className="fw-bold mb-1">
-          {isAm ? "የይለፍ ቃል ብቻ መቀየር (Change Password Only)" : "Change Password Only"}
+    <div style={cardStyle}>
+      <div style={{ marginBottom: 14 }}>
+        <span style={roleBadgeStyle}>
+          {isAm ? "ሚና፦ ተማሪ (STUDENT ACCOUNT)" : "ROLE: STUDENT ACCOUNT"}
+        </span>
+        <h5 style={titleStyle}>
+          {isAm
+            ? "የይለፍ ቃል ብቻ መቀየር (Change Password Only)"
+            : "Change Password Only"}
         </h5>
-        <small className="text-muted d-block">
-          Default password for new/freshman accounts: <strong>stud123</strong>. Other student records are read-only and cannot be edited.
-        </small>
+        <div style={mutedStyle}>
+          Default password for new/freshman accounts:{" "}
+          <strong style={{ color: "#facc15" }}>stud123</strong>. Other student
+          records are read-only and cannot be edited.
+        </div>
       </div>
 
       {/* Read-only student record summary */}
-      <div className="row g-2 p-3 mb-3 bg-light rounded-3 small">
-        <div className="col-md-4">
-          <strong>ID:</strong> {student?.institution_student_id || "-"}
+      <div style={summaryBoxStyle}>
+        <div>
+          <strong style={{ color: "#94a3b8" }}>ID:</strong>{" "}
+          {student?.institution_student_id || "-"}
         </div>
-        <div className="col-md-4">
-          <strong>Name:</strong> {student?.full_name || "-"}
+        <div>
+          <strong style={{ color: "#94a3b8" }}>Name:</strong>{" "}
+          {student?.full_name || "-"}
         </div>
-        <div className="col-md-4">
-          <strong>Department:</strong> {student?.department || "-"}
+        <div>
+          <strong style={{ color: "#94a3b8" }}>Department:</strong>{" "}
+          {student?.department || "-"}
         </div>
       </div>
 
       {statusMsg && (
-        <div className={`alert alert-${statusType} py-2 small`} role="alert">
+        <div style={bannerStyle(statusType)} role="alert">
           {statusMsg}
         </div>
       )}
 
-      <form onSubmit={handlePasswordSubmit} className="row g-2 align-items-end">
-        <div className="col-md-4">
-          <label className="form-label small fw-semibold mb-1">
-            {isAm ? "የአሁኑ የይለፍ ቃል (Default: stud123)" : "Current Password (Default: stud123)"}
+      <form onSubmit={handlePasswordSubmit} style={formGridStyle}>
+        <div>
+          <label style={labelStyle}>
+            {isAm
+              ? "የአሁኑ የይለፍ ቃል (Default: stud123)"
+              : "Current Password (Default: stud123)"}
           </label>
           <input
             type="password"
-            className="form-control form-control-sm"
             placeholder="stud123"
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
+            style={inputStyle}
           />
         </div>
-        <div className="col-md-3">
-          <label className="form-label small fw-semibold mb-1">
+
+        <div>
+          <label style={labelStyle}>
             {isAm ? "አዲስ የይለፍ ቃል *" : "New Password *"}
           </label>
           <input
             type="password"
-            className="form-control form-control-sm"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
+            style={inputStyle}
             required
           />
         </div>
-        <div className="col-md-3">
-          <label className="form-label small fw-semibold mb-1">
+
+        <div>
+          <label style={labelStyle}>
             {isAm ? "አዲሱን የይለፍ ቃል ያረጋግጡ *" : "Confirm New Password *"}
           </label>
           <input
             type="password"
-            className="form-control form-control-sm"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
+            style={inputStyle}
             required
           />
         </div>
-        <div className="col-md-2">
-          <button
-            type="submit"
-            className="btn btn-sm btn-primary fw-bold w-100"
-            disabled={saving}
-          >
+
+        <div style={{ display: "flex", alignItems: "flex-end" }}>
+          <button type="submit" disabled={saving} style={submitBtnStyle}>
             {saving ? "Saving..." : isAm ? "ቀይር" : "Save"}
           </button>
         </div>
       </form>
     </div>
   );
+}
+
+const cardStyle = {
+  background: "#0b1f3a",
+  border: "1px solid #1e3a5f",
+  borderRadius: 16,
+  padding: 20,
+  color: "#f8fafc",
+};
+
+const roleBadgeStyle = {
+  display: "inline-block",
+  background: "#0284c7",
+  color: "#fff",
+  padding: "3px 10px",
+  borderRadius: 999,
+  fontSize: 11,
+  fontWeight: 800,
+  letterSpacing: 0.4,
+};
+
+const titleStyle = {
+  margin: "8px 0 4px",
+  fontSize: 18,
+  fontWeight: 800,
+  color: "#fff",
+};
+
+const mutedStyle = {
+  fontSize: 13,
+  color: "#94a3b8",
+  lineHeight: 1.5,
+};
+
+const summaryBoxStyle = {
+  background: "#061529",
+  border: "1px solid #17355c",
+  borderRadius: 12,
+  padding: 12,
+  marginBottom: 14,
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+  gap: 10,
+  fontSize: 13,
+  color: "#e2e8f0",
+};
+
+const formGridStyle = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+  gap: 12,
+  alignItems: "end",
+};
+
+const labelStyle = {
+  display: "block",
+  fontSize: 12,
+  fontWeight: 700,
+  color: "#cbd5e1",
+  marginBottom: 5,
+};
+
+const inputStyle = {
+  width: "100%",
+  padding: "9px 11px",
+  borderRadius: 10,
+  border: "1px solid #1e3a5f",
+  background: "#061426",
+  color: "#f8fafc",
+  fontSize: 13,
+  boxSizing: "border-box",
+};
+
+const submitBtnStyle = {
+  width: "100%",
+  background: "#0284c7",
+  color: "#fff",
+  border: "none",
+  borderRadius: 10,
+  padding: "9px 14px",
+  fontWeight: 800,
+  fontSize: 13,
+  cursor: "pointer",
+};
+
+function bannerStyle(type) {
+  const map = {
+    success: { bg: "#065f46", color: "#ecfdf5" },
+    warning: { bg: "#78350f", color: "#fef3c7" },
+    danger: { bg: "#991b1b", color: "#fef2f2" },
+    info: { bg: "#0c2544", color: "#e0f2fe" },
+  };
+  const chosen = map[type] || map.info;
+  return {
+    background: chosen.bg,
+    color: chosen.color,
+    padding: "10px 12px",
+    borderRadius: 10,
+    marginBottom: 12,
+    fontSize: 13,
+    fontWeight: 600,
+  };
 }

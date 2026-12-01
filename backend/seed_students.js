@@ -1,15 +1,18 @@
 import fs from "fs";
-import bcrypt from "bcrypt";
+import path from "path";
+import bcrypt from "bcryptjs";
 import pool from "./db.js";
 
 const CSV_FILE = process.env.STUDENTS_CSV_FILE || "2nd II.csv";
 
 async function runSeed() {
-  const csvText = fs.readFileSync(CSV_FILE, "utf8");
+  const resolvedPath = path.resolve(CSV_FILE);
+  const csvText = fs.readFileSync(resolvedPath, "utf8").replace(/^\uFEFF/, "");
   const lines = csvText.trim().split(/\r?\n/).slice(1);
   const passwordHash = await bcrypt.hash("123456", 10);
 
   let inserted = 0;
+  let skipped = 0;
 
   for (const line of lines) {
     if (!line.trim()) continue;
@@ -26,20 +29,33 @@ async function runSeed() {
 
     if (!studentId || !fullName) continue;
 
-    await pool.query(
+    const [result] = await pool.query(
       `INSERT IGNORE INTO students
         (institution_id, institution_student_id, full_name, modality, program_level, year_of_study, password_hash)
        VALUES (?, ?, ?, 'regular', 'BSc', 3, ?)`,
       [1, studentId, fullName, passwordHash]
     );
-    inserted++;
+
+    if (result?.affectedRows > 0) {
+      inserted++;
+    } else {
+      skipped++;
+    }
   }
 
-  console.log(`Done! Processed ${inserted} students with default password: 123456`);
+  console.log(
+    `Done! Inserted ${inserted} new students (skipped ${skipped} existing) with default password: 123456`
+  );
+  await pool.end();
   process.exit(0);
 }
 
-runSeed().catch((err) => {
+runSeed().catch(async (err) => {
   console.error("Seed error:", err);
+  try {
+    await pool.end();
+  } catch {
+    // ignore close error
+  }
   process.exit(1);
 });

@@ -1,6 +1,7 @@
 const { answerCampusQuery, INU_WEBSITE } = require("./campusAssistantService.cjs");
 
-const linkedStudents = new Map(); // chatId -> student row
+// chatId -> { studentId, institutionStudentId, fullName }
+const linkedSessions = new Map();
 
 function getBotToken() {
   return String(
@@ -37,42 +38,124 @@ async function sendMessage(token, chatId, text) {
   }
 }
 
-async function findStudentById(pool, studentCode) {
-  const [rows] = await pool.query(
-    "SELECT * FROM students WHERE LOWER(TRIM(institution_student_id)) = LOWER(TRIM(?)) LIMIT 1",
-    [String(studentCode || "").trim()]
-  );
+async function verifyPassword(plainInput, studentRow, defaultPassword) {
+  const input = String(plainInput || "").trim();
+  if (!input) return false;
+
+  if (studentRow.password_hash) {
+    try {
+      const bcryptjs = await import("bcryptjs");
+      const compareFn = bcryptjs.default?.compare || bcryptjs.compare;
+      if (typeof compareFn === "function") {
+        const ok = await compareFn(input, String(studentRow.password_hash));
+        if (ok) return true;
+      }
+    } catch {
+      // fallback if hash check is unavailable
+    }
+  }
+
+  const fallbackPass = String(studentRow.password || defaultPassword || "stud123");
+  return input === fallbackPass;
+}
+
+function normalizeName(str) {
+  return String(str || "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
+async function fetchFreshStudent(pool, studentIdOrCode) {
+  const isNumericId = /^\d+$/.test(String(studentIdOrCode || "").trim());
+  const sql = isNumericId
+    ? "SELECT * FROM students WHERE student_id = ? LIMIT 1"
+    : "SELECT * FROM students WHERE LOWER(TRIM(institution_student_id)) = LOWER(TRIM(?)) LIMIT 1";
+  const param = isNumericId ? Number(studentIdOrCode) : String(studentIdOrCode || "").trim();
+  const [rows] = await pool.query(sql, [param]);
   return rows[0] || null;
 }
 
-async function handleLoginCommand(pool, defaultPassword, chatId, args) {
-  const [studentCode, passInput] = args;
-  if (!studentCode || !passInput) {
-    return "አጠቃቀም፦ /login <Student_ID> <Password>\nለምሳሌ፦ /login INU1600702 stud123";
+// /login <Student_ID> <Password> | <Full_Name>
+// ምሳሌ፦ /login INU1600702 stud123 | ABRHAM MINALE BELETE
+async function handleLoginCommand(pool, defaultPassword, chatId, rawArgsText) {
+  const trimmed = String(rawArgsText || "").trim();
+  if (!trimmed || !trimmed.includes("|")) {
+    return (
+      "አጠቃቀም፦\n/login <Student_ID> <Password> | <Full_Name>\n" +
+      "ምሳሌ፦\n/login INU1600702 stud123 | ABRHAM MINALE BELETE"
+    );
   }
 
-  const student = await findStudentById(pool, studentCode);
+  const [leftPart, fullNamePart] = trimmed.split("|").map((s) => s.trim());
+  const credentials = leftPart.split(/\s+/).filter(Boolean);
+  const studentCode = credentials[0];
+  const passInput = credentials.slice(1).join(" ");
+
+  if (!studentCode || !passInput || !fullNamePart) {
+    return (
+      "እባክዎ Student ID፣ Password እና Full Name በትክክል ያስገቡ።\n" +
+      "ምሳሌ፦ /login INU1600702 stud123 | ABRHAM MINALE BELETE"
+    );
+  }
+
+  const student = await fetchFreshStudent(pool, studentCode);
   if (!student) {
-    return "የተማሪ መታወቂያ አልተገኘም። እባክዎ ትክክለኛውን Student ID ያስገቡ።";
+    return "የተማሪ መታወቂያ (Student ID) አልተገኘም።";
   }
 
-  const expectedPass = String(student.password || defaultPassword || "stud123");
-  if (String(passInput).trim() !== expectedPass) {
-    return "የይለፍ ቃሉ የተሳሳተ ነው።";
+  if (normalizeName(student.full_name) !== normalizeName(fullNamePart)) {
+    return "ሙሉ ስም (Full Name) ከመታወቂያው ጋር አልተጣጣመም። እባክዎ በዳታቤዙ ያለውን ሙሉ ስም በትክክል ያስገቡ።";
   }
 
-  linkedStudents.set(String(chatId), student);
-  return `እንኳን ደህና መጡ ${student.full_name}!\nመታወቂያ፦ ${student.institution_student_id}\nዲፓርትመንት፦ ${student.department || "N/A"}\nድረ-ገጽ፦ ${INU_WEBSITE}\n\nአሁን /results ፣ /courses ወይም ማንኛውንም የካምፓስ ጥያቄ መጠየቅ ይችላሉ።`;
+  const passwordValid = await verifyPassword(passInput, student, defaultPassword);
+  if (!passwordValid) {
+    return "የይለፍ ቃሉ (Password) የተሳሳተ ነው።";
+  }
+
+  linkedSessions.set(String(chatId), {
+    studentId: Number(student.student_id),
+    institutionStudentId: student.institution_student_id,
+  });
+
+  return (
+    `እንኳን ደህና መጡ ${student.full_name}!\n` +
+    `መታወቂያ፦ ${student.institution_student_id}\n` +
+    `ዓመት/ሞዳሊቲ፦ Year ${student.year_of_study || "N/A"} (${student.modality || "regular"})\n` +
+    `ድረ-ገጽ፦ ${INU_WEBSITE}\n\n` +
+    "የዘመነ መረጃ ለማግኘት፦\n" +
+    "• /results — ሁሉንም የተለቀቁ ውጤቶችና ደረጃዎች\n" +
+    "• /results <Course_Code_or_Name> — የአንድ ኮርስ ውጤትና ደረጃ\n" +
+    "• /dates — የINU ምዝገባ፣ Mid እና Final ቀናት\n" +
+    "• /courses — የተመዘገቡባቸው ኮርሶች\n" +
+    "• ወይም የካምፓስ ጥያቄ በቀጥታ ይጻፉ።"
+  );
 }
 
-async function handleResultsCommand(pool, chatId) {
-  const student = linkedStudents.get(String(chatId));
+async function getAuthenticatedStudent(pool, chatId) {
+  const session = linkedSessions.get(String(chatId));
+  if (!session) return null;
+  const fresh = await fetchFreshStudent(pool, session.studentId);
+  if (!fresh) {
+    linkedSessions.delete(String(chatId));
+    return null;
+  }
+  return fresh;
+}
+
+// ሁሉንም ወይም የአንድ ኮርስ ውጤትና ደረጃ (live DB)
+async function handleResultsCommand(pool, chatId, filterQuery = "") {
+  const student = await getAuthenticatedStudent(pool, chatId);
   if (!student) {
-    return "ውጤት ለማየት መጀመሪያ ይግቡ፦\n/login <Student_ID> <Password>";
+    return (
+      "ውጤት ለማየት መጀመሪያ በ ID፣ Full Name እና Password ይግቡ፦\n" +
+      "/login <Student_ID> <Password> | <Full_Name>"
+    );
   }
 
   const [rows] = await pool.query(
-    `SELECT g.mid_score, g.assignment_score, g.final_score, g.score, g.grade, c.code, c.title
+    `SELECT g.mid_score, g.assignment_score, g.final_score, g.score, g.grade,
+            c.code, c.title, c.credit_hours
      FROM grades g
      LEFT JOIN courses c ON g.course_id = c.course_id
      WHERE g.student_id = ? AND g.released_to_student = 1
@@ -81,42 +164,206 @@ async function handleResultsCommand(pool, chatId) {
   );
 
   if (!rows.length) {
-    return "ውጤቶች ገና አልተለቀቁም ወይም አልተመዘገቡም።";
+    return "በአሁኑ ጊዜ የተለቀቁ ውጤቶች የሉም።";
   }
 
-  const lines = rows.map(
-    (r, i) =>
-      `${i + 1}. ${r.code || "COURSE"} - ${r.title || ""}\n   Mid: ${r.mid_score} | Asg: ${r.assignment_score} | Final: ${r.final_score} | Total: ${r.score} (${r.grade})`
+  const q = String(filterQuery || "").trim().toLowerCase();
+  const matched = q
+    ? rows.filter(
+        (r) =>
+          String(r.code || "").toLowerCase().includes(q) ||
+          String(r.title || "").toLowerCase().includes(q)
+      )
+    : rows;
+
+  if (!matched.length) {
+    return `ለ "${filterQuery}" የተገኘ የተለቀቀ ውጤት የለም። ሁሉንም ለማየት /results ይጠቀሙ።`;
+  }
+
+  const lines = matched.map((r, i) => {
+    const courseLabel = `${r.code || "COURSE"} - ${r.title || ""}`.trim();
+    return (
+      `${i + 1}. ${courseLabel}\n` +
+      `   Mid: ${r.mid_score ?? "-"} | Asg: ${r.assignment_score ?? "-"} | Final: ${r.final_score ?? "-"}\n` +
+      `   Total Mark: ${r.score ?? "-"} | Grade: ${r.grade || "-"}`
+    );
+  });
+
+  const heading = q
+    ? `የኮርስ ውጤት (${student.full_name} — "${filterQuery}")፦`
+    : `ሁሉም የተለቀቁ ውጤቶች (${student.full_name})፦`;
+
+  return `${heading}\n\n${lines.join("\n\n")}\n\n(የዘመነ የዳታቤዝ መረጃ)`;
+}
+
+// የINU ምዝገባ ቀን፣ Mid ቀን እና Final ቀን (ከዳታቤዝ ሠንጠረዦች live ማንበብ)
+async function handleDatesCommand(pool, chatId) {
+  const student = await getAuthenticatedStudent(pool, chatId);
+  if (!student) {
+    return (
+      "የምዝገባ፣ Mid እና Final ቀናትን ለማየት መጀመሪያ ይግቡ፦\n" +
+      "/login <Student_ID> <Password> | <Full_Name>"
+    );
+  }
+
+  const sections = [];
+
+  // 1. የኮርስ ምዝገባ ቀናት (የተማሪው የቅርብ ጊዜ ምዝገባዎች)
+  const [regs] = await pool.query(
+    `SELECT cr.status, cr.registered_at, cr.updated_at, c.code, c.title
+     FROM course_registrations cr
+     LEFT JOIN courses c ON cr.course_id = c.course_id
+     WHERE cr.student_id = ?
+     ORDER BY cr.registration_id DESC
+     LIMIT 15`,
+    [Number(student.student_id)]
   );
-  return `የተለቀቁ ውጤቶች (${student.full_name})፦\n\n${lines.join("\n\n")}`;
+
+  if (regs.length) {
+    sections.push(
+      "📌 የምዝገባ ቀናት (Registration Dates)፦\n" +
+        regs
+          .map((r) => {
+            const dt = r.registered_at
+              ? new Date(r.registered_at).toISOString().slice(0, 10)
+              : "በዳታቤዝ አልተመዘገበም";
+            return `• ${r.code || "Course"} (${r.title || ""}): ${dt} [${r.status || "N/A"}]`;
+          })
+          .join("\n")
+    );
+  } else {
+    sections.push("📌 የምዝገባ ቀናት፦ በዳታቤዝ የተመዘገበ የምዝገባ ቀን አልተገኘም።");
+  }
+
+  // 2. የፈተና (Mid / Final) ወይም የአካዳሚክ ቀናት ሠንጠረዥ ካለ በቀጥታ ማንበብ
+  try {
+    const [examRows] = await pool.query(
+      `SELECT e.exam_type, e.exam_date, e.start_time, e.room, c.code, c.title
+       FROM exams e
+       LEFT JOIN courses c ON e.course_id = c.course_id
+       ORDER BY e.exam_date ASC
+       LIMIT 25`
+    );
+
+    if (examRows.length) {
+      const midList = examRows.filter((x) =>
+        String(x.exam_type || "").toLowerCase().includes("mid")
+      );
+      const finalList = examRows.filter((x) =>
+        String(x.exam_type || "").toLowerCase().includes("final")
+      );
+
+      if (midList.length) {
+        sections.push(
+          "📝 የMid ፈተና ቀናት፦\n" +
+            midList
+              .map((m) => {
+                const d = m.exam_date
+                  ? new Date(m.exam_date).toISOString().slice(0, 10)
+                  : "TBD";
+                return `• ${m.code || "Course"}: ${d}${m.start_time ? ` (${m.start_time})` : ""}${m.room ? ` — ${m.room}` : ""}`;
+              })
+              .join("\n")
+        );
+      }
+
+      if (finalList.length) {
+        sections.push(
+          "🎓 የFinal ፈተና ቀናት፦\n" +
+            finalList
+              .map((f) => {
+                const d = f.exam_date
+                  ? new Date(f.exam_date).toISOString().slice(0, 10)
+                  : "TBD";
+                return `• ${f.code || "Course"}: ${d}${f.start_time ? ` (${f.start_time})` : ""}${f.room ? ` — ${f.room}` : ""}`;
+              })
+              .join("\n")
+        );
+      }
+    } else {
+      sections.push(
+        "📝/🎓 የMid እና Final ቀናት፦ በዳታቤዝ ውስጥ የፈተና ቀናት ገና አልተሞሉም።"
+      );
+    }
+  } catch {
+    sections.push(
+      "📝/🎓 የMid እና Final ቀናት፦ የፈተና መርሐ-ግብር ሠንጠረዥ በዳታቤዝ ሲዘጋጅ በቀጥታ ይታያል።"
+    );
+  }
+
+  return `የአካዳሚክ ቀናት (${student.full_name} — ${student.institution_student_id})፦\n\n${sections.join("\n\n")}`;
 }
 
 async function handleCoursesCommand(pool, chatId) {
-  const student = linkedStudents.get(String(chatId));
-  const [courses] = await pool.query(
-    "SELECT code, title, credit_hours, department FROM courses LIMIT 20"
-  );
-
-  let regText = "";
-  if (student) {
-    const [regs] = await pool.query(
-      `SELECT cr.status, c.code, c.title
-       FROM course_registrations cr
-       LEFT JOIN courses c ON cr.course_id = c.course_id
-       WHERE cr.student_id = ?`,
-      [Number(student.student_id)]
+  const student = await getAuthenticatedStudent(pool, chatId);
+  if (!student) {
+    return (
+      "የተመዘገቡባቸውን ኮርሶች ለማየት መጀመሪያ ይግቡ፦\n" +
+      "/login <Student_ID> <Password> | <Full_Name>"
     );
-    regText = regs.length
-      ? "\n\nየተመዘገቡባቸው ኮርሶች፦\n" +
-        regs.map((r) => `• ${r.code || "Course"} (${r.title || ""}) — ${r.status}`).join("\n")
-      : "\n\nእስካሁን የተመዘገቡ ኮርሶች የሉም።";
   }
 
-  const listText = courses.length
-    ? courses.map((c) => `• ${c.code}: ${c.title} (${c.credit_hours} Cr.Hr)`).join("\n")
-    : "ምንም ኮርስ አልተገኘም።";
+  const [regs] = await pool.query(
+    `SELECT cr.status, cr.registered_at, c.code, c.title, c.credit_hours
+     FROM course_registrations cr
+     LEFT JOIN courses c ON cr.course_id = c.course_id
+     WHERE cr.student_id = ?
+     ORDER BY cr.registration_id DESC`,
+    [Number(student.student_id)]
+  );
 
-  return `የሚሰጡ ኮርሶች፦\n${listText}${regText}\n\nኦፊሴላዊ ድረ-ገጽ፦ ${INU_WEBSITE}`;
+  if (!regs.length) {
+    return `${student.full_name} እስካሁን የተመዘገቡባቸው ኮርሶች በዳታቤዝ አልተገኙም።`;
+  }
+
+  const list = regs
+    .map(
+      (r, idx) =>
+        `${idx + 1}. ${r.code || "Course"}: ${r.title || ""} (${r.credit_hours ?? "-"} Cr.Hr) — ${r.status || "N/A"}`
+    )
+    .join("\n");
+
+  return `የተመዘገቡባቸው ኮርሶች (${student.full_name})፦\n\n${list}\n\nኦፊሴላዊ ድረ-ገጽ፦ ${INU_WEBSITE}`;
+}
+
+function isCampusOnlyQuery(text) {
+  const q = String(text || "").toLowerCase();
+  const campusKeywords = [
+    "injibara",
+    "inu",
+    "campus",
+    "ካምፓስ",
+    "እንጅባራ",
+    "ዩኒቨርሲቲ",
+    "dorm",
+    "ዶርም",
+    "library",
+    "ላይብረሪ",
+    "clinic",
+    "ክሊኒክ",
+    "cafe",
+    "ካፊ",
+    "gate",
+    "በር",
+    "atm",
+    "exam",
+    "ፈተና",
+    "mid",
+    "final",
+    "registration",
+    "ምዝገባ",
+    "grade",
+    "ደረጃ",
+    "mark",
+    "ውጤት",
+    "course",
+    "ኮርስ",
+    "department",
+    "ዲፓርትመንት",
+    "registrar",
+    "ሬጅስትራር",
+  ];
+  return campusKeywords.some((kw) => q.includes(kw));
 }
 
 async function processIncomingMessage(pool, defaultPassword, token, message) {
@@ -128,15 +375,16 @@ async function processIncomingMessage(pool, defaultPassword, token, message) {
     await sendMessage(
       token,
       chatId,
-      "እንኳን ወደ Injibara University Portal Telegram Bot በደህና መጡ!\n" +
+      "እንኳን ወደ Injibara University Campus Bot በደህና መጡ!\n" +
         `ኦፊሴላዊ ድረ-ገጽ፦ ${INU_WEBSITE}\n\n` +
         "ትዕዛዞች፦\n" +
-        "• /login <Student_ID> <Password> — ከአካውንትዎ ጋር ለመገናኘት\n" +
-        "• /results — የተለቀቁ ውጤቶችን ለማየት\n" +
-        "• /courses — ኮርሶችን እና የምዝገባ ሁኔታን ለማየት\n" +
-        "• /website — የዩኒቨርሲቲውን ሊንክ ለማግኘት\n" +
-        "• /logout — ከአካውንት ለመውጣት\n\n" +
-        "ወይም ማንኛውንም የካምፓስ ጥያቄ (በሮች፣ ካፊ፣ ክሊኒክ፣ ላይብረሪ፣ ዶርም፣ ATM፣ ኮርስ፣ ውጤት) በቀጥታ ይጻፉ!"
+        "• /login <Student_ID> <Password> | <Full_Name> — መግባት\n" +
+        "• /results — ሁሉንም የተለቀቁ ውጤቶችና ደረጃዎች ማየት\n" +
+        "• /results <Course_Code> — የአንድ ኮርስ ውጤትና ደረጃ ማየት\n" +
+        "• /dates — የምዝገባ፣ Mid እና Final ቀናት ማየት\n" +
+        "• /courses — የተመዘገቡባቸው ኮርሶች ማየት\n" +
+        "• /logout — መውጣት\n\n" +
+        "ከገቡ በኋላ የካምፓስ ጥያቄዎችን ብቻ በቀጥታ መጠየቅ ይችላሉ (ሁልጊዜ የዘመነ መረጃ ይቀርባል)።"
     );
     return;
   }
@@ -151,20 +399,27 @@ async function processIncomingMessage(pool, defaultPassword, token, message) {
   }
 
   if (text.startsWith("/login")) {
-    const parts = text.split(/\s+/).slice(1);
-    const reply = await handleLoginCommand(pool, defaultPassword, chatId, parts);
+    const rawArgs = text.replace(/^\/login\s*/i, "");
+    const reply = await handleLoginCommand(pool, defaultPassword, chatId, rawArgs);
     await sendMessage(token, chatId, reply);
     return;
   }
 
   if (text.startsWith("/logout")) {
-    linkedStudents.delete(String(chatId));
+    linkedSessions.delete(String(chatId));
     await sendMessage(token, chatId, "ከአካውንትዎ ወጥተዋል።");
     return;
   }
 
   if (text.startsWith("/results")) {
-    const reply = await handleResultsCommand(pool, chatId);
+    const courseFilter = text.replace(/^\/results\s*/i, "").trim();
+    const reply = await handleResultsCommand(pool, chatId, courseFilter);
+    await sendMessage(token, chatId, reply);
+    return;
+  }
+
+  if (text.startsWith("/dates")) {
+    const reply = await handleDatesCommand(pool, chatId);
     await sendMessage(token, chatId, reply);
     return;
   }
@@ -175,11 +430,31 @@ async function processIncomingMessage(pool, defaultPassword, token, message) {
     return;
   }
 
-  const student = linkedStudents.get(String(chatId)) || null;
+  // ተማሪው መግባቱን ማረጋገጥ እና የዘመነ የዳታቤዝ መረጃ መውሰድ
+  const freshStudent = await getAuthenticatedStudent(pool, chatId);
+  if (!freshStudent) {
+    await sendMessage(
+      token,
+      chatId,
+      "እባክዎ መጀመሪያ በ Student ID፣ Password እና Full Name ይግቡ፦\n" +
+        "/login <Student_ID> <Password> | <Full_Name>"
+    );
+    return;
+  }
+
+  if (!isCampusOnlyQuery(text)) {
+    await sendMessage(
+      token,
+      chatId,
+      "ይህ ቦት ከInjibara University ካምፓስ፣ ከምዝገባ/ፈተና ቀናት እና ከውጤቶችዎ ጋር የተያያዙ የዘመነ መረጃዎችን ብቻ ይመልሳል።"
+    );
+    return;
+  }
+
   const aiReply = await answerCampusQuery({
     pool,
     prompt: text,
-    student,
+    student: freshStudent,
     forcedLang: null,
   });
   await sendMessage(token, chatId, aiReply);

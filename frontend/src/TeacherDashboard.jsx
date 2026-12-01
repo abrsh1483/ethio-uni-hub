@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 
-const API_BASE = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const API_BASE = ENV_ORIGIN
+  ? ENV_ORIGIN.endsWith("/api")
+    ? ENV_ORIGIN
+    : `${ENV_ORIGIN}/api`
+  : "/api";
 
 function getStoredToken() {
   return (
@@ -31,7 +36,11 @@ function parseBulkQuestionsText(rawText) {
     let qType = "choice";
     if (rawType === "tf" || rawType === "true_false" || rawType === "t/f") {
       qType = "tf";
-    } else if (rawType === "blank" || rawType === "blankspace" || rawType === "fill") {
+    } else if (
+      rawType === "blank" ||
+      rawType === "blankspace" ||
+      rawType === "fill"
+    ) {
       qType = "blank";
     }
 
@@ -87,7 +96,7 @@ export default function TeacherDashboard({
   grades = [],
   pdfs = [],
   exams = [],
-  lang,
+  lang = "am",
   onSubmitGrade,
   onAddPdf,
   onCreateExam,
@@ -96,8 +105,17 @@ export default function TeacherDashboard({
   const isAm = lang === "am";
   const token = getStoredToken();
   const teacherDept = String(staffUser?.department || "").trim();
-  const myCode = normalizeStr(staffUser?.staff_code || staffUser?.teacher_code || "");
-  const myName = normalizeStr(staffUser?.full_name || staffUser?.teacher_full_name || "");
+  const myCode = normalizeStr(
+    staffUser?.staff_code || staffUser?.teacher_code || ""
+  );
+  const myName = normalizeStr(
+    staffUser?.full_name || staffUser?.teacher_full_name || ""
+  );
+
+  const safeCourses = Array.isArray(courses) ? courses : [];
+  const safeStudents = Array.isArray(students) ? students : [];
+  const safePdfs = Array.isArray(pdfs) ? pdfs : [];
+  const safeExams = Array.isArray(exams) ? exams : [];
 
   const [myAssignments, setMyAssignments] = useState([]);
   const [gradeRows, setGradeRows] = useState(Array.isArray(grades) ? grades : []);
@@ -112,14 +130,18 @@ export default function TeacherDashboard({
       myAssignments.map((a) => Number(a.course_id)).filter(Boolean)
     );
     const allowedCodes = new Set(
-      myAssignments.map((a) => normalizeStr(a.course_code || a.code)).filter(Boolean)
+      myAssignments
+        .map((a) => normalizeStr(a.course_code || a.code))
+        .filter(Boolean)
     );
 
-    const matched = courses.filter((c) => {
+    const matched = safeCourses.filter((c) => {
       const idMatch = allowedIds.has(Number(c.course_id));
       const codeMatch = allowedCodes.has(normalizeStr(c.code));
-      const directCode = myCode && normalizeStr(c.assigned_teacher_code) === myCode;
-      const directName = myName && normalizeStr(c.assigned_teacher_name) === myName;
+      const directCode =
+        myCode && normalizeStr(c.assigned_teacher_code) === myCode;
+      const directName =
+        myName && normalizeStr(c.assigned_teacher_name) === myName;
       return idMatch || codeMatch || directCode || directName;
     });
 
@@ -138,7 +160,7 @@ export default function TeacherDashboard({
       });
     }
     return [];
-  }, [courses, myAssignments, myCode, myName]);
+  }, [safeCourses, myAssignments, myCode, myName]);
 
   const assignedStudents = useMemo(() => {
     const batchByStudentId = new Map();
@@ -151,13 +173,13 @@ export default function TeacherDashboard({
       }
     }
     if (batchByStudentId.size === 0) return [];
-    return students
+    return safeStudents
       .filter((s) => batchByStudentId.has(Number(s.student_id)))
       .map((s) => ({
         ...s,
         batch_code: s.batch_code || batchByStudentId.get(Number(s.student_id)),
       }));
-  }, [students, myAssignments]);
+  }, [safeStudents, myAssignments]);
 
   // Grade entry state (Mid + Assignment + Final -> notify/announce & send grade to Head)
   const [selectedStudentId, setSelectedStudentId] = useState("");
@@ -208,13 +230,13 @@ export default function TeacherDashboard({
         setExamCourseCode(first.code || "");
       }
     }
-  }, [assignedCourses]);
+  }, [assignedCourses, selectedCourseId, matCourseId, examCourseId]);
 
   useEffect(() => {
     if (assignedStudents.length > 0 && !selectedStudentId) {
       setSelectedStudentId(String(assignedStudents[0].student_id));
     }
-  }, [assignedStudents]);
+  }, [assignedStudents, selectedStudentId]);
 
   async function loadTeacherExtras() {
     const activeToken = getStoredToken();
@@ -222,15 +244,15 @@ export default function TeacherDashboard({
     const headers = { Authorization: `Bearer ${activeToken}` };
     try {
       const [asRes, grRes] = await Promise.all([
-        fetch(`${API_BASE}/api/head/teacher-assignments`, { headers }),
-        fetch(`${API_BASE}/api/staff/grades`, { headers }),
+        fetch(`${API_BASE}/head/teacher-assignments`, { headers }),
+        fetch(`${API_BASE}/staff/grades`, { headers }),
       ]);
       if (asRes.ok) {
-        const list = await asRes.json();
+        const list = await asRes.json().catch(() => []);
         setMyAssignments(Array.isArray(list) ? list : []);
       }
       if (grRes.ok) {
-        const gList = await grRes.json();
+        const gList = await grRes.json().catch(() => []);
         if (Array.isArray(gList)) setGradeRows(gList);
       }
     } catch {
@@ -325,15 +347,30 @@ export default function TeacherDashboard({
     if (!selectedStudentId || !selectedCourseId) return;
     setSavingGrade(true);
     setNotice("");
+    const payload = {
+      student_id: Number(selectedStudentId),
+      course_id: Number(selectedCourseId),
+      mid_score: Number(midScore || 0),
+      assignment_score: Number(assignmentScore || 0),
+      final_score: Number(finalScore || 0),
+      forward_to_head: true,
+    };
     try {
-      const ok = await onSubmitGrade({
-        student_id: Number(selectedStudentId),
-        course_id: Number(selectedCourseId),
-        mid_score: Number(midScore || 0),
-        assignment_score: Number(assignmentScore || 0),
-        final_score: Number(finalScore || 0),
-        forward_to_head: true,
-      });
+      let ok = false;
+      if (onSubmitGrade) {
+        ok = await onSubmitGrade(payload);
+      } else if (token) {
+        const res = await fetch(`${API_BASE}/teacher/grades/save`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(payload),
+        });
+        ok = res.ok;
+      }
+
       if (ok) {
         setMidScore("");
         setAssignmentScore("");
@@ -353,27 +390,31 @@ export default function TeacherDashboard({
   async function handleAnnounceAllMidAssignmentFinal() {
     if (!token) return;
     setNotice("");
-    const res = await fetch(`${API_BASE}/api/teacher/grades/notify-results`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        publish: true,
-        notify_students: true,
-        forward_to_head: true,
-      }),
-    });
-    const data = await res.json();
-    setNotice(
-      data.message ||
-        data.error ||
-        (isAm
-          ? "የሁሉም ተማሪዎች Mid፣ Assignment እና Final ውጤት ተሳውቋል እንዲሁም Grade ለ Head ተልኳል።"
-          : "All students' Mid, Assignment & Final scores announced and grades sent to Head!")
-    );
-    await loadTeacherExtras();
+    try {
+      const res = await fetch(`${API_BASE}/teacher/grades/notify-results`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          publish: true,
+          notify_students: true,
+          forward_to_head: true,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      setNotice(
+        data.message ||
+          data.error ||
+          (isAm
+            ? "የሁሉም ተማሪዎች Mid፣ Assignment እና Final ውጤት ተሳውቋል እንዲሁም Grade ለ Head ተልኳል።"
+            : "All students' Mid, Assignment & Final scores announced and grades sent to Head!")
+      );
+      await loadTeacherExtras();
+    } catch {
+      setNotice("Network error while announcing results.");
+    }
   }
 
   const handleSaveMaterial = async (e) => {
@@ -381,24 +422,44 @@ export default function TeacherDashboard({
     if (!matTitle.trim() || !matCourseId) return;
     setSavingMat(true);
     setNotice("");
+    const chosenCourse = assignedCourses.find(
+      (c) => String(c.course_id) === String(matCourseId)
+    );
+    const payload = {
+      course_id: Number(matCourseId),
+      course_code: chosenCourse?.code || "",
+      title: matTitle.trim(),
+      doc_type: matType,
+      file_name: matFileName,
+      file_base64: matFileBase64,
+      file_path: matFileName
+        ? `/uploads/${matFileName}`
+        : "/uploads/lecture-material.pdf",
+    };
     try {
-      const chosenCourse = assignedCourses.find(
-        (c) => String(c.course_id) === String(matCourseId)
-      );
-      const ok = await onAddPdf({
-        course_id: Number(matCourseId),
-        course_code: chosenCourse?.code || "",
-        title: matTitle.trim(),
-        doc_type: matType,
-        file_name: matFileName,
-        file_base64: matFileBase64,
-        file_path: matFileName ? `/uploads/${matFileName}` : "/uploads/lecture-material.pdf",
-      });
+      let ok = false;
+      if (onAddPdf) {
+        ok = await onAddPdf(payload);
+      } else if (token) {
+        const res = await fetch(`${API_BASE}/teacher/materials`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(payload),
+        });
+        ok = res.ok;
+      }
+
       if (ok) {
         setMatTitle("");
         setMatFileName("");
         setMatFileBase64("");
-        setNotice(`${matType} material uploaded for ${chosenCourse?.code || "course"}!`);
+        setNotice(
+          `${matType} material uploaded for ${chosenCourse?.code || "course"}!`
+        );
+        if (onRefresh) await onRefresh();
       }
     } finally {
       setSavingMat(false);
@@ -410,19 +471,36 @@ export default function TeacherDashboard({
     if (!examTitle.trim() || !examCourseId || draftQuestions.length === 0) return;
     setSavingExam(true);
     setNotice("");
+    const chosenCourse = assignedCourses.find(
+      (c) => String(c.course_id) === String(examCourseId)
+    );
+    const payload = {
+      course_id: Number(examCourseId),
+      course_code: (examCourseCode || chosenCourse?.code || "")
+        .trim()
+        .toUpperCase(),
+      title: examTitle.trim(),
+      duration_minutes: Number(durationMinutes || 45),
+      start_at: examStartAt || null,
+      verification_code: verificationCode.trim() || "INU-EXAM-2026",
+      questions: draftQuestions,
+    };
     try {
-      const chosenCourse = assignedCourses.find(
-        (c) => String(c.course_id) === String(examCourseId)
-      );
-      const ok = await onCreateExam({
-        course_id: Number(examCourseId),
-        course_code: (examCourseCode || chosenCourse?.code || "").trim().toUpperCase(),
-        title: examTitle.trim(),
-        duration_minutes: Number(durationMinutes || 45),
-        start_at: examStartAt || null,
-        verification_code: verificationCode.trim() || "INU-EXAM-2026",
-        questions: draftQuestions,
-      });
+      let ok = false;
+      if (onCreateExam) {
+        ok = await onCreateExam(payload);
+      } else if (token) {
+        const res = await fetch(`${API_BASE}/teacher/courses-with-questions`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(payload),
+        });
+        ok = res.ok;
+      }
+
       if (ok) {
         setExamTitle("");
         setDraftQuestions([]);
@@ -431,87 +509,98 @@ export default function TeacherDashboard({
             ? "ፈተና ከ Course Code፣ Verification ቁጥር እና የፈተና ሰዓት ጋር ተዘጋጅቷል።"
             : "Exam prepared with Course Code, Verification Number & Exam Schedule!"
         );
+        if (onRefresh) await onRefresh();
       }
     } finally {
       setSavingExam(false);
     }
   };
 
-  const visibleExamsForTime = exams.filter((ex) => isExamTimeReached(ex));
+  const visibleExamsForTime = safeExams.filter((ex) => isExamTimeReached(ex));
 
   return (
-    <div className="container py-4">
-      <div className="card border-0 shadow-sm rounded-4 mb-4 p-4 bg-white">
-        <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div style={pageWrapStyle}>
+      {/* Header Card */}
+      <div style={cardStyle}>
+        <div style={headerRowStyle}>
           <div>
-            <span className="badge bg-info text-dark mb-1">TEACHER</span>
-            <h3 className="fw-bold mb-0">
-              {isAm ? "የመምህር ዳሽቦርድ (Teacher Dashboard)" : "Teacher Dashboard"}
+            <span style={roleBadgeStyle}>ROLE: TEACHER</span>
+            <h3 style={titleStyle}>
+              {isAm
+                ? "የመምህር ዳሽቦርድ (Teacher Dashboard)"
+                : "Teacher Dashboard"}
             </h3>
-            <small className="text-muted">
+            <div style={mutedStyle}>
               {staffUser?.full_name} ({staffUser?.staff_code})
               {teacherDept ? ` • ${teacherDept}` : ""} • Assigned Courses:{" "}
-              {assignedCourses.length} • Assigned Students: {assignedStudents.length}
-            </small>
+              {assignedCourses.length} • Assigned Students:{" "}
+              {assignedStudents.length}
+            </div>
           </div>
           <button
             type="button"
-            className="btn btn-outline-dark btn-sm rounded-pill"
             onClick={async () => {
               await loadTeacherExtras();
               if (onRefresh) await onRefresh();
             }}
+            style={secondaryBtn}
           >
             {isAm ? "አድስ" : "Refresh"}
           </button>
         </div>
 
-        <div className="alert alert-secondary mt-3 mb-0 py-2 small">
+        <div style={infoBoxStyle}>
           {isAm
             ? "የትላከላቸውን ተማሪ እና ኮርስ ብቻ ያያሉ/ያስተምራሉ። ፈተና የፈተና ሰዓት ሲደርስ ብቻ ይታያል።"
             : "You only view and teach students and courses sent to you. Exams appear once the scheduled exam time arrives."}
         </div>
 
-        {notice && (
-          <div className="alert alert-info mt-3 mb-0 py-2 small" role="alert">
-            {notice}
-          </div>
-        )}
+        {notice && <div style={noticeBannerStyle}>{notice}</div>}
       </div>
 
       {/* Assigned Courses & Student Batches from Head */}
-      <div className="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
-        <h5 className="fw-bold mb-3">
+      <div style={cardStyle}>
+        <h5 style={sectionHeading}>
           {isAm
             ? "ከ Department Head የተላኩ ኮርሶች እና የተማሪ ዝርዝር"
             : "Courses & Students Sent by Department Head"}
         </h5>
-        <div className="table-responsive" style={{ maxHeight: 220, overflowY: "auto" }}>
-          <table className="table table-bordered table-sm align-middle small mb-0">
+        <div style={{ overflowX: "auto", maxHeight: 220, overflowY: "auto" }}>
+          <table style={tableStyle}>
             <thead>
               <tr>
-                <th>Batch</th>
-                <th>Course</th>
-                <th>Student</th>
+                <th style={thStyle}>Batch</th>
+                <th style={thStyle}>Course</th>
+                <th style={thStyle}>Student</th>
               </tr>
             </thead>
             <tbody>
               {myAssignments.length === 0 ? (
                 <tr>
-                  <td colSpan={3} className="text-center text-muted py-2">
+                  <td
+                    colSpan={3}
+                    style={{ ...tdStyle, textAlign: "center", color: "#94a3b8" }}
+                  >
                     No courses or students sent to you yet.
                   </td>
                 </tr>
               ) : (
                 myAssignments.map((a) => (
                   <tr key={a.assignment_id}>
-                    <td>
-                      <span className="badge bg-dark">{a.batch_code}</span>
+                    <td style={tdStyle}>
+                      <span style={batchPillStyle}>{a.batch_code}</span>
                     </td>
-                    <td>{a.course_code_join || a.course_code || a.course_id || "Assigned"}</td>
-                    <td>
+                    <td style={tdStyle}>
+                      {a.course_code_join ||
+                        a.course_code ||
+                        a.course_id ||
+                        "Assigned"}
+                    </td>
+                    <td style={tdStyle}>
                       {a.student_full_name
-                        ? `${a.student_full_name} (${a.institution_student_id || a.student_id})`
+                        ? `${a.student_full_name} (${
+                            a.institution_student_id || a.student_id
+                          })`
                         : a.student_id}
                     </td>
                   </tr>
@@ -523,33 +612,33 @@ export default function TeacherDashboard({
       </div>
 
       {/* Scores (Mid + Assignment + Final -> Announce & Send to Head) + PPT/PDF/Assignment Upload */}
-      <div className="row g-4 mb-4">
-        <div className="col-lg-7">
-          <div className="card border-0 shadow-sm rounded-4 p-4 bg-white h-100">
-            <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-              <h5 className="fw-bold mb-0">
-                {isAm
-                  ? "Mid፣ Assignment እና Final ውጤት • አሳውቅ & ለ Head ላክ"
-                  : "Mid, Assignment & Final Scores • Announce & Send Grade to Head"}
-              </h5>
-              <button
-                type="button"
-                className="btn btn-sm btn-success fw-bold"
-                onClick={handleAnnounceAllMidAssignmentFinal}
-              >
-                {isAm
-                  ? "የሁሉንም ውጤት አሳውቅ & ለ Head ላክ"
-                  : "Announce All & Send Grade to Head"}
-              </button>
-            </div>
+      <div style={twoColGrid}>
+        <div style={cardStyle}>
+          <div style={{ ...headerRowStyle, marginBottom: 12 }}>
+            <h5 style={{ ...sectionHeading, margin: 0 }}>
+              {isAm
+                ? "Mid፣ Assignment እና Final ውጤት • አሳውቅ & ለ Head ላክ"
+                : "Mid, Assignment & Final Scores • Announce & Send Grade to Head"}
+            </h5>
+            <button
+              type="button"
+              onClick={handleAnnounceAllMidAssignmentFinal}
+              style={greenBtn}
+            >
+              {isAm
+                ? "የሁሉንም ውጤት አሳውቅ & ለ Head ላክ"
+                : "Announce All & Send Grade to Head"}
+            </button>
+          </div>
 
-            <form onSubmit={handleSaveGrade} className="row g-2 mb-3">
-              <div className="col-md-6">
-                <label className="form-label small fw-semibold mb-1">Assigned Student</label>
+          <form onSubmit={handleSaveGrade} style={{ display: "grid", gap: 10 }}>
+            <div style={grid2}>
+              <div>
+                <label style={labelStyle}>Assigned Student</label>
                 <select
-                  className="form-select form-select-sm"
                   value={selectedStudentId}
                   onChange={(e) => setSelectedStudentId(e.target.value)}
+                  style={inputStyle}
                   required
                 >
                   <option value="">-- Select Assigned Student --</option>
@@ -560,12 +649,12 @@ export default function TeacherDashboard({
                   ))}
                 </select>
               </div>
-              <div className="col-md-6">
-                <label className="form-label small fw-semibold mb-1">Assigned Course</label>
+              <div>
+                <label style={labelStyle}>Assigned Course</label>
                 <select
-                  className="form-select form-select-sm"
                   value={selectedCourseId}
                   onChange={(e) => setSelectedCourseId(e.target.value)}
+                  style={inputStyle}
                   required
                 >
                   <option value="">-- Select Assigned Course --</option>
@@ -576,178 +665,179 @@ export default function TeacherDashboard({
                   ))}
                 </select>
               </div>
-              <div className="col-md-4">
-                <label className="form-label small fw-semibold mb-1">Mid</label>
+            </div>
+
+            <div style={grid3}>
+              <div>
+                <label style={labelStyle}>Mid</label>
                 <input
                   type="number"
                   step="0.01"
-                  className="form-control form-control-sm"
                   value={midScore}
                   onChange={(e) => setMidScore(e.target.value)}
+                  style={inputStyle}
                   required
                 />
               </div>
-              <div className="col-md-4">
-                <label className="form-label small fw-semibold mb-1">Assignment</label>
+              <div>
+                <label style={labelStyle}>Assignment</label>
                 <input
                   type="number"
                   step="0.01"
-                  className="form-control form-control-sm"
                   value={assignmentScore}
                   onChange={(e) => setAssignmentScore(e.target.value)}
+                  style={inputStyle}
                   required
                 />
               </div>
-              <div className="col-md-4">
-                <label className="form-label small fw-semibold mb-1">Final</label>
+              <div>
+                <label style={labelStyle}>Final</label>
                 <input
                   type="number"
                   step="0.01"
-                  className="form-control form-control-sm"
                   value={finalScore}
                   onChange={(e) => setFinalScore(e.target.value)}
+                  style={inputStyle}
                   required
                 />
               </div>
-              <div className="col-12 mt-2">
-                <button
-                  type="submit"
-                  className="btn btn-sm btn-primary fw-bold w-100"
-                  disabled={
-                    savingGrade ||
-                    assignedStudents.length === 0 ||
-                    assignedCourses.length === 0
-                  }
-                >
-                  {savingGrade
-                    ? "Saving..."
-                    : isAm
-                    ? "ውጤት አስቀምጥ እና ለ Head ላክ"
-                    : "Save Score & Send to Head"}
-                </button>
-              </div>
-            </form>
-
-            <div className="table-responsive" style={{ maxHeight: 190, overflowY: "auto" }}>
-              <table className="table table-bordered table-sm align-middle small mb-0">
-                <thead>
-                  <tr>
-                    <th>Student</th>
-                    <th>Course</th>
-                    <th>Mid / Asg / Final</th>
-                    <th>Total & Grade</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {gradeRows.map((g) => (
-                    <tr key={g.grade_id}>
-                      <td>{g.full_name}</td>
-                      <td>{g.code}</td>
-                      <td>
-                        {g.mid_score ?? 0} / {g.assignment_score ?? 0} / {g.final_score ?? 0}
-                      </td>
-                      <td>
-                        <strong>{g.score}</strong> ({g.grade})
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
             </div>
+
+            <button
+              type="submit"
+              disabled={
+                savingGrade ||
+                assignedStudents.length === 0 ||
+                assignedCourses.length === 0
+              }
+              style={primaryBtn}
+            >
+              {savingGrade
+                ? "Saving..."
+                : isAm
+                ? "ውጤት አስቀምጥ እና ለ Head ላክ"
+                : "Save Score & Send to Head"}
+            </button>
+          </form>
+
+          <div style={{ overflowX: "auto", maxHeight: 190, overflowY: "auto", marginTop: 14 }}>
+            <table style={tableStyle}>
+              <thead>
+                <tr>
+                  <th style={thStyle}>Student</th>
+                  <th style={thStyle}>Course</th>
+                  <th style={thStyle}>Mid / Asg / Final</th>
+                  <th style={thStyle}>Total &amp; Grade</th>
+                </tr>
+              </thead>
+              <tbody>
+                {gradeRows.map((g) => (
+                  <tr key={g.grade_id}>
+                    <td style={tdStyle}>{g.full_name}</td>
+                    <td style={tdStyle}>{g.code}</td>
+                    <td style={tdStyle}>
+                      {g.mid_score ?? 0} / {g.assignment_score ?? 0} /{" "}
+                      {g.final_score ?? 0}
+                    </td>
+                    <td style={tdStyle}>
+                      <strong>{g.score}</strong> ({g.grade})
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
 
-        <div className="col-lg-5">
-          <div className="card border-0 shadow-sm rounded-4 p-4 bg-white h-100">
-            <h5 className="fw-bold mb-3">
-              {isAm
-                ? "PPT፣ PDF እና Assignment ጫን"
-                : "Upload PPT, PDF & Assignment"}
-            </h5>
-            <form onSubmit={handleSaveMaterial} className="row g-2 mb-3">
-              <div className="col-md-7">
-                <input
-                  type="text"
-                  className="form-control form-control-sm"
-                  placeholder="Title (e.g. Ch. 2 Slides / Assignment 1)"
-                  value={matTitle}
-                  onChange={(e) => setMatTitle(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="col-md-5">
-                <select
-                  className="form-select form-select-sm"
-                  value={matType}
-                  onChange={(e) => setMatType(e.target.value)}
-                >
-                  <option value="PPT">PPT</option>
-                  <option value="PDF">PDF</option>
-                  <option value="Assignment">Assignment</option>
-                  <option value="Handout">Handout</option>
-                </select>
-              </div>
-              <div className="col-12">
-                <select
-                  className="form-select form-select-sm"
-                  value={matCourseId}
-                  onChange={(e) => setMatCourseId(e.target.value)}
-                  required
-                >
-                  <option value="">-- Select Assigned Course --</option>
-                  {assignedCourses.map((c) => (
-                    <option key={c.course_id} value={c.course_id}>
-                      {c.code} - {c.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="col-12">
-                <input
-                  type="file"
-                  accept=".ppt,.pptx,.pdf,.doc,.docx,.zip"
-                  className="form-control form-control-sm"
-                  onChange={handleMaterialFile}
-                />
-              </div>
-              <div className="col-12">
-                <button
-                  type="submit"
-                  className="btn btn-sm btn-dark fw-bold w-100"
-                  disabled={savingMat || assignedCourses.length === 0}
-                >
-                  {savingMat ? "Uploading..." : isAm ? "ፋይል ጫን" : "Upload Material"}
-                </button>
-              </div>
-            </form>
-            <div className="small text-muted">Uploaded materials: {pdfs.length}</div>
+        <div style={cardStyle}>
+          <h5 style={sectionHeading}>
+            {isAm
+              ? "PPT፣ PDF እና Assignment ጫን"
+              : "Upload PPT, PDF & Assignment"}
+          </h5>
+          <form onSubmit={handleSaveMaterial} style={{ display: "grid", gap: 10 }}>
+            <div style={grid2}>
+              <input
+                type="text"
+                placeholder="Title (e.g. Ch. 2 Slides / Assignment 1)"
+                value={matTitle}
+                onChange={(e) => setMatTitle(e.target.value)}
+                style={inputStyle}
+                required
+              />
+              <select
+                value={matType}
+                onChange={(e) => setMatType(e.target.value)}
+                style={inputStyle}
+              >
+                <option value="PPT">PPT</option>
+                <option value="PDF">PDF</option>
+                <option value="Assignment">Assignment</option>
+                <option value="Handout">Handout</option>
+              </select>
+            </div>
+
+            <select
+              value={matCourseId}
+              onChange={(e) => setMatCourseId(e.target.value)}
+              style={inputStyle}
+              required
+            >
+              <option value="">-- Select Assigned Course --</option>
+              {assignedCourses.map((c) => (
+                <option key={c.course_id} value={c.course_id}>
+                  {c.code} - {c.title}
+                </option>
+              ))}
+            </select>
+
+            <input
+              type="file"
+              accept=".ppt,.pptx,.pdf,.doc,.docx,.zip"
+              onChange={handleMaterialFile}
+              style={inputStyle}
+            />
+
+            <button
+              type="submit"
+              disabled={savingMat || assignedCourses.length === 0}
+              style={darkBtn}
+            >
+              {savingMat
+                ? "Uploading..."
+                : isAm
+                ? "ፋይል ጫን"
+                : "Upload Material"}
+            </button>
+          </form>
+          <div style={{ ...mutedStyle, marginTop: 12 }}>
+            Uploaded materials: {safePdfs.length}
           </div>
         </div>
       </div>
 
       {/* Prepare Exam (T/F, Choice, Blankspace + Course Code + Verification + Exam Time) */}
-      <div className="card border-0 shadow-sm rounded-4 p-4 bg-white">
-        <h5 className="fw-bold mb-3">
+      <div style={cardStyle}>
+        <h5 style={sectionHeading}>
           {isAm
             ? "ፈተና ማዘጋጀት (T/F, Choice, Blankspace + Course Code + Verification + ሰዓት)"
             : "Prepare Exam (T/F, Choice, Blankspace + Course Code, Verification & Exam Time)"}
         </h5>
 
-        <div className="row g-2 mb-3">
-          <div className="col-md-3">
-            <label className="form-label small fw-semibold mb-1">Exam Title *</label>
+        <div style={{ ...grid5, marginBottom: 14 }}>
+          <div>
+            <label style={labelStyle}>Exam Title *</label>
             <input
               type="text"
-              className="form-control form-control-sm"
               placeholder="e.g. Midterm Exam"
               value={examTitle}
               onChange={(e) => setExamTitle(e.target.value)}
+              style={inputStyle}
             />
           </div>
-          <div className="col-md-3">
-            <label className="form-label small fw-semibold mb-1">Assigned Course *</label>
+          <div>
+            <label style={labelStyle}>Assigned Course *</label>
             <select
-              className="form-select form-select-sm"
               value={examCourseId}
               onChange={(e) => {
                 setExamCourseId(e.target.value);
@@ -756,6 +846,7 @@ export default function TeacherDashboard({
                 );
                 if (found) setExamCourseCode(found.code || "");
               }}
+              style={inputStyle}
             >
               <option value="">-- Select Assigned Course --</option>
               {assignedCourses.map((c) => (
@@ -765,136 +856,127 @@ export default function TeacherDashboard({
               ))}
             </select>
           </div>
-          <div className="col-md-2">
-            <label className="form-label small fw-semibold mb-1">Course Code *</label>
+          <div>
+            <label style={labelStyle}>Course Code *</label>
             <input
               type="text"
-              className="form-control form-control-sm"
               value={examCourseCode}
               onChange={(e) => setExamCourseCode(e.target.value)}
+              style={inputStyle}
               required
             />
           </div>
-          <div className="col-md-2">
-            <label className="form-label small fw-semibold mb-1">Verification No. *</label>
+          <div>
+            <label style={labelStyle}>Verification No. *</label>
             <input
               type="text"
-              className="form-control form-control-sm"
               value={verificationCode}
               onChange={(e) => setVerificationCode(e.target.value)}
+              style={inputStyle}
               required
             />
           </div>
-          <div className="col-md-2">
-            <label className="form-label small fw-semibold mb-1">Exam Time & Min</label>
-            <div className="d-flex gap-1">
+          <div>
+            <label style={labelStyle}>Exam Time &amp; Min</label>
+            <div style={{ display: "flex", gap: 6 }}>
               <input
                 type="datetime-local"
-                className="form-control form-control-sm"
                 value={examStartAt}
                 onChange={(e) => setExamStartAt(e.target.value)}
+                style={inputStyle}
               />
               <input
                 type="number"
-                className="form-control form-control-sm"
-                style={{ width: 68 }}
                 value={durationMinutes}
                 onChange={(e) => setDurationMinutes(e.target.value)}
+                style={{ ...inputStyle, width: 70 }}
               />
             </div>
           </div>
         </div>
 
-        <form onSubmit={handleAddSingleQuestion} className="row g-2 p-3 bg-light rounded-3 mb-3">
-          <div className="col-md-3">
-            <label className="form-label small fw-semibold mb-1">Question Type</label>
-            <select
-              className="form-select form-select-sm"
-              value={qType}
-              onChange={(e) => setQType(e.target.value)}
-            >
-              <option value="choice">Choice (Multiple Choice)</option>
-              <option value="tf">T/F (True / False)</option>
-              <option value="blank">Blankspace</option>
-            </select>
-          </div>
-          <div className="col-md-9">
-            <label className="form-label small fw-semibold mb-1">Question *</label>
-            <input
-              type="text"
-              className="form-control form-control-sm"
-              placeholder={
-                qType === "blank"
-                  ? "e.g. TCP provides ____ delivery."
-                  : "Enter question..."
-              }
-              value={qPrompt}
-              onChange={(e) => setQPrompt(e.target.value)}
-              required
-            />
+        <form onSubmit={handleAddSingleQuestion} style={subBoxStyle}>
+          <div style={{ ...grid4, marginBottom: 10 }}>
+            <div>
+              <label style={labelStyle}>Question Type</label>
+              <select
+                value={qType}
+                onChange={(e) => setQType(e.target.value)}
+                style={inputStyle}
+              >
+                <option value="choice">Choice (Multiple Choice)</option>
+                <option value="tf">T/F (True / False)</option>
+                <option value="blank">Blankspace</option>
+              </select>
+            </div>
+            <div style={{ gridColumn: "span 3" }}>
+              <label style={labelStyle}>Question *</label>
+              <input
+                type="text"
+                placeholder={
+                  qType === "blank"
+                    ? "e.g. TCP provides ____ delivery."
+                    : "Enter question..."
+                }
+                value={qPrompt}
+                onChange={(e) => setQPrompt(e.target.value)}
+                style={inputStyle}
+                required
+              />
+            </div>
           </div>
 
           {qType === "choice" && (
-            <>
-              <div className="col-md-3">
-                <input
-                  type="text"
-                  className="form-control form-control-sm"
-                  placeholder="Option A"
-                  value={optA}
-                  onChange={(e) => setOptA(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="col-md-3">
-                <input
-                  type="text"
-                  className="form-control form-control-sm"
-                  placeholder="Option B"
-                  value={optB}
-                  onChange={(e) => setOptB(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="col-md-2">
-                <input
-                  type="text"
-                  className="form-control form-control-sm"
-                  placeholder="Option C"
-                  value={optC}
-                  onChange={(e) => setOptC(e.target.value)}
-                />
-              </div>
-              <div className="col-md-2">
-                <input
-                  type="text"
-                  className="form-control form-control-sm"
-                  placeholder="Option D"
-                  value={optD}
-                  onChange={(e) => setOptD(e.target.value)}
-                />
-              </div>
-              <div className="col-md-2">
-                <select
-                  className="form-select form-select-sm"
-                  value={correctOpt}
-                  onChange={(e) => setCorrectOpt(e.target.value)}
-                >
-                  <option value="A">Ans: A</option>
-                  <option value="B">Ans: B</option>
-                  <option value="C">Ans: C</option>
-                  <option value="D">Ans: D</option>
-                </select>
-              </div>
-            </>
+            <div style={{ ...grid5, marginBottom: 10 }}>
+              <input
+                type="text"
+                placeholder="Option A"
+                value={optA}
+                onChange={(e) => setOptA(e.target.value)}
+                style={inputStyle}
+                required
+              />
+              <input
+                type="text"
+                placeholder="Option B"
+                value={optB}
+                onChange={(e) => setOptB(e.target.value)}
+                style={inputStyle}
+                required
+              />
+              <input
+                type="text"
+                placeholder="Option C"
+                value={optC}
+                onChange={(e) => setOptC(e.target.value)}
+                style={inputStyle}
+              />
+              <input
+                type="text"
+                placeholder="Option D"
+                value={optD}
+                onChange={(e) => setOptD(e.target.value)}
+                style={inputStyle}
+              />
+              <select
+                value={correctOpt}
+                onChange={(e) => setCorrectOpt(e.target.value)}
+                style={inputStyle}
+              >
+                <option value="A">Ans: A</option>
+                <option value="B">Ans: B</option>
+                <option value="C">Ans: C</option>
+                <option value="D">Ans: D</option>
+              </select>
+            </div>
           )}
 
           {qType === "tf" && (
-            <div className="col-md-4">
+            <div style={{ maxWidth: 240, marginBottom: 10 }}>
               <select
-                className="form-select form-select-sm"
                 value={correctOpt}
                 onChange={(e) => setCorrectOpt(e.target.value)}
+                style={inputStyle}
               >
                 <option value="A">True (A)</option>
                 <option value="B">False (B)</option>
@@ -903,40 +985,38 @@ export default function TeacherDashboard({
           )}
 
           {qType === "blank" && (
-            <div className="col-md-6">
+            <div style={{ maxWidth: 360, marginBottom: 10 }}>
               <input
                 type="text"
-                className="form-control form-control-sm"
                 placeholder="Blankspace Answer *"
                 value={blankAnswer}
                 onChange={(e) => setBlankAnswer(e.target.value)}
+                style={inputStyle}
                 required
               />
             </div>
           )}
 
-          <div className="col-12">
-            <button type="submit" className="btn btn-sm btn-outline-primary fw-bold">
-              + Add Question ({draftQuestions.length})
-            </button>
-          </div>
+          <button type="submit" style={secondaryBtn}>
+            + Add Question ({draftQuestions.length})
+          </button>
         </form>
 
-        <div className="p-3 bg-light rounded-3 border mb-3">
-          <label className="form-label small fw-bold mb-1">
+        <div style={subBoxStyle}>
+          <label style={labelStyle}>
             Bulk Questions (TYPE | Question | A | B | C | D | Answer)
           </label>
           <textarea
             rows={3}
-            className="form-control form-control-sm mb-2"
             placeholder={`CHOICE | 2 + 2 = ? | 3 | 4 | 5 | 6 | B\nTF | HTTP is stateless. | True | False | | | A\nBLANK | Default HTTPS port is ____. | 443 | | | | 443`}
             value={bulkText}
             onChange={(e) => setBulkText(e.target.value)}
+            style={{ ...inputStyle, marginBottom: 10 }}
           />
           <button
             type="button"
-            className="btn btn-sm btn-secondary fw-bold"
             onClick={handleBulkImportQuestions}
+            style={secondaryBtn}
           >
             Import Questions
           </button>
@@ -944,7 +1024,6 @@ export default function TeacherDashboard({
 
         <button
           type="button"
-          className="btn btn-sm btn-success fw-bold"
           disabled={
             savingExam ||
             !examTitle.trim() ||
@@ -952,14 +1031,226 @@ export default function TeacherDashboard({
             draftQuestions.length === 0
           }
           onClick={handlePublishExam}
+          style={greenBtn}
         >
-          {savingExam ? "Publishing..." : isAm ? "ፈተና አዘጋጅ (Save Exam)" : "Save & Schedule Exam"}
+          {savingExam
+            ? "Publishing..."
+            : isAm
+            ? "ፈተና አዘጋጅ (Save Exam)"
+            : "Save & Schedule Exam"}
         </button>
 
-        <div className="small text-muted mt-2">
-          Active exams visible at scheduled time: {visibleExamsForTime.length} / {exams.length}
+        <div style={{ ...mutedStyle, marginTop: 10 }}>
+          Active exams visible at scheduled time: {visibleExamsForTime.length} /{" "}
+          {safeExams.length}
         </div>
       </div>
     </div>
   );
 }
+
+const pageWrapStyle = {
+  maxWidth: 1160,
+  margin: "0 auto",
+  padding: "8px 0 40px",
+  color: "#f8fafc",
+};
+
+const cardStyle = {
+  background: "#0b1f3a",
+  border: "1px solid #1e3a5f",
+  borderRadius: 16,
+  padding: 20,
+  marginBottom: 18,
+};
+
+const subBoxStyle = {
+  background: "#061529",
+  border: "1px solid #17355c",
+  borderRadius: 12,
+  padding: 14,
+  marginBottom: 14,
+};
+
+const infoBoxStyle = {
+  background: "#061529",
+  border: "1px solid #1e3a5f",
+  color: "#cbd5e1",
+  padding: "10px 14px",
+  borderRadius: 10,
+  fontSize: 13,
+  lineHeight: 1.6,
+  marginTop: 14,
+};
+
+const noticeBannerStyle = {
+  background: "#0c2544",
+  border: "1px solid #38bdf8",
+  color: "#e0f2fe",
+  padding: "10px 14px",
+  borderRadius: 10,
+  fontSize: 13,
+  fontWeight: 600,
+  marginTop: 12,
+};
+
+const roleBadgeStyle = {
+  display: "inline-block",
+  background: "#0284c7",
+  color: "#fff",
+  padding: "3px 10px",
+  borderRadius: 999,
+  fontSize: 11,
+  fontWeight: 800,
+  letterSpacing: 0.4,
+};
+
+const titleStyle = {
+  margin: "8px 0 4px",
+  fontSize: 22,
+  fontWeight: 800,
+  color: "#fff",
+};
+
+const sectionHeading = {
+  margin: "0 0 12px",
+  fontSize: 17,
+  fontWeight: 700,
+  color: "#facc15",
+};
+
+const mutedStyle = {
+  fontSize: 13,
+  color: "#94a3b8",
+};
+
+const labelStyle = {
+  display: "block",
+  fontSize: 12,
+  fontWeight: 700,
+  color: "#cbd5e1",
+  marginBottom: 5,
+};
+
+const inputStyle = {
+  width: "100%",
+  padding: "9px 11px",
+  borderRadius: 10,
+  border: "1px solid #1e3a5f",
+  background: "#061426",
+  color: "#f8fafc",
+  fontSize: 13,
+  boxSizing: "border-box",
+};
+
+const headerRowStyle = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  flexWrap: "wrap",
+  gap: 12,
+};
+
+const twoColGrid = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
+  gap: 18,
+};
+
+const grid2 = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+  gap: 10,
+};
+
+const grid3 = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+  gap: 10,
+};
+
+const grid4 = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+  gap: 10,
+};
+
+const grid5 = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+  gap: 10,
+};
+
+const tableStyle = {
+  width: "100%",
+  borderCollapse: "collapse",
+  fontSize: 13,
+};
+
+const thStyle = {
+  textAlign: "left",
+  padding: "8px 10px",
+  borderBottom: "1px solid #17355c",
+  background: "#061529",
+  color: "#facc15",
+};
+
+const tdStyle = {
+  padding: "8px 10px",
+  borderBottom: "1px solid #122947",
+  color: "#e2e8f0",
+};
+
+const batchPillStyle = {
+  display: "inline-block",
+  background: "#0284c7",
+  color: "#fff",
+  padding: "2px 8px",
+  borderRadius: 6,
+  fontSize: 11,
+  fontWeight: 800,
+};
+
+const primaryBtn = {
+  background: "#0284c7",
+  color: "#fff",
+  border: "none",
+  borderRadius: 9,
+  padding: "9px 14px",
+  fontWeight: 700,
+  fontSize: 13,
+  cursor: "pointer",
+};
+
+const greenBtn = {
+  background: "#16a34a",
+  color: "#fff",
+  border: "none",
+  borderRadius: 9,
+  padding: "9px 14px",
+  fontWeight: 700,
+  fontSize: 13,
+  cursor: "pointer",
+};
+
+const darkBtn = {
+  background: "#1e293b",
+  color: "#fff",
+  border: "1px solid #334155",
+  borderRadius: 9,
+  padding: "9px 14px",
+  fontWeight: 700,
+  fontSize: 13,
+  cursor: "pointer",
+};
+
+const secondaryBtn = {
+  background: "#0c2544",
+  color: "#f8fafc",
+  border: "1px solid #2b4c7e",
+  borderRadius: 9,
+  padding: "8px 12px",
+  fontWeight: 600,
+  fontSize: 12,
+  cursor: "pointer",
+};

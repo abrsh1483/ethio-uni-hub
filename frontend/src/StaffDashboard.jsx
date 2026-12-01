@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import RegistrarFormModal from "./RegistrarFormModal";
 
-const API_BASE = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const API_BASE = ENV_ORIGIN
+  ? ENV_ORIGIN.endsWith("/api")
+    ? ENV_ORIGIN
+    : `${ENV_ORIGIN}/api`
+  : "/api";
 
 function getStoredToken() {
   return (
@@ -18,12 +23,12 @@ export default function StaffDashboard({
   courses = [],
   grades = [],
   registrations = [],
-  lang,
+  lang = "am",
   onUpdateRegistration,
   onRefresh,
 }) {
   const isAm = lang === "am";
-  const role = String(staffUser?.role || "staff").toLowerCase();
+  const role = String(staffUser?.role || "staff").trim().toLowerCase();
   const isAdmin = role === "admin";
   const isDean = role === "dean";
   const isRegistrar = role === "staff";
@@ -99,7 +104,7 @@ export default function StaffDashboard({
         const itemRole = String(item.role || "").trim().toLowerCase();
         const creator = String(item.created_by_staff_code || "").trim().toLowerCase();
         if (itemCode === myCode) return true;
-        return itemRole === "head" && creator === myCode;
+        return itemRole === "head" && (!creator || creator === myCode);
       });
     }
 
@@ -112,14 +117,19 @@ export default function StaffDashboard({
     const activeToken = getStoredToken();
     if (!activeToken) return;
     try {
-      const res = await fetch(`${API_BASE}/api/staff/authorities`, {
+      const res = await fetch(`${API_BASE}/staff/authorities`, {
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${activeToken}`,
         },
       });
       if (res.ok) {
-        const list = await res.json();
+        const data = await res.json().catch(() => []);
+        const list = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.authorities)
+          ? data.authorities
+          : [];
         setAuthorities(filterAuthoritiesForActor(list));
       }
     } catch {
@@ -135,10 +145,20 @@ export default function StaffDashboard({
     (a) => String(a.role || "").trim().toLowerCase() === "teacher"
   );
 
-  const commonCourses = courses.filter((c) => {
-    const t = String(c?.title || "").toLowerCase();
-    const cd = String(c?.code || "").toLowerCase();
-    return Boolean(c?.is_common) || t.includes("common") || cd.startsWith("cmn") || cd.startsWith("fr");
+  const safeCourses = Array.isArray(courses) ? courses : [];
+  const safeStudents = Array.isArray(students) ? students : [];
+  const safeGrades = Array.isArray(grades) ? grades : [];
+  const safeRegistrations = Array.isArray(registrations) ? registrations : [];
+
+  const commonCourses = safeCourses.filter((c) => {
+    const t = String(c?.title || c?.course_name || "").toLowerCase();
+    const cd = String(c?.code || c?.course_code || "").toLowerCase();
+    return (
+      Boolean(c?.is_common) ||
+      t.includes("common") ||
+      cd.startsWith("cmn") ||
+      cd.startsWith("fr")
+    );
   });
 
   const handleAssignCommonCourse = async (e) => {
@@ -151,7 +171,7 @@ export default function StaffDashboard({
     setNotice("");
     try {
       const res = await fetch(
-        `${API_BASE}/api/staff/courses/${commonCourseId}/assign-common-teacher`,
+        `${API_BASE}/staff/courses/${commonCourseId}/assign-common-teacher`,
         {
           method: "POST",
           headers: authHeaders,
@@ -162,7 +182,7 @@ export default function StaffDashboard({
           }),
         }
       );
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       setNoticeType(res.ok ? "success" : "danger");
       setNotice(
         data.message ||
@@ -192,18 +212,18 @@ export default function StaffDashboard({
       ac_year: "2025/2026",
       student_name: studentRow?.full_name || "",
       id_no: studentRow?.institution_student_id || "",
-      courses: courses.slice(0, 5),
+      courses: safeCourses.slice(0, 5),
     });
   }
 
   async function handleRegistrarFormSubmit(payload) {
     try {
-      const res = await fetch(`${API_BASE}/api/staff/registrations/form-submit`, {
+      const res = await fetch(`${API_BASE}/staff/registrations/form-submit`, {
         method: "POST",
         headers: authHeaders,
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       setNoticeType(res.ok ? "success" : "danger");
       setNotice(data.message || data.error || "Registration form submitted.");
       if (res.ok) {
@@ -222,7 +242,7 @@ export default function StaffDashboard({
     setSavingProfile(true);
     setNotice("");
     try {
-      const res = await fetch(`${API_BASE}/api/staff/profile`, {
+      const res = await fetch(`${API_BASE}/staff/profile`, {
         method: "PUT",
         headers: authHeaders,
         body: JSON.stringify({
@@ -230,7 +250,7 @@ export default function StaffDashboard({
           ...(profilePassword.trim() ? { password: profilePassword.trim() } : {}),
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setNoticeType("danger");
         setNotice(data.error || "Failed to update profile.");
@@ -261,7 +281,7 @@ export default function StaffDashboard({
     setNotice("");
     try {
       const targetRole = isDean ? "head" : authRole === "dean" ? "dean" : "staff";
-      const res = await fetch(`${API_BASE}/api/staff/register-authority`, {
+      const res = await fetch(`${API_BASE}/staff/register-authority`, {
         method: "POST",
         headers: authHeaders,
         body: JSON.stringify({
@@ -272,7 +292,7 @@ export default function StaffDashboard({
           role: targetRole,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setNoticeType("danger");
         setNotice(data.error || "Failed to register authority.");
@@ -308,7 +328,7 @@ export default function StaffDashboard({
     setNotice("");
     try {
       const res = await fetch(
-        `${API_BASE}/api/staff/authorities/${encodeURIComponent(editingHeadCode)}`,
+        `${API_BASE}/staff/authorities/${encodeURIComponent(editingHeadCode)}`,
         {
           method: "PUT",
           headers: authHeaders,
@@ -319,7 +339,7 @@ export default function StaffDashboard({
           }),
         }
       );
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setNoticeType("danger");
         setNotice(data.error || "Failed to update Head.");
@@ -341,8 +361,8 @@ export default function StaffDashboard({
 
   const scopedStudents =
     isAdmin || isRegistrar
-      ? students
-      : students.filter((s) => {
+      ? safeStudents
+      : safeStudents.filter((s) => {
           const sDept = String(s.department || "").trim().toLowerCase();
           if (!myDept || !sDept) return false;
           return sDept === myDept || sDept.includes(myDept) || myDept.includes(sDept);
@@ -376,7 +396,7 @@ export default function StaffDashboard({
     const ids =
       selectedIds.length > 0 ? selectedIds : filteredStudents.map((s) => s.student_id);
     try {
-      const res = await fetch(`${API_BASE}/api/staff/send-batch-to-head`, {
+      const res = await fetch(`${API_BASE}/staff/send-batch-to-head`, {
         method: "POST",
         headers: authHeaders,
         body: JSON.stringify({
@@ -385,7 +405,7 @@ export default function StaffDashboard({
           student_ids: ids,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       setNoticeType(res.ok ? "success" : "danger");
       setNotice(data.message || data.error || "Batch sent.");
       setSelectedIds([]);
@@ -400,12 +420,12 @@ export default function StaffDashboard({
     if (!token) return;
     setNotice("");
     try {
-      const res = await fetch(`${API_BASE}/api/staff/grades/release`, {
+      const res = await fetch(`${API_BASE}/staff/grades/release`, {
         method: "POST",
         headers: authHeaders,
         body: JSON.stringify({ release: releaseToStudents }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       setNoticeType(res.ok ? "success" : "danger");
       setNotice(data.message || data.error || "Grades updated.");
       if (onRefresh) await onRefresh();
@@ -426,12 +446,12 @@ export default function StaffDashboard({
       formData.append("doc_type", pdfType);
       formData.append("pdf", pdfFile);
 
-      const res = await fetch(`${API_BASE}/api/staff/pdfs/upload`, {
+      const res = await fetch(`${API_BASE}/staff/pdfs/upload`, {
         method: "POST",
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: formData,
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setNoticeType("danger");
         setNotice(data.error || "Failed to upload PDF.");
@@ -450,22 +470,59 @@ export default function StaffDashboard({
     }
   };
 
+  async function handleRegistrationAction(regId, status) {
+    if (onUpdateRegistration) {
+      await onUpdateRegistration(regId, status);
+      return;
+    }
+    if (!token) return;
+    try {
+      const res = await fetch(`${API_BASE}/staff/registrations/${regId}/status`, {
+        method: "PUT",
+        headers: authHeaders,
+        body: JSON.stringify({ status }),
+      });
+      const data = await res.json().catch(() => ({}));
+      setNoticeType(res.ok ? "success" : "danger");
+      setNotice(data.message || data.error || `Registration ${status}`);
+      if (onRefresh) await onRefresh();
+    } catch {
+      setNoticeType("danger");
+      setNotice("Failed to update registration status.");
+    }
+  }
+
   const scopedRegistrations =
     isAdmin || isRegistrar
-      ? registrations
-      : registrations.filter((r) => {
+      ? safeRegistrations
+      : safeRegistrations.filter((r) => {
           const rDept = String(r.department || "").trim().toLowerCase();
           if (!myDept || !rDept) return false;
           return rDept === myDept || rDept.includes(myDept) || myDept.includes(rDept);
         });
 
+  const roleSummaryText = isAdmin
+    ? isAm
+      ? "የአድሚን ሚና፦ Registrar Staff እና College Dean መለያዎችን ይመድባል፣ የጋራ ኮርስ ምደባን ያግዛል፣ እና አጠቃላይ የሲስተም ዝርዝሮችን ይከታተላል።"
+      : "Admin Scope: Assigns Registrar Staff and College Deans, supports common course assignments, and monitors system records."
+    : isDean
+    ? isAm
+      ? "የዲን ሚና፦ በኮሌጅ/ዲፓርትመንት ስር የዲፓርትመንት ኃላፊዎችን (Head) ይመድባል፣ ያርማል፣ እና የኮሌጁን ተማሪዎችና ምዝገባዎች ይከታተላል።"
+      : "Dean Scope: Assigns and edits Department Heads, and oversees students and registrations in scope."
+    : isAm
+    ? "የሬጅስትራር ሚና፦ የጋራ (Common) ኮርሶችን ያለ 1-to-1 ገደብ ይመድባል፣ የተማሪ ባቾችን ለ Department Head ይልካል፣ የምዝገባ ጥያቄዎችን ያጸድቃል፣ ውጤት ይለቃል፣ እና PDF ይጭናል።"
+    : "Registrar Scope: Assigns common courses without 1-to-1 limits, sends student batches to Head, approves registrations, releases grades, and uploads PDFs.";
+
   return (
-    <div className="container py-4">
-      <div className="card border-0 shadow-sm rounded-4 mb-4 p-4 bg-white">
-        <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div style={pageWrapStyle}>
+      {/* Header & Profile Card */}
+      <div style={cardStyle}>
+        <div style={headerRowStyle}>
           <div>
-            <span className="badge bg-dark text-info mb-1">{role.toUpperCase()}</span>
-            <h3 className="fw-bold mb-0">
+            <span style={roleBadgeStyle(isAdmin ? "#dc2626" : isDean ? "#eab308" : "#0284c7", isDean ? "#051324" : "#fff")}>
+              ROLE: {role.toUpperCase()}
+            </span>
+            <h3 style={titleStyle}>
               {isDean
                 ? isAm
                   ? "የዲን ዳሽቦርድ (Dean Dashboard)"
@@ -478,111 +535,110 @@ export default function StaffDashboard({
                 ? "የሬጅስትራር / ሰራተኛ ዳሽቦርድ"
                 : "Staff / Registrar Dashboard"}
             </h3>
-            <small className="text-muted">
+            <div style={mutedStyle}>
               {profileName || staffUser?.full_name} ({staffUser?.staff_code})
               {staffUser?.department ? ` • ${staffUser.department}` : ""}
-            </small>
+            </div>
           </div>
-          <div className="d-flex gap-2">
+
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {isRegistrar && (
               <button
                 type="button"
-                className="btn btn-primary btn-sm rounded-pill"
                 onClick={() => openRegistrarFormForStudent(null)}
+                style={primaryBlueBtn}
               >
                 {isAm ? "የሬጅስትራር ቅጽ ክፈት (Form)" : "Open Registrar Form"}
               </button>
             )}
             <button
               type="button"
-              className="btn btn-outline-dark btn-sm rounded-pill"
               onClick={async () => {
                 await loadStaffExtras();
                 if (onRefresh) await onRefresh();
               }}
+              style={secondaryBtn}
             >
               {isAm ? "አድስ" : "Refresh"}
             </button>
           </div>
         </div>
 
+        <div style={roleInfoBox}>{roleSummaryText}</div>
+
         {notice && (
-          <div className={`alert alert-${noticeType} mt-3 mb-0 py-2 small`} role="alert">
-            {notice}
-          </div>
+          <div style={noticeType === "danger" ? dangerBanner : successBanner}>{notice}</div>
         )}
 
-        <form onSubmit={handleUpdateProfile} className="row g-2 mt-3 pt-3 border-top align-items-end">
-          <div className="col-md-5">
-            <label className="form-label small fw-semibold mb-1">
+        <form onSubmit={handleUpdateProfile} style={profileGrid}>
+          <div>
+            <label style={labelStyle}>
               {isAm ? "ሙሉ ስም ቀይር" : "Edit Full Name"}
             </label>
             <input
               type="text"
-              className="form-control form-control-sm"
               value={profileName}
               onChange={(e) => setProfileName(e.target.value)}
+              style={inputStyle}
               required
             />
           </div>
-          <div className="col-md-4">
-            <label className="form-label small fw-semibold mb-1">
+          <div>
+            <label style={labelStyle}>
               {isAm ? "አዲስ የይለፍ ቃል" : "New Password (Optional)"}
             </label>
             <input
               type="password"
-              className="form-control form-control-sm"
               placeholder="Leave blank to keep current password"
               value={profilePassword}
               onChange={(e) => setProfilePassword(e.target.value)}
+              style={inputStyle}
             />
           </div>
-          <div className="col-md-3">
-            <button
-              type="submit"
-              className="btn btn-sm btn-dark fw-bold w-100"
-              disabled={savingProfile}
-            >
+          <div style={{ display: "flex", alignItems: "flex-end" }}>
+            <button type="submit" disabled={savingProfile} style={darkBtn}>
               {savingProfile ? "Saving..." : isAm ? "ፕሮፋይል አድስ" : "Update Profile"}
             </button>
           </div>
         </form>
       </div>
 
-      {/* Registrar Assigns Common Courses Without 1-to-1 Restriction */}
+      {/* Registrar / Admin: Common Course Assignment (Without 1-to-1 Restriction) */}
       {(isRegistrar || isAdmin) && (
-        <div className="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
-          <h5 className="fw-bold mb-1">
+        <div style={cardStyle}>
+          <h5 style={sectionHeading}>
             {isAm
               ? "የጋራ (Common) ኮርስ ለመምህራን መመደብ (ያለ 1-to-1 ገደብ - Registrar)"
               : "Assign Common Courses to Teachers (Without 1-to-1 Restriction)"}
           </h5>
-          <small className="text-muted d-block mb-3">
-            Common courses are assigned by Registrar without 1-to-1 limit. Teachers only see courses assigned to them.
-          </small>
-          <form onSubmit={handleAssignCommonCourse} className="row g-2 align-items-end">
-            <div className="col-md-5">
-              <label className="form-label small fw-semibold mb-1">Common Course</label>
+          <div style={mutedStyle}>
+            Common courses are assigned by Registrar without 1-to-1 limit. Teachers only see
+            courses assigned to them.
+          </div>
+
+          <form onSubmit={handleAssignCommonCourse} style={{ ...grid3, marginTop: 14 }}>
+            <div>
+              <label style={labelStyle}>Common Course</label>
               <select
-                className="form-select form-select-sm"
                 value={commonCourseId}
                 onChange={(e) => setCommonCourseId(e.target.value)}
+                style={inputStyle}
                 required
               >
                 <option value="">-- Select Common / General Course --</option>
-                {(commonCourses.length > 0 ? commonCourses : courses).map((c) => (
-                  <option key={c.course_id} value={c.course_id}>
-                    {c.code} - {c.title}
+                {(commonCourses.length > 0 ? commonCourses : safeCourses).map((c) => (
+                  <option key={c.course_id || c.id} value={c.course_id || c.id}>
+                    {c.code || c.course_code} - {c.title || c.course_name}
                   </option>
                 ))}
               </select>
             </div>
-            <div className="col-md-5">
-              <label className="form-label small fw-semibold mb-1">Teacher</label>
+            <div>
+              <label style={labelStyle}>Teacher</label>
               <select
-                className="form-select form-select-sm"
                 value={commonTeacherCode}
                 onChange={(e) => setCommonTeacherCode(e.target.value)}
+                style={inputStyle}
                 required
               >
                 <option value="">-- Select Teacher --</option>
@@ -593,12 +649,8 @@ export default function StaffDashboard({
                 ))}
               </select>
             </div>
-            <div className="col-md-2">
-              <button
-                type="submit"
-                className="btn btn-sm btn-success fw-bold w-100"
-                disabled={assigningCommon}
-              >
+            <div style={{ display: "flex", alignItems: "flex-end" }}>
+              <button type="submit" disabled={assigningCommon} style={greenBtn}>
                 {assigningCommon ? "Saving..." : isAm ? "መድብ" : "Assign"}
               </button>
             </div>
@@ -606,9 +658,10 @@ export default function StaffDashboard({
         </div>
       )}
 
+      {/* Admin / Dean: Authority Registration & Head Editing */}
       {(isAdmin || isDean) && (
-        <div className="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
-          <h5 className="fw-bold mb-1">
+        <div style={cardStyle}>
+          <h5 style={sectionHeading}>
             {isDean
               ? isAm
                 ? "የዲፓርትመንት ኃላፊ (Head) መመዝገብ እና ማስተካከል"
@@ -618,168 +671,130 @@ export default function StaffDashboard({
               : "Register Registrar or Dean Account (Admin)"}
           </h5>
 
-          <form onSubmit={handleRegisterAuthority} className="row g-2 align-items-end mb-3">
-            <div className="col-md-2">
-              <label className="form-label small fw-semibold mb-1">Code / ID *</label>
-              <input
-                type="text"
-                className="form-control form-control-sm"
-                placeholder="e.g. reg101"
-                value={authCode}
-                onChange={(e) => setAuthCode(e.target.value)}
-                required
-              />
-            </div>
-            <div className="col-md-3">
-              <label className="form-label small fw-semibold mb-1">Full Name *</label>
-              <input
-                type="text"
-                className="form-control form-control-sm"
-                placeholder="Full Name"
-                value={authName}
-                onChange={(e) => setAuthName(e.target.value)}
-                required
-              />
-            </div>
-            <div className="col-md-2">
-              <label className="form-label small fw-semibold mb-1">Department *</label>
-              <input
-                type="text"
-                className="form-control form-control-sm"
-                value={authDept}
-                onChange={(e) => setAuthDept(e.target.value)}
-                required
-              />
-            </div>
+          <form onSubmit={handleRegisterAuthority} style={{ ...grid5, marginTop: 12 }}>
+            <input
+              type="text"
+              placeholder="Code (e.g. reg101)"
+              value={authCode}
+              onChange={(e) => setAuthCode(e.target.value)}
+              style={inputStyle}
+              required
+            />
+            <input
+              type="text"
+              placeholder="Full Name *"
+              value={authName}
+              onChange={(e) => setAuthName(e.target.value)}
+              style={inputStyle}
+              required
+            />
+            <input
+              type="text"
+              placeholder="Department *"
+              value={authDept}
+              onChange={(e) => setAuthDept(e.target.value)}
+              style={inputStyle}
+              required
+            />
             {!isDean && (
-              <div className="col-md-2">
-                <label className="form-label small fw-semibold mb-1">Role *</label>
-                <select
-                  className="form-select form-select-sm"
-                  value={authRole}
-                  onChange={(e) => setAuthRole(e.target.value)}
-                >
-                  <option value="staff">Registrar Staff (staff)</option>
-                  <option value="dean">College Dean (dean)</option>
-                </select>
-              </div>
-            )}
-            <div className={isDean ? "col-md-3" : "col-md-1"}>
-              <label className="form-label small fw-semibold mb-1">Password *</label>
-              <input
-                type="password"
-                className="form-control form-control-sm"
-                placeholder="Password"
-                value={authPass}
-                onChange={(e) => setAuthPass(e.target.value)}
-                required
-              />
-            </div>
-            <div className="col-md-2">
-              <button
-                type="submit"
-                className="btn btn-sm btn-primary fw-bold w-100"
-                disabled={registeringAuth}
+              <select
+                value={authRole}
+                onChange={(e) => setAuthRole(e.target.value)}
+                style={inputStyle}
               >
-                {registeringAuth ? "Saving..." : isAm ? "መዝግብ" : "Register"}
-              </button>
-            </div>
+                <option value="staff">Registrar Staff (staff)</option>
+                <option value="dean">College Dean (dean)</option>
+              </select>
+            )}
+            <input
+              type="password"
+              placeholder="Password *"
+              value={authPass}
+              onChange={(e) => setAuthPass(e.target.value)}
+              style={inputStyle}
+              required
+            />
+            <button type="submit" disabled={registeringAuth} style={primaryBlueBtn}>
+              {registeringAuth ? "Saving..." : isAm ? "መዝግብ" : "Register"}
+            </button>
           </form>
 
           {editingHeadCode && (
-            <form
-              onSubmit={handleSaveEditedHead}
-              className="row g-2 p-3 mb-3 bg-light rounded-3 border"
-            >
-              <div className="col-12">
-                <strong className="small">Editing Head: {editingHeadCode}</strong>
-              </div>
-              <div className="col-md-4">
-                <input
-                  type="text"
-                  className="form-control form-control-sm"
-                  placeholder="Head Full Name"
-                  value={editHeadName}
-                  onChange={(e) => setEditHeadName(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="col-md-3">
-                <input
-                  type="text"
-                  className="form-control form-control-sm"
-                  placeholder="Department"
-                  value={editHeadDept}
-                  onChange={(e) => setEditHeadDept(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="col-md-3">
-                <input
-                  type="password"
-                  className="form-control form-control-sm"
-                  placeholder="New Password (Optional)"
-                  value={editHeadPass}
-                  onChange={(e) => setEditHeadPass(e.target.value)}
-                />
-              </div>
-              <div className="col-md-2 d-flex gap-1">
-                <button
-                  type="submit"
-                  className="btn btn-sm btn-success w-100"
-                  disabled={savingHeadEdit}
-                >
+            <form onSubmit={handleSaveEditedHead} style={{ ...subBoxStyle, ...grid4 }}>
+              <input
+                type="text"
+                placeholder="Head Full Name"
+                value={editHeadName}
+                onChange={(e) => setEditHeadName(e.target.value)}
+                style={inputStyle}
+                required
+              />
+              <input
+                type="text"
+                placeholder="Department"
+                value={editHeadDept}
+                onChange={(e) => setEditHeadDept(e.target.value)}
+                style={inputStyle}
+                required
+              />
+              <input
+                type="password"
+                placeholder="New Password (Optional)"
+                value={editHeadPass}
+                onChange={(e) => setEditHeadPass(e.target.value)}
+                style={inputStyle}
+              />
+              <div style={{ display: "flex", gap: 6 }}>
+                <button type="submit" disabled={savingHeadEdit} style={greenBtn}>
                   {savingHeadEdit ? "..." : "Save"}
                 </button>
                 <button
                   type="button"
-                  className="btn btn-sm btn-outline-secondary"
                   onClick={() => setEditingHeadCode("")}
+                  style={secondaryBtn}
                 >
-                  X
+                  Cancel
                 </button>
               </div>
             </form>
           )}
 
-          <div className="table-responsive" style={{ maxHeight: 220, overflowY: "auto" }}>
-            <table className="table table-bordered table-sm align-middle small mb-0">
-              <thead className="table-light">
+          <div style={{ overflowX: "auto", maxHeight: 220, overflowY: "auto", marginTop: 14 }}>
+            <table style={tableStyle}>
+              <thead>
                 <tr>
-                  <th>Code</th>
-                  <th>Full Name</th>
-                  <th>Department</th>
-                  <th>Role</th>
-                  <th>Action</th>
+                  <th style={thStyle}>Code</th>
+                  <th style={thStyle}>Full Name</th>
+                  <th style={thStyle}>Department</th>
+                  <th style={thStyle}>Role</th>
+                  <th style={thStyle}>Action</th>
                 </tr>
               </thead>
               <tbody>
                 {authorities.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="text-center text-muted py-2">
+                    <td colSpan={5} style={{ ...tdStyle, textAlign: "center", color: "#94a3b8" }}>
                       No records in your own scope.
                     </td>
                   </tr>
                 ) : (
                   authorities.map((a, idx) => (
                     <tr key={a.staff_id || `${a.staff_code}-${idx}`}>
-                      <td>{a.staff_code}</td>
-                      <td>{a.full_name}</td>
-                      <td>{a.department}</td>
-                      <td>
-                        <span className="badge bg-secondary text-uppercase">{a.role}</span>
-                      </td>
-                      <td>
+                      <td style={tdStyle}>{a.staff_code}</td>
+                      <td style={tdStyle}>{a.full_name}</td>
+                      <td style={tdStyle}>{a.department}</td>
+                      <td style={tdStyle}>{String(a.role || "").toUpperCase()}</td>
+                      <td style={tdStyle}>
                         {String(a.role).toLowerCase() === "head" ? (
                           <button
                             type="button"
-                            className="btn btn-sm btn-outline-primary py-0 px-2"
                             onClick={() => startEditingHead(a)}
+                            style={primaryBlueBtn}
                           >
                             Edit
                           </button>
                         ) : (
-                          <span className="text-muted">-</span>
+                          <span style={{ color: "#94a3b8" }}>-</span>
                         )}
                       </td>
                     </tr>
@@ -791,34 +806,37 @@ export default function StaffDashboard({
         </div>
       )}
 
-      <div className="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
-        <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      {/* Students & Batch to Department Head */}
+      <div style={cardStyle}>
+        <div style={headerRowStyle}>
           <div>
-            <h5 className="fw-bold mb-0">
-              {isAm ? "ተማሪዎች እና በባጅ ለ Department Head መላክ" : "Students & Send Batch to Department Head"}
+            <h5 style={sectionHeading}>
+              {isAm
+                ? "ተማሪዎች እና በባጅ ለ Department Head መላክ"
+                : "Students & Send Batch to Department Head"}
             </h5>
-            <small className="text-muted">
-              Scoped Students: {scopedStudents.length} • Courses: {courses.length}
-            </small>
+            <div style={mutedStyle}>
+              Scoped Students: {scopedStudents.length} • Courses: {safeCourses.length}
+            </div>
           </div>
-          <div className="d-flex gap-1 flex-wrap">
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             <button
               type="button"
-              className={`btn btn-sm ${yearFilter === "ALL" ? "btn-dark" : "btn-outline-dark"}`}
               onClick={() => setYearFilter("ALL")}
+              style={filterBtn(yearFilter === "ALL")}
             >
               All ({scopedStudents.length})
             </button>
             {[1, 2, 3, 4, 5].map((yr) => {
-              const cnt = scopedStudents.filter((s) => Number(s.year_of_study || 3) === yr).length;
+              const cnt = scopedStudents.filter(
+                (s) => Number(s.year_of_study || 3) === yr
+              ).length;
               return (
                 <button
                   key={yr}
                   type="button"
-                  className={`btn btn-sm ${
-                    String(yearFilter) === String(yr) ? "btn-primary" : "btn-outline-primary"
-                  }`}
                   onClick={() => setYearFilter(String(yr))}
+                  style={filterBtn(String(yearFilter) === String(yr))}
                 >
                   Year {yr} ({cnt})
                 </button>
@@ -827,35 +845,31 @@ export default function StaffDashboard({
           </div>
         </div>
 
-        <div className="row g-2 mb-3 p-3 bg-light rounded-3 align-items-end">
-          <div className="col-md-4">
-            <label className="form-label small fw-semibold mb-1">Batch Code</label>
+        <div style={{ ...subBoxStyle, ...grid3 }}>
+          <div>
+            <label style={labelStyle}>Batch Code</label>
             <input
               type="text"
-              className="form-control form-control-sm"
               value={batchLabel}
               onChange={(e) => setBatchLabel(e.target.value)}
+              style={inputStyle}
             />
           </div>
-          <div className="col-md-4">
-            <button
-              type="button"
-              className="btn btn-sm btn-success fw-bold w-100"
-              onClick={handleSendBatchToHead}
-            >
+          <div style={{ display: "flex", alignItems: "flex-end" }}>
+            <button type="button" onClick={handleSendBatchToHead} style={greenBtn}>
               {isAm ? "ባጅ ለ Department Head ላክ" : "Send Selected / Shown Batch to Head"}
             </button>
           </div>
-          <div className="col-md-4 small text-muted">
+          <div style={{ ...mutedStyle, display: "flex", alignItems: "center" }}>
             Selected: {selectedIds.length} students
           </div>
         </div>
 
-        <div className="table-responsive" style={{ maxHeight: 280, overflowY: "auto" }}>
-          <table className="table table-bordered table-sm align-middle small mb-0">
+        <div style={{ overflowX: "auto", maxHeight: 280, overflowY: "auto", marginTop: 12 }}>
+          <table style={tableStyle}>
             <thead>
               <tr>
-                <th style={{ width: 36 }}>
+                <th style={thStyle}>
                   <input
                     type="checkbox"
                     checked={
@@ -865,42 +879,45 @@ export default function StaffDashboard({
                     onChange={toggleSelectAll}
                   />
                 </th>
-                <th>Student ID</th>
-                <th>Full Name</th>
-                <th>Department</th>
-                <th>Year / Sem</th>
-                {isRegistrar && <th>Form</th>}
+                <th style={thStyle}>Student ID</th>
+                <th style={thStyle}>Full Name</th>
+                <th style={thStyle}>Department</th>
+                <th style={thStyle}>Year / Sem</th>
+                {isRegistrar && <th style={thStyle}>Form</th>}
               </tr>
             </thead>
             <tbody>
               {filteredStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={isRegistrar ? 6 : 5} className="text-center text-muted py-3">
+                  <td
+                    colSpan={isRegistrar ? 6 : 5}
+                    style={{ ...tdStyle, textAlign: "center", color: "#94a3b8" }}
+                  >
                     No students in your scope.
                   </td>
                 </tr>
               ) : (
                 filteredStudents.map((s) => (
                   <tr key={s.student_id}>
-                    <td>
+                    <td style={tdStyle}>
                       <input
                         type="checkbox"
                         checked={selectedIds.includes(s.student_id)}
                         onChange={() => toggleStudent(s.student_id)}
                       />
                     </td>
-                    <td>{s.institution_student_id}</td>
-                    <td>{s.full_name}</td>
-                    <td>{s.department}</td>
-                    <td>
+                    <td style={tdStyle}>{s.institution_student_id}</td>
+                    <td style={tdStyle}>{s.full_name}</td>
+                    <td style={tdStyle}>{s.department}</td>
+                    <td style={tdStyle}>
                       Year {s.year_of_study || 3} / Sem {s.semester || 2}
                     </td>
                     {isRegistrar && (
-                      <td>
+                      <td style={tdStyle}>
                         <button
                           type="button"
-                          className="btn btn-sm btn-outline-dark py-0 px-2"
                           onClick={() => openRegistrarFormForStudent(s)}
+                          style={secondaryBtn}
                         >
                           Form
                         </button>
@@ -914,62 +931,70 @@ export default function StaffDashboard({
         </div>
       </div>
 
-      <div className="row g-4">
-        <div className="col-lg-6">
-          <div className="card border-0 shadow-sm rounded-4 p-4 bg-white">
-            <h5 className="fw-bold mb-3">
-              {isAm ? "የምዝገባ ጥያቄዎች (Registrations)" : "Student Registrations"}
-            </h5>
-            <div className="table-responsive" style={{ maxHeight: 260, overflowY: "auto" }}>
-              <table className="table table-bordered table-sm align-middle small mb-0">
-                <thead>
+      {/* Registrations, Grade Release & PDF Upload */}
+      <div style={twoColGrid}>
+        <div style={cardStyle}>
+          <h5 style={sectionHeading}>
+            {isAm ? "የምዝገባ ጥያቄዎች (Registrations)" : "Student Registrations"}
+          </h5>
+          <div style={{ overflowX: "auto", maxHeight: 260, overflowY: "auto", marginTop: 10 }}>
+            <table style={tableStyle}>
+              <thead>
+                <tr>
+                  <th style={thStyle}>Student</th>
+                  <th style={thStyle}>Course / Dept</th>
+                  <th style={thStyle}>Status</th>
+                  <th style={thStyle}>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {scopedRegistrations.length === 0 ? (
                   <tr>
-                    <th>Student</th>
-                    <th>Course / Dept</th>
-                    <th>Status</th>
-                    <th>Action</th>
+                    <td colSpan={4} style={{ ...tdStyle, textAlign: "center", color: "#94a3b8" }}>
+                      No registration requests.
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {scopedRegistrations.map((r) => (
+                ) : (
+                  scopedRegistrations.map((r) => (
                     <tr key={r.registration_id}>
-                      <td>{r.student_name || r.full_name}</td>
-                      <td>{r.course_code || r.department}</td>
-                      <td>{r.status}</td>
-                      <td className="d-flex gap-1">
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-success"
-                          onClick={() => onUpdateRegistration(r.registration_id, "approved")}
-                        >
-                          Approve
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-danger"
-                          onClick={() => onUpdateRegistration(r.registration_id, "rejected")}
-                        >
-                          Reject
-                        </button>
+                      <td style={tdStyle}>{r.student_name || r.full_name}</td>
+                      <td style={tdStyle}>{r.course_code || r.department}</td>
+                      <td style={tdStyle}>{r.status}</td>
+                      <td style={tdStyle}>
+                        <div style={{ display: "flex", gap: 6 }}>
+                          <button
+                            type="button"
+                            onClick={() => handleRegistrationAction(r.registration_id, "approved")}
+                            style={greenBtn}
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRegistrationAction(r.registration_id, "rejected")}
+                            style={dangerBtn}
+                          >
+                            Reject
+                          </button>
+                        </div>
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
 
-        <div className="col-lg-6">
-          <div className="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
-            <h5 className="fw-bold mb-3">
+        <div style={{ display: "grid", gap: 18 }}>
+          <div style={cardStyle}>
+            <h5 style={sectionHeading}>
               {isAm ? "ውጤት መልቀቅ (Release Grades to Students)" : "Grade Release Control"}
             </h5>
-            <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-              <label className="form-check-label small fw-semibold">
+            <div style={{ ...headerRowStyle, marginTop: 10 }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
                 <input
                   type="checkbox"
-                  className="form-check-input me-2"
                   checked={releaseToStudents}
                   onChange={(e) => setReleaseToStudents(e.target.checked)}
                 />
@@ -977,59 +1002,49 @@ export default function StaffDashboard({
                   ? "ውጤቶች ለተማሪዎች እንዲታዩ ፍቀድ"
                   : "Allow students to view released grades"}
               </label>
-              <button
-                type="button"
-                className="btn btn-sm btn-dark fw-bold"
-                onClick={handleReleaseGradesToSystem}
-              >
+              <button type="button" onClick={handleReleaseGradesToSystem} style={darkBtn}>
                 {isAm ? "ውጤት አስተላልፍ / አዘምን" : "Update Grade Release"}
               </button>
             </div>
-            <div className="small text-muted">Total grade records: {grades.length}</div>
+            <div style={{ ...mutedStyle, marginTop: 10 }}>
+              Total grade records: {safeGrades.length}
+            </div>
           </div>
 
-          <div className="card border-0 shadow-sm rounded-4 p-4 bg-white">
-            <h5 className="fw-bold mb-3">
+          <div style={cardStyle}>
+            <h5 style={sectionHeading}>
               {isAm ? "PDF ሰነድ ጫን (Upload PDF)" : "Upload PDF Document"}
             </h5>
-            <form onSubmit={handleUploadPdf} className="row g-2">
-              <div className="col-md-5">
+            <form onSubmit={handleUploadPdf} style={{ display: "grid", gap: 10, marginTop: 10 }}>
+              <div style={grid3}>
                 <input
                   type="text"
-                  className="form-control form-control-sm"
                   placeholder="Document Title"
                   value={pdfTitle}
                   onChange={(e) => setPdfTitle(e.target.value)}
+                  style={inputStyle}
                   required
                 />
-              </div>
-              <div className="col-md-3">
                 <select
-                  className="form-select form-select-sm"
                   value={pdfType}
                   onChange={(e) => setPdfType(e.target.value)}
+                  style={inputStyle}
                 >
                   <option value="Handout">Handout</option>
                   <option value="Syllabus">Syllabus</option>
                   <option value="Guide">Guide</option>
                   <option value="Exam">Exam</option>
                 </select>
-              </div>
-              <div className="col-md-4">
                 <input
                   type="file"
                   accept="application/pdf"
-                  className="form-control form-control-sm"
                   onChange={(e) => setPdfFile(e.target.files?.[0] || null)}
+                  style={inputStyle}
                   required
                 />
               </div>
-              <div className="col-12">
-                <button
-                  type="submit"
-                  className="btn btn-sm btn-primary fw-bold"
-                  disabled={uploadingPdf}
-                >
+              <div>
+                <button type="submit" disabled={uploadingPdf} style={primaryBlueBtn}>
                   {uploadingPdf ? "Uploading..." : isAm ? "PDF ጫን" : "Upload PDF"}
                 </button>
               </div>
@@ -1041,11 +1056,243 @@ export default function StaffDashboard({
       {registrarModalData && (
         <RegistrarFormModal
           formData={registrarModalData}
-          courses={courses}
+          courses={safeCourses}
+          lang={lang}
           onClose={() => setRegistrarModalData(null)}
           onSubmitForm={handleRegistrarFormSubmit}
         />
       )}
     </div>
   );
+}
+
+const pageWrapStyle = {
+  maxWidth: 1160,
+  margin: "0 auto",
+  padding: "8px 0 40px",
+  color: "#f8fafc",
+};
+
+const cardStyle = {
+  background: "#0b1f3a",
+  border: "1px solid #1e3a5f",
+  borderRadius: 16,
+  padding: 20,
+  marginBottom: 18,
+};
+
+const subBoxStyle = {
+  background: "#061529",
+  border: "1px solid #17355c",
+  borderRadius: 12,
+  padding: 12,
+  marginTop: 12,
+};
+
+const roleInfoBox = {
+  background: "#061529",
+  border: "1px solid #1e3a5f",
+  color: "#cbd5e1",
+  padding: "10px 14px",
+  borderRadius: 10,
+  fontSize: 13,
+  lineHeight: 1.6,
+  marginTop: 14,
+};
+
+function roleBadgeStyle(bg, color) {
+  return {
+    display: "inline-block",
+    background: bg,
+    color,
+    padding: "4px 10px",
+    borderRadius: 999,
+    fontSize: 11,
+    fontWeight: 800,
+    letterSpacing: 0.4,
+  };
+}
+
+const titleStyle = {
+  margin: "8px 0 4px",
+  fontSize: 22,
+  fontWeight: 800,
+  color: "#fff",
+};
+
+const sectionHeading = {
+  margin: "0 0 4px",
+  fontSize: 17,
+  fontWeight: 700,
+  color: "#facc15",
+};
+
+const mutedStyle = {
+  fontSize: 13,
+  color: "#94a3b8",
+};
+
+const labelStyle = {
+  display: "block",
+  fontSize: 12,
+  fontWeight: 600,
+  color: "#cbd5e1",
+  marginBottom: 5,
+};
+
+const inputStyle = {
+  width: "100%",
+  padding: "9px 11px",
+  borderRadius: 10,
+  border: "1px solid #1e3a5f",
+  background: "#061426",
+  color: "#f8fafc",
+  fontSize: 13,
+  boxSizing: "border-box",
+};
+
+const headerRowStyle = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  flexWrap: "wrap",
+  gap: 12,
+};
+
+const profileGrid = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+  gap: 12,
+  marginTop: 16,
+  paddingTop: 16,
+  borderTop: "1px solid #17355c",
+};
+
+const twoColGrid = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
+  gap: 18,
+};
+
+const grid3 = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+  gap: 10,
+};
+
+const grid4 = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+  gap: 10,
+};
+
+const grid5 = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+  gap: 10,
+};
+
+const tableStyle = {
+  width: "100%",
+  borderCollapse: "collapse",
+  fontSize: 13,
+};
+
+const thStyle = {
+  textAlign: "left",
+  padding: "8px 10px",
+  borderBottom: "1px solid #17355c",
+  color: "#facc15",
+};
+
+const tdStyle = {
+  padding: "8px 10px",
+  borderBottom: "1px solid #122947",
+  color: "#e2e8f0",
+};
+
+const successBanner = {
+  background: "#065f46",
+  color: "#ecfdf5",
+  padding: "10px 12px",
+  borderRadius: 8,
+  marginTop: 12,
+  fontSize: 13,
+};
+
+const dangerBanner = {
+  background: "#991b1b",
+  color: "#fef2f2",
+  padding: "10px 12px",
+  borderRadius: 8,
+  marginTop: 12,
+  fontSize: 13,
+};
+
+const primaryBlueBtn = {
+  background: "#0284c7",
+  color: "#fff",
+  border: "none",
+  borderRadius: 8,
+  padding: "8px 12px",
+  fontWeight: 700,
+  fontSize: 12,
+  cursor: "pointer",
+};
+
+const greenBtn = {
+  background: "#16a34a",
+  color: "#fff",
+  border: "none",
+  borderRadius: 8,
+  padding: "8px 12px",
+  fontWeight: 700,
+  fontSize: 12,
+  cursor: "pointer",
+};
+
+const dangerBtn = {
+  background: "#dc2626",
+  color: "#fff",
+  border: "none",
+  borderRadius: 8,
+  padding: "6px 10px",
+  fontWeight: 700,
+  fontSize: 12,
+  cursor: "pointer",
+};
+
+const darkBtn = {
+  background: "#1e293b",
+  color: "#fff",
+  border: "1px solid #334155",
+  borderRadius: 8,
+  padding: "8px 14px",
+  fontWeight: 700,
+  fontSize: 12,
+  cursor: "pointer",
+};
+
+const secondaryBtn = {
+  background: "#0c2544",
+  color: "#f8fafc",
+  border: "1px solid #2b4c7e",
+  borderRadius: 8,
+  padding: "8px 12px",
+  fontWeight: 600,
+  fontSize: 12,
+  cursor: "pointer",
+};
+
+function filterBtn(active) {
+  return {
+    background: active ? "#0284c7" : "#061529",
+    color: "#fff",
+    border: active ? "none" : "1px solid #1e3a5f",
+    borderRadius: 8,
+    padding: "6px 10px",
+    fontSize: 12,
+    fontWeight: 700,
+    cursor: "pointer",
+  };
 }

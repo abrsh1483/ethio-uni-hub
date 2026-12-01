@@ -1,8 +1,19 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import "./index.css";
+import AdminDashboard from "./AdminDashboard";
+import DeanDashboard from "./DeanDashboard";
+import HeadDashboard from "./HeadDashboard";
+import TeacherDashboard from "./TeacherDashboard";
+import StaffDashboard from "./StaffDashboard";
+import StudentDashboard from "./StudentDashboard";
 
 const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
-const API_BASE = ENV_ORIGIN || "";
+const API_BASE = ENV_ORIGIN
+  ? ENV_ORIGIN.endsWith("/api")
+    ? ENV_ORIGIN
+    : `${ENV_ORIGIN}/api`
+  : "/api";
+
 const LOGO_SRC = String(import.meta.env.VITE_INU_LOGO_URL || "/injibara-logo.png");
 
 const COLLEGES = [
@@ -97,28 +108,107 @@ const STUDENT_RULES = [
   },
 ];
 
+const ROLE_META = {
+  student: {
+    label: "STUDENT (ተማሪ)",
+    desc: "የተማሪ ዳሽቦርድ — ኮርሶችን መመዝገብ፣ ፈተና መውሰድ፣ ውጤት እና ማስታወቂያ ማየት",
+    accent: "#0284c7",
+  },
+  teacher: {
+    label: "TEACHER (መምህር)",
+    desc: "የመምህር ዳሽቦርድ — የተመደቡ ኮርሶች፣ ተማሪዎች፣ ፈተና ማዘጋጀት እና ውጤት መመዝገብ",
+    accent: "#16a34a",
+  },
+  head: {
+    label: "DEPARTMENT HEAD (የዲፓርትመንት ኃላፊ)",
+    desc: "የዲፓርትመንት ኃላፊ ዳሽቦርድ — የዲፓርትመንት ምዝገባዎች፣ የመምህር ምደባ እና አካዳሚክ ክትትል",
+    accent: "#9333ea",
+  },
+  dean: {
+    label: "DEAN (የኮሌጅ ዲን)",
+    desc: "የኮሌጅ ዲን ዳሽቦርድ — የኮሌጅ/ፋኩልቲ ሪፖርቶች፣ ማጽደቂያዎች እና አጠቃላይ ሂደት",
+    accent: "#d97706",
+  },
+  staff: {
+    label: "STAFF / REGISTRAR (ሬጅስትራር / ሰራተኛ)",
+    desc: "የሬጅስትራር ዳሽቦርድ — የተማሪ መረጃዎች፣ የምዝገባ መርሃ ግብር እና ማረጋገጫ",
+    accent: "#0d9488",
+  },
+  admin: {
+    label: "ADMIN (ሲስተም አስተዳዳሪ)",
+    desc: "የሲስተም አስተዳዳሪ ዳሽቦርድ — የተጠቃሚ መለያዎች፣ ተቋም እና የስርዓት ቅንብሮች",
+    accent: "#dc2626",
+  },
+};
+
+function normalizeRole(roleVal) {
+  const r = String(roleVal || "").trim().toLowerCase();
+  if (r === "department_head" || r === "dept_head") return "head";
+  if (r === "instructor" || r === "lecturer") return "teacher";
+  if (r === "registrar" || r === "registrar_staff") return "staff";
+  if (r === "college_dean") return "dean";
+  if (r === "system_admin" || r === "administrator") return "admin";
+  return r;
+}
+
+function safeGetStorage(key) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeSetStorage(key, val) {
+  try {
+    window.localStorage.setItem(key, val);
+  } catch {
+    // ignore storage restriction
+  }
+}
+
+function safeRemoveStorage(key) {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // ignore storage restriction
+  }
+}
+
 export default function App() {
-  const [activePage, setActivePage] = useState("home"); // home | about | login | dashboard
-  const [loginTab, setLoginTab] = useState("student"); // student | staff
-  const [lang, setLang] = useState("am"); // am | en
+  const [activePage, setActivePage] = useState("home");
+  const [loginTab, setLoginTab] = useState("student");
+  const [lang, setLang] = useState("am");
   const [logoError, setLogoError] = useState(false);
 
   const [studentUser, setStudentUser] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem("ethio_uni_student") || "null");
-    } catch {
-      return null;
-    }
-  });
-  const [staffUser, setStaffUser] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("ethio_uni_staff") || "null");
+      const parsed = JSON.parse(safeGetStorage("ethio_uni_student") || "null");
+      return parsed ? { ...parsed, role: "student" } : null;
     } catch {
       return null;
     }
   });
 
-  // Student login form (ID + Full Name + Password)
+  const [staffUser, setStaffUser] = useState(() => {
+    try {
+      const parsed = JSON.parse(safeGetStorage("ethio_uni_staff") || "null");
+      if (!parsed) return null;
+      const role = normalizeRole(parsed.role || parsed.user_role || "staff");
+      return { ...parsed, role };
+    } catch {
+      return null;
+    }
+  });
+
+  const [dashboardData, setDashboardData] = useState({});
+  const [governance, setGovernance] = useState({ results_visible: 0, id_prefix: "IU2026" });
+  const [freshmen, setFreshmen] = useState([]);
+  const [integrityLogs] = useState([]);
+  const [courses, setCourses] = useState([]);
+  const [accounts, setAccounts] = useState([]);
+
+  // Student login form
   const [studentIdInput, setStudentIdInput] = useState("");
   const [studentNameInput, setStudentNameInput] = useState("");
   const [studentPassInput, setStudentPassInput] = useState("");
@@ -132,11 +222,146 @@ export default function App() {
   const [staffLoading, setStaffLoading] = useState(false);
   const [staffErr, setStaffErr] = useState("");
 
+  const getAuthToken = () =>
+    safeGetStorage("ethio_uni_token") ||
+    safeGetStorage("inu_token") ||
+    safeGetStorage("token") ||
+    "";
+
+  const refreshAllData = useCallback(async () => {
+    const token = getAuthToken();
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+
+    try {
+      const [coursesRes, accRes, studentsRes] = await Promise.all([
+        fetch(`${API_BASE}/courses`, { headers }).catch(() => null),
+        fetch(`${API_BASE}/staff/authorities`, { headers }).catch(() => null),
+        fetch(`${API_BASE}/staff/students`, { headers }).catch(() => null),
+      ]);
+
+      if (coursesRes?.ok) {
+        const cData = await coursesRes.json().catch(() => ({}));
+        setCourses(
+          Array.isArray(cData.courses) ? cData.courses : Array.isArray(cData) ? cData : []
+        );
+      }
+
+      if (accRes?.ok) {
+        const aData = await accRes.json().catch(() => ({}));
+        setAccounts(
+          Array.isArray(aData.accounts) ? aData.accounts : Array.isArray(aData) ? aData : []
+        );
+      }
+
+      if (studentsRes?.ok) {
+        const sData = await studentsRes.json().catch(() => ({}));
+        setFreshmen(
+          Array.isArray(sData.students) ? sData.students : Array.isArray(sData) ? sData : []
+        );
+      }
+    } catch {
+      // ignore partial fetch issues
+    }
+  }, []);
+
   useEffect(() => {
     if (studentUser || staffUser) {
       setActivePage("dashboard");
+      refreshAllData();
     }
-  }, []);
+  }, [studentUser, staffUser, refreshAllData]);
+
+  useEffect(() => {
+    setDashboardData((prev) => ({
+      ...prev,
+      metrics: {
+        ...(prev.metrics || {}),
+        total_students: freshmen.length,
+        total_courses: courses.length,
+      },
+    }));
+  }, [freshmen.length, courses.length]);
+
+  async function handleCreateAccount(payload) {
+    try {
+      const res = await fetch(`${API_BASE}/staff/register-authority`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${getAuthToken()}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      alert(data.message || data.error || (res.ok ? "Saved" : "Failed"));
+      if (res.ok) {
+        await refreshAllData();
+        return true;
+      }
+      return false;
+    } catch {
+      alert("Network error while creating account.");
+      return false;
+    }
+  }
+
+  async function handleUpdateAccount(idOrCode, payload) {
+    try {
+      const res = await fetch(
+        `${API_BASE}/staff/authorities/${encodeURIComponent(idOrCode)}`,
+        {
+          method: "PUT",
+          headers: {
+            Authorization: `Bearer ${getAuthToken()}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      alert(data.message || data.error || (res.ok ? "Updated" : "Failed"));
+      if (res.ok) {
+        await refreshAllData();
+        return true;
+      }
+      return false;
+    } catch {
+      alert("Network error while updating account.");
+      return false;
+    }
+  }
+
+  async function handleDeleteAccount(idOrCode, code) {
+    const target = code || idOrCode;
+    if (!window.confirm(`Delete account ${target}?`)) return false;
+    try {
+      const res = await fetch(
+        `${API_BASE}/staff/authorities/${encodeURIComponent(target)}`,
+        {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${getAuthToken()}` },
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      alert(data.message || data.error || (res.ok ? "Deleted" : "Failed"));
+      if (res.ok) {
+        await refreshAllData();
+        return true;
+      }
+      return false;
+    } catch {
+      alert("Network error while deleting account.");
+      return false;
+    }
+  }
+
+  async function handleToggleGradePermission(nextVisible, nextPrefix) {
+    setGovernance((prev) => ({
+      ...prev,
+      results_visible: nextVisible ? 1 : 0,
+      id_prefix: nextPrefix || prev.id_prefix || "IU2026",
+    }));
+  }
 
   function openLoginPage(tab = "student") {
     setLoginTab(tab);
@@ -150,7 +375,7 @@ export default function App() {
     setStudentErr("");
     setStudentLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/api/students/login`, {
+      const res = await fetch(`${API_BASE}/students/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -159,28 +384,42 @@ export default function App() {
           password: studentPassInput.trim(),
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setStudentErr(data.error || "የተማሪ መለያ፣ ስም ወይም የይለፍ ቃል ትክክል አይደለም።");
+        setStudentErr(
+          data.error ||
+            data.message ||
+            `የመግባት ስህተት (${res.status})። የተማሪ መለያ፣ ስም ወይም የይለፍ ቃል ያረጋግጡ።`
+        );
         return;
       }
       if (data.token) {
-        localStorage.setItem("ethio_uni_token", data.token);
-        localStorage.setItem("inu_token", data.token);
-        localStorage.setItem("token", data.token);
+        safeSetStorage("ethio_uni_token", data.token);
+        safeSetStorage("inu_token", data.token);
+        safeSetStorage("token", data.token);
       }
-      const userObj = data.student ||
-        data.user || {
-          institution_student_id: studentIdInput.trim(),
-          full_name: studentNameInput.trim() || data.full_name || "Student",
-        };
-      localStorage.setItem("ethio_uni_student", JSON.stringify(userObj));
-      localStorage.removeItem("ethio_uni_staff");
+      const userObj = {
+        ...(data.student || data.user || {}),
+        institution_student_id:
+          data.student?.institution_student_id ||
+          data.user?.institution_student_id ||
+          studentIdInput.trim(),
+        full_name:
+          data.student?.full_name ||
+          data.user?.full_name ||
+          studentNameInput.trim() ||
+          "Student",
+        role: "student",
+      };
+      safeSetStorage("ethio_uni_student", JSON.stringify(userObj));
+      safeRemoveStorage("ethio_uni_staff");
       setStaffUser(null);
       setStudentUser(userObj);
       setActivePage("dashboard");
     } catch {
-      setStudentErr("ከሰርቨር ጋር መገናኘት አልተቻለም። እባክዎ ኢንተርኔትዎን ያረጋግጡ።");
+      setStudentErr(
+        "ከሰርቨር ጋር መገናኘት አልተቻለም። ሰርቨሩ በመነቃቃት ላይ ሊሆን ይችላል፤ እባክዎ ኢንተርኔትዎን አረጋግጠው እንደገና ይሞክሩ።"
+      );
     } finally {
       setStudentLoading(false);
     }
@@ -191,7 +430,7 @@ export default function App() {
     setStaffErr("");
     setStaffLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/api/staff/login`, {
+      const res = await fetch(`${API_BASE}/staff/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -200,47 +439,221 @@ export default function App() {
           role: staffRoleInput,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setStaffErr(data.error || "የሰራተኛ ኮድ ወይም የይለፍ ቃል ትክክል አይደለም።");
+        setStaffErr(
+          data.error || data.message || "የሰራተኛ ኮድ ወይም የይለፍ ቃል ትክክል አይደለም።"
+        );
         return;
       }
       if (data.token) {
-        localStorage.setItem("ethio_uni_token", data.token);
-        localStorage.setItem("inu_token", data.token);
-        localStorage.setItem("token", data.token);
+        safeSetStorage("ethio_uni_token", data.token);
+        safeSetStorage("inu_token", data.token);
+        safeSetStorage("token", data.token);
       }
-      const staffObj = data.staff ||
-        data.user || {
-          staff_code: staffCodeInput.trim(),
-          full_name: data.full_name || "Staff Member",
-          role: staffRoleInput,
-        };
-      localStorage.setItem("ethio_uni_staff", JSON.stringify(staffObj));
-      localStorage.removeItem("ethio_uni_student");
+      const rawStaff = data.staff || data.user || {};
+      const resolvedRole = normalizeRole(
+        rawStaff.role || rawStaff.user_role || staffRoleInput || "staff"
+      );
+      const staffObj = {
+        ...rawStaff,
+        staff_code: rawStaff.staff_code || staffCodeInput.trim(),
+        full_name: rawStaff.full_name || "Staff Member",
+        role: resolvedRole,
+      };
+      safeSetStorage("ethio_uni_staff", JSON.stringify(staffObj));
+      safeRemoveStorage("ethio_uni_student");
       setStudentUser(null);
       setStaffUser(staffObj);
       setActivePage("dashboard");
     } catch {
-      setStaffErr("ከሰርቨር ጋር መገናኘት አልተቻለም። እባክዎ ኢንተርኔትዎን ያረጋግጡ።");
+      setStaffErr(
+        "ከሰርቨር ጋር መገናኘት አልተቻለም። ሰርቨሩ በመነቃቃት ላይ ሊሆን ይችላል፤ እባክዎ ኢንተርኔትዎን አረጋግጠው እንደገና ይሞክሩ።"
+      );
     } finally {
       setStaffLoading(false);
     }
   }
 
   function handleLogout() {
-    localStorage.removeItem("ethio_uni_token");
-    localStorage.removeItem("inu_token");
-    localStorage.removeItem("token");
-    localStorage.removeItem("ethio_uni_student");
-    localStorage.removeItem("ethio_uni_staff");
+    safeRemoveStorage("ethio_uni_token");
+    safeRemoveStorage("inu_token");
+    safeRemoveStorage("token");
+    safeRemoveStorage("ethio_uni_student");
+    safeRemoveStorage("ethio_uni_staff");
     setStudentUser(null);
     setStaffUser(null);
     setActivePage("home");
   }
 
+  const normalizedStaffRole = normalizeRole(
+    staffUser?.role || staffUser?.user_role || ""
+  );
+  const activeRoleKey = studentUser ? "student" : normalizedStaffRole || "staff";
+  const activeRoleMeta = ROLE_META[activeRoleKey] || ROLE_META.staff;
+
+  function renderRoleBanner() {
+    const displayName = studentUser?.full_name || staffUser?.full_name || "User";
+    const displayCode =
+      studentUser?.institution_student_id || staffUser?.staff_code || "";
+    const displayDept = studentUser?.department || staffUser?.department || "";
+
+    return (
+      <div
+        style={{
+          maxWidth: 1160,
+          margin: "18px auto 0",
+          padding: "14px 18px",
+          borderRadius: 12,
+          background: "#091e38",
+          border: `1px solid ${activeRoleMeta.accent}`,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 12,
+        }}
+      >
+        <div>
+          <span
+            style={{
+              background: activeRoleMeta.accent,
+              color: "#ffffff",
+              padding: "4px 10px",
+              borderRadius: 999,
+              fontSize: 12,
+              fontWeight: 800,
+              letterSpacing: 0.4,
+            }}
+          >
+            ROLE: {activeRoleMeta.label}
+          </span>
+          <div
+            style={{
+              marginTop: 8,
+              fontSize: 15,
+              fontWeight: 700,
+              color: "#f8fafc",
+            }}
+          >
+            {displayName}
+            {displayCode ? ` • ${displayCode}` : ""}
+            {displayDept ? ` • ${displayDept}` : ""}
+          </div>
+          <div style={{ marginTop: 3, fontSize: 13, color: "#cbd5e1" }}>
+            {activeRoleMeta.desc}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  function renderRoleDashboard() {
+    if (studentUser) {
+      return (
+        <StudentDashboard
+          user={studentUser}
+          student={studentUser}
+          studentUser={studentUser}
+          actorRole="student"
+          governance={governance}
+          courses={courses}
+          lang={lang}
+          onRefresh={refreshAllData}
+          onLogout={handleLogout}
+        />
+      );
+    }
+
+    if (!staffUser) return null;
+
+    switch (normalizedStaffRole) {
+      case "admin":
+        return (
+          <AdminDashboard
+            staffUser={staffUser}
+            actorRole="admin"
+            dashboardData={dashboardData}
+            governance={governance}
+            freshmen={freshmen}
+            integrityLogs={integrityLogs}
+            courses={courses}
+            accounts={accounts}
+            lang={lang}
+            onCreateAccount={handleCreateAccount}
+            onUpdateAccount={handleUpdateAccount}
+            onDeleteAccount={handleDeleteAccount}
+            onToggleGradePermission={handleToggleGradePermission}
+            onRefresh={refreshAllData}
+          />
+        );
+      case "dean":
+        return (
+          <DeanDashboard
+            staffUser={staffUser}
+            actorRole="dean"
+            dashboardData={dashboardData}
+            governance={governance}
+            courses={courses}
+            accounts={accounts}
+            lang={lang}
+            onRefresh={refreshAllData}
+          />
+        );
+      case "head":
+        return (
+          <HeadDashboard
+            staffUser={staffUser}
+            actorRole="head"
+            dashboardData={dashboardData}
+            governance={governance}
+            freshmen={freshmen}
+            courses={courses}
+            accounts={accounts}
+            lang={lang}
+            onRefresh={refreshAllData}
+          />
+        );
+      case "teacher":
+        return (
+          <TeacherDashboard
+            staffUser={staffUser}
+            actorRole="teacher"
+            dashboardData={dashboardData}
+            governance={governance}
+            freshmen={freshmen}
+            students={freshmen}
+            courses={courses}
+            lang={lang}
+            onRefresh={refreshAllData}
+          />
+        );
+      case "staff":
+      default:
+        return (
+          <StaffDashboard
+            staffUser={staffUser}
+            actorRole="staff"
+            dashboardData={dashboardData}
+            governance={governance}
+            freshmen={freshmen}
+            courses={courses}
+            lang={lang}
+            onRefresh={refreshAllData}
+          />
+        );
+    }
+  }
+
   return (
-    <div style={{ minHeight: "100vh", background: "#051324", color: "#f8fafc", textAlign: "left" }}>
+    <div
+      style={{
+        minHeight: "100vh",
+        background: "#051324",
+        color: "#f8fafc",
+        textAlign: "left",
+      }}
+    >
       {/* Top Navigation Bar */}
       <nav
         style={{
@@ -259,7 +672,12 @@ export default function App() {
       >
         <div
           onClick={() => setActivePage("home")}
-          style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 10 }}
+          style={{
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+          }}
         >
           {!logoError ? (
             <img
@@ -299,6 +717,21 @@ export default function App() {
         </div>
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          {(studentUser || staffUser) && (
+            <span
+              style={{
+                background: activeRoleMeta.accent,
+                color: "#fff",
+                padding: "6px 10px",
+                borderRadius: 999,
+                fontSize: 11,
+                fontWeight: 800,
+              }}
+            >
+              {activeRoleKey.toUpperCase()}
+            </span>
+          )}
+
           <button
             type="button"
             onClick={() => setActivePage("home")}
@@ -375,13 +808,30 @@ export default function App() {
             >
               4ኛ ትውልድ ዩኒቨርሲቲ • በ2007 ዓ.ም የተመሰረተ
             </span>
-            <h1 style={{ fontSize: 34, fontWeight: 800, color: "#fff", margin: "14px 0 10px" }}>
+            <h1
+              style={{
+                fontSize: 34,
+                fontWeight: 800,
+                color: "#fff",
+                margin: "14px 0 10px",
+              }}
+            >
               እንኳን ወደ እንጅባራ ዩኒቨርሲቲ ዲጂታል ፖርታል በደህና መጡ
             </h1>
-            <p style={{ color: "#e2e8f0", fontSize: 16, lineHeight: 1.7, maxWidth: 820 }}>
-              እንጅባራ ዩኒቨርሲቲ (Injibara University) በአማራ ብሔራዊ ክልላዊ መንግሥት፣ በአዊ ብሔረሰብ አስተዳደር ዞን ዋና ከተማ በሆነችው እንጅባራ የሚገኝ ከፍተኛ የትምህርት ተቋም ነው።
+            <p
+              style={{
+                color: "#e2e8f0",
+                fontSize: 16,
+                lineHeight: 1.7,
+                maxWidth: 820,
+              }}
+            >
+              እንጅባራ ዩኒቨርሲቲ (Injibara University) በአማራ ብሔራዊ ክልላዊ መንግሥት፣ በአዊ
+              ብሔረሰብ አስተዳደር ዞን ዋና ከተማ በሆነችው እንጅባራ የሚገኝ ከፍተኛ የትምህርት ተቋም
+              ነው።
               <br />
-              <strong>መሪ ቃል (Motto)፦</strong> &quot;Explore Your Potential!&quot; (አቅምዎን ይፈትሹ / ይጠቀሙ!)
+              <strong>መሪ ቃል (Motto)፦</strong> &quot;Explore Your Potential!&quot;
+              (አቅምዎን ይፈትሹ / ይጠቀሙ!)
             </p>
 
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 22 }}>
@@ -431,7 +881,7 @@ export default function App() {
                   cursor: "pointer",
                 }}
               >
-                ስለ ዩኒቨርሲቲው እና ህጎች ዝርዝር (About & Rules)
+                ስለ ዩኒቨርሲቲው እና ህጎች ዝርዝር (About &amp; Rules)
               </button>
             </div>
           </section>
@@ -447,24 +897,41 @@ export default function App() {
             <div style={cardStyle}>
               <h3 style={cardTitleStyle}>የትኩረት መስክ እና ራዕይ</h3>
               <p style={{ color: "#cbd5e1", fontSize: 14, lineHeight: 1.65 }}>
-                ዩኒቨርሲቲው የአካባቢውን ሥነ-ምህዳር እና ሀብት መሠረት በማድረግ በ<strong>ግብርና</strong>፣ በ<strong>ደን ልማት</strong>፣ በ<strong>ቱሪዝም</strong> እና በ<strong>ተፈጥሮ ሀብት አያያዝ</strong> ዘርፎች የልህቀት ማዕከል የመሆን ራዕይ አለው።
+                ዩኒቨርሲቲው የአካባቢውን ሥነ-ምህዳር እና ሀብት መሠረት በማድረግ በ
+                <strong>ግብርና</strong>፣ በ<strong>ደን ልማት</strong>፣ በ
+                <strong>ቱሪዝም</strong> እና በ<strong>ተፈጥሮ ሀብት አያያዝ</strong> ዘርፎች
+                የልህቀት ማዕከል የመሆን ራዕይ አለው።
               </p>
             </div>
 
             <div style={cardStyle}>
               <h3 style={cardTitleStyle}>መገኛ አድራሻ</h3>
               <p style={{ color: "#cbd5e1", fontSize: 14, lineHeight: 1.65 }}>
-                በአዲስ አበባ - ባህር ዳር ዋናው አስፋልት መንገድ ዳር (ከእንጅባራ ከተማ መሀል በስተደቡብ አቅጣጫ በግምት 2-3 ኪሎ ሜትር ርቀት ላይ) ይገኛል።
+                በአዲስ አበባ - ባህር ዳር ዋናው አስፋልት መንገድ ዳር (ከእንጅባራ ከተማ መሀል
+                በስተደቡብ አቅጣጫ በግምት 2-3 ኪሎ ሜትር ርቀት ላይ) ይገኛል።
               </p>
             </div>
 
             <div style={cardStyle}>
               <h3 style={cardTitleStyle}>የመገናኛ አድራሻዎች</h3>
-              <ul style={{ color: "#cbd5e1", fontSize: 14, lineHeight: 1.7, paddingLeft: 18, margin: 0 }}>
+              <ul
+                style={{
+                  color: "#cbd5e1",
+                  fontSize: 14,
+                  lineHeight: 1.7,
+                  paddingLeft: 18,
+                  margin: 0,
+                }}
+              >
                 <li>ፖስታ ሳጥን ቁጥር (P.O. Box): 40, እንጅባራ, ኢትዮጵያ</li>
                 <li>
                   ድረ-ገጽ (Website):{" "}
-                  <a href="https://www.inu.edu.et" target="_blank" rel="noreferrer" style={{ color: "#38bdf8" }}>
+                  <a
+                    href="https://www.inu.edu.et"
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ color: "#38bdf8" }}
+                  >
                     www.inu.edu.et
                   </a>
                 </li>
@@ -473,7 +940,7 @@ export default function App() {
           </div>
 
           <section style={cardStyle}>
-            <h3 style={cardTitleStyle}>ኮሌጆች እና ትምህርት ቤቶች (Colleges & Schools)</h3>
+            <h3 style={cardTitleStyle}>ኮሌጆች እና ትምህርት ቤቶች (Colleges &amp; Schools)</h3>
             <div
               style={{
                 display: "grid",
@@ -505,7 +972,14 @@ export default function App() {
       {/* PAGE 2: ABOUT INU */}
       {activePage === "about" && (
         <main style={{ maxWidth: 1080, margin: "0 auto", padding: "32px 20px" }}>
-          <h2 style={{ fontSize: 28, fontWeight: 800, color: "#fff", marginBottom: 6 }}>
+          <h2
+            style={{
+              fontSize: 28,
+              fontWeight: 800,
+              color: "#fff",
+              marginBottom: 6,
+            }}
+          >
             ስለ እንጅባራ ዩኒቨርሲቲ (About Injibara University)
           </h2>
           <p style={{ color: "#cbd5e1", marginBottom: 24 }}>
@@ -514,15 +988,27 @@ export default function App() {
 
           <section style={{ ...cardStyle, marginBottom: 24 }}>
             <h3 style={cardTitleStyle}>1. ጠቅላላ መረጃ (General Information)</h3>
-            <ul style={{ color: "#e2e8f0", lineHeight: 1.8, fontSize: 15, paddingLeft: 20 }}>
+            <ul
+              style={{
+                color: "#e2e8f0",
+                lineHeight: 1.8,
+                fontSize: 15,
+                paddingLeft: 20,
+              }}
+            >
               <li>
-                <strong>የተመሰረተበት ዘመን፦</strong> በ2007 ዓ.ም (2015 እ.ኤ.አ.) በኢትዮጵያ መንግሥት ከተቋቋሙት 4ኛ ትውልድ (4th Generation) ዩኒቨርሲቲዎች አንዱ ሲሆን፣ መደበኛ የመማር ማስተማር ሥራውን በ2010 ዓ.ም ጀምሯል።
+                <strong>የተመሰረተበት ዘመን፦</strong> በ2007 ዓ.ም (2015 እ.ኤ.አ.) በኢትዮጵያ
+                መንግሥት ከተቋቋሙት 4ኛ ትውልድ (4th Generation) ዩኒቨርሲቲዎች አንዱ
+                ሲሆን፣ መደበኛ የመማር ማስተማር ሥራውን በ2010 ዓ.ም ጀምሯል።
               </li>
               <li>
-                <strong>መሪ ቃል (Motto)፦</strong> &quot;Explore Your Potential!&quot; (አቅምዎን ይፈትሹ / ይጠቀሙ!)
+                <strong>መሪ ቃል (Motto)፦</strong> &quot;Explore Your Potential!&quot;
+                (አቅምዎን ይፈትሹ / ይጠቀሙ!)
               </li>
               <li>
-                <strong>የትኩረት መስክ፦</strong> ዩኒቨርሲቲው የአካባቢውን ሥነ-ምህዳር እና ሀብት መሠረት በማድረግ በግብርና፣ በደን ልማት፣ በቱሪዝም እና በተፈጥሮ ሀብት አያያዝ ዘርፎች የልህቀት ማዕከል የመሆን ራዕይ አለው።
+                <strong>የትኩረት መስክ፦</strong> ዩኒቨርሲቲው የአካባቢውን ሥነ-ምህዳር እና
+                ሀብት መሠረት በማድረግ በግብርና፣ በደን ልማት፣ በቱሪዝም እና በተፈጥሮ ሀብት
+                አያያዝ ዘርፎች የልህቀት ማዕከል የመሆን ራዕይ አለው።
               </li>
               <li>
                 <strong>ኮሌጆች እና ትምህርት ቤቶች፦</strong>
@@ -536,9 +1022,12 @@ export default function App() {
           </section>
 
           <section style={{ ...cardStyle, marginBottom: 24 }}>
-            <h3 style={cardTitleStyle}>2. የተማሪዎች ህግ እና መመሪያዎች (Students&apos; Code of Conduct)</h3>
+            <h3 style={cardTitleStyle}>
+              2. የተማሪዎች ህግ እና መመሪያዎች (Students&apos; Code of Conduct)
+            </h3>
             <p style={{ color: "#cbd5e1", fontSize: 14, marginBottom: 14 }}>
-              በዩኒቨርሲቲው ሴኔት ህግ (Senate Legislation) እና በተማሪዎች አገልግሎት ዳይሬክቶሬት መመሪያ መሠረት ተማሪዎች ሊያከብሯቸው የሚገቡ ዋና ዋና ህጎች፦
+              በዩኒቨርሲቲው ሴኔት ህግ (Senate Legislation) እና በተማሪዎች አገልግሎት
+              ዳይሬክቶሬት መመሪያ መሠረት ተማሪዎች ሊያከብሯቸው የሚገቡ ዋና ዋና ህጎች፦
             </p>
             <div style={{ display: "grid", gap: 14 }}>
               {STUDENT_RULES.map((rule, idx) => (
@@ -551,10 +1040,24 @@ export default function App() {
                     padding: 14,
                   }}
                 >
-                  <div style={{ fontWeight: 700, color: "#facc15", marginBottom: 6 }}>
+                  <div
+                    style={{
+                      fontWeight: 700,
+                      color: "#facc15",
+                      marginBottom: 6,
+                    }}
+                  >
                     {rule.title}
                   </div>
-                  <ul style={{ margin: 0, paddingLeft: 18, color: "#e2e8f0", fontSize: 14, lineHeight: 1.7 }}>
+                  <ul
+                    style={{
+                      margin: 0,
+                      paddingLeft: 18,
+                      color: "#e2e8f0",
+                      fontSize: 14,
+                      lineHeight: 1.7,
+                    }}
+                  >
                     {rule.points.map((pt, i) => (
                       <li key={i}>{pt}</li>
                     ))}
@@ -565,12 +1068,18 @@ export default function App() {
           </section>
 
           <section style={{ ...cardStyle, marginBottom: 24 }}>
-            <h3 style={cardTitleStyle}>3. የህንጻዎች አድራሻ እና የግቢው አቀማመጥ (Campus Layout & Buildings)</h3>
+            <h3 style={cardTitleStyle}>
+              3. የህንጻዎች አድራሻ እና የግቢው አቀማመጥ (Campus Layout &amp; Buildings)
+            </h3>
             <p style={{ color: "#cbd5e1", fontSize: 14, marginBottom: 14 }}>
-              እንጅባራ ዩኒቨርሲቲ በአዲስ አበባ - ባህር ዳር ዋናው አስፋልት መንገድ ዳር (ከእንጅባራ ከተማ መሀል በስተደቡብ አቅጣጫ በግምት 2-3 ኪሎ ሜትር ርቀት ላይ) ይገኛል። የግቢው የውስጥ አደረጃጀት በዋናነት በሚከተሉት ቀጠናዎች የተከፈለ ነው፦
+              እንጅባራ ዩኒቨርሲቲ በአዲስ አበባ - ባህር ዳር ዋናው አስፋልት መንገድ ዳር (ከእንጅባራ
+              ከተማ መሀል በስተደቡብ አቅጣጫ በግምት 2-3 ኪሎ ሜትር ርቀት ላይ) ይገኛል። የግቢው
+              የውስጥ አደረጃጀት በዋናነት በሚከተሉት ቀጠናዎች የተከፈለ ነው፦
             </p>
             <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+              <table
+                style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}
+              >
                 <thead>
                   <tr style={{ background: "#051324", color: "#facc15" }}>
                     <th style={thStyle}>የህንጻ / ቦታ ስም</th>
@@ -580,7 +1089,14 @@ export default function App() {
                 <tbody>
                   {CAMPUS_BUILDINGS.map((b, idx) => (
                     <tr key={idx} style={{ borderBottom: "1px solid #17355c" }}>
-                      <td style={{ ...tdStyle, fontWeight: 700, color: "#fff", width: "30%" }}>
+                      <td
+                        style={{
+                          ...tdStyle,
+                          fontWeight: 700,
+                          color: "#fff",
+                          width: "30%",
+                        }}
+                      >
                         {b.name}
                       </td>
                       <td style={{ ...tdStyle, color: "#e2e8f0" }}>{b.detail}</td>
@@ -590,17 +1106,25 @@ export default function App() {
               </table>
             </div>
 
-            <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid #17355c", fontSize: 14 }}>
+            <div
+              style={{
+                marginTop: 18,
+                paddingTop: 14,
+                borderTop: "1px solid #17355c",
+                fontSize: 14,
+              }}
+            >
               <strong style={{ color: "#facc15" }}>የመገናኛ አድራሻዎች፦</strong>
               <span style={{ marginLeft: 10 }}>
-                ፖስታ ሳጥን ቁጥር (P.O. Box): 40, እንጅባራ, ኢትዮጵያ • ድረ-ገጽ (Website): www.inu.edu.et
+                ፖስታ ሳጥን ቁጥር (P.O. Box): 40, እንጅባራ, ኢትዮጵያ • ድረ-ገጽ
+                (Website): www.inu.edu.et
               </span>
             </div>
           </section>
         </main>
       )}
 
-      {/* PAGE 3: UNIFIED GLOWING LOGO LOGIN PAGE (STUDENT + STAFF / AUTHORITIES) */}
+      {/* PAGE 3: LOGIN PAGE */}
       {activePage === "login" && (
         <main
           style={{
@@ -609,7 +1133,8 @@ export default function App() {
             alignItems: "center",
             justifyContent: "center",
             padding: "28px 16px",
-            background: "radial-gradient(circle at top, #0d2a4d 0%, #051324 70%)",
+            background:
+              "radial-gradient(circle at top, #0d2a4d 0%, #051324 70%)",
           }}
         >
           <div
@@ -623,7 +1148,6 @@ export default function App() {
               boxShadow: "0 20px 50px rgba(0, 0, 0, 0.55)",
             }}
           >
-            {/* Header Row: Welcome + Language Switch */}
             <div
               style={{
                 display: "flex",
@@ -657,87 +1181,6 @@ export default function App() {
               </button>
             </div>
 
-            {/* Center Glowing University Emblem */}
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                marginBottom: 20,
-              }}
-            >
-              <div
-                style={{
-                  width: 158,
-                  height: 158,
-                  borderRadius: "50%",
-                  padding: 8,
-                  background: "radial-gradient(circle, rgba(56,189,248,0.28) 55%, rgba(14,165,233,0.9) 100%)",
-                  boxShadow: "0 0 28px rgba(56, 189, 248, 0.45), inset 0 0 18px rgba(56, 189, 248, 0.35)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                {!logoError ? (
-                  <img
-                    src={LOGO_SRC}
-                    alt="Injibara University Emblem"
-                    onError={() => setLogoError(true)}
-                    style={{
-                      width: "100%",
-                      height: "100%",
-                      borderRadius: "50%",
-                      objectFit: "cover",
-                      background: "#fff",
-                    }}
-                  />
-                ) : (
-                  <div
-                    style={{
-                      width: "100%",
-                      height: "100%",
-                      borderRadius: "50%",
-                      background: "#dc2626",
-                      border: "3px solid #facc15",
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      textAlign: "center",
-                      padding: 8,
-                    }}
-                  >
-                    <span style={{ fontSize: 11, fontWeight: 800, color: "#fff" }}>
-                      እንጅባራ ዩኒቨርሲቲ
-                    </span>
-                    <span style={{ fontSize: 22, fontWeight: 900, color: "#facc15", margin: "2px 0" }}>
-                      IU
-                    </span>
-                    <span style={{ fontSize: 10, fontWeight: 700, color: "#fff" }}>
-                      INJIBARA UNIVERSITY
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              <div
-                style={{
-                  marginTop: 12,
-                  fontSize: 14,
-                  fontWeight: 800,
-                  letterSpacing: 1.5,
-                  color: "#f8fafc",
-                }}
-              >
-                WELCOME
-              </div>
-              <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 2 }}>
-                {lang === "am" ? "እንጅባራ ዩኒቨርሲቲ" : "Injibara University"}
-              </div>
-            </div>
-
-            {/* Dual Actor Switcher: Student vs Staff / Authorities */}
             <div
               style={{
                 display: "grid",
@@ -790,7 +1233,6 @@ export default function App() {
               </button>
             </div>
 
-            {/* STUDENT LOGIN FORM */}
             {loginTab === "student" && (
               <div>
                 {studentErr && (
@@ -809,7 +1251,10 @@ export default function App() {
                   </div>
                 )}
 
-                <form onSubmit={handleStudentLogin} style={{ display: "grid", gap: 14 }}>
+                <form
+                  onSubmit={handleStudentLogin}
+                  style={{ display: "grid", gap: 14 }}
+                >
                   <div>
                     <label style={glowLabelStyle}>
                       {lang === "am" ? "የተማሪ መለያ ID" : "Student ID"}
@@ -878,7 +1323,6 @@ export default function App() {
               </div>
             )}
 
-            {/* STAFF & AUTHORITIES LOGIN FORM (Admin, Dean, Head, Teacher, Staff) */}
             {loginTab === "staff" && (
               <div>
                 {staffErr && (
@@ -897,7 +1341,10 @@ export default function App() {
                   </div>
                 )}
 
-                <form onSubmit={handleStaffLogin} style={{ display: "grid", gap: 14 }}>
+                <form
+                  onSubmit={handleStaffLogin}
+                  style={{ display: "grid", gap: 14 }}
+                >
                   <div>
                     <label style={glowLabelStyle}>
                       {lang === "am" ? "የስራ ድርሻ (Actor Role)" : "Actor Role"}
@@ -911,23 +1358,31 @@ export default function App() {
                         {lang === "am" ? "መምህር (Teacher)" : "Teacher"}
                       </option>
                       <option value="head">
-                        {lang === "am" ? "የዲፓርትመንት ኃላፊ (Department Head)" : "Department Head"}
+                        {lang === "am"
+                          ? "የዲፓርትመንት ኃላፊ (Department Head)"
+                          : "Department Head"}
                       </option>
                       <option value="dean">
                         {lang === "am" ? "የኮሌጅ ዲን (College Dean)" : "College Dean"}
                       </option>
                       <option value="staff">
-                        {lang === "am" ? "ሬጅስትራር ሰራተኛ (Registrar Staff)" : "Registrar Staff"}
+                        {lang === "am"
+                          ? "ሬጅስትራር ሰራተኛ (Registrar Staff)"
+                          : "Registrar Staff"}
                       </option>
                       <option value="admin">
-                        {lang === "am" ? "ሲስተም አስተዳዳሪ (System Admin)" : "System Admin"}
+                        {lang === "am"
+                          ? "ሲስተም አስተዳዳሪ (System Admin)"
+                          : "System Admin"}
                       </option>
                     </select>
                   </div>
 
                   <div>
                     <label style={glowLabelStyle}>
-                      {lang === "am" ? "የመለያ ኮድ (Staff / Authority ID)" : "Staff / Authority ID"}
+                      {lang === "am"
+                        ? "የመለያ ኮድ (Staff / Authority ID)"
+                        : "Staff / Authority ID"}
                     </label>
                     <input
                       type="text"
@@ -983,56 +1438,11 @@ export default function App() {
         </main>
       )}
 
-      {/* PAGE 4: LOGGED-IN DASHBOARD VIEW */}
+      {/* PAGE 4: FUNCTIONAL ROLE DASHBOARD */}
       {activePage === "dashboard" && (studentUser || staffUser) && (
-        <main style={{ maxWidth: 1080, margin: "0 auto", padding: "32px 20px" }}>
-          {studentUser && (
-            <div style={cardStyle}>
-              <span
-                style={{
-                  background: "#0284c7",
-                  color: "#fff",
-                  padding: "4px 10px",
-                  borderRadius: 6,
-                  fontSize: 12,
-                  fontWeight: 700,
-                }}
-              >
-                STUDENT DASHBOARD
-              </span>
-              <h2 style={{ color: "#fff", marginTop: 10 }}>
-                እንኳን ደህና መጡ፣ {studentUser.full_name}
-              </h2>
-              <p style={{ color: "#cbd5e1", fontSize: 14 }}>
-                መታወቂያ ቁጥር: {studentUser.institution_student_id} • ዲፓርትመንት:{" "}
-                {studentUser.department || "Injibara University"}
-              </p>
-            </div>
-          )}
-
-          {staffUser && (
-            <div style={cardStyle}>
-              <span
-                style={{
-                  background: "#eab308",
-                  color: "#051324",
-                  padding: "4px 10px",
-                  borderRadius: 6,
-                  fontSize: 12,
-                  fontWeight: 700,
-                }}
-              >
-                {String(staffUser.role || "STAFF").toUpperCase()} DASHBOARD
-              </span>
-              <h2 style={{ color: "#fff", marginTop: 10 }}>
-                እንኳን ደህና መጡ፣ {staffUser.full_name}
-              </h2>
-              <p style={{ color: "#cbd5e1", fontSize: 14 }}>
-                መለያ ኮድ: {staffUser.staff_code} • የስራ ድርሻ: {staffUser.role} • ዲፓርትመንት:{" "}
-                {staffUser.department || "All"}
-              </p>
-            </div>
-          )}
+        <main>
+          {renderRoleBanner()}
+          {renderRoleDashboard()}
         </main>
       )}
     </div>

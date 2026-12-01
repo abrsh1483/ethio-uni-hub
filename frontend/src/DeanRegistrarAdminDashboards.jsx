@@ -1,13 +1,55 @@
 import { useEffect, useState } from "react";
-import { apiFetch } from "../api";
+import * as apiModule from "../api";
 
-export function DeanDashboard({ user, staffUser, onLogout }) {
+const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const API_BASE = ENV_ORIGIN
+  ? ENV_ORIGIN.endsWith("/api")
+    ? ENV_ORIGIN
+    : `${ENV_ORIGIN}/api`
+  : "/api";
+
+function getToken() {
+  return (
+    localStorage.getItem("ethio_uni_token") ||
+    localStorage.getItem("inu_token") ||
+    localStorage.getItem("token") ||
+    ""
+  );
+}
+
+async function requestApi(path, options = {}) {
+  if (typeof apiModule.apiFetch === "function") {
+    return apiModule.apiFetch(path, options);
+  }
+  const cleanPath = path.startsWith("/api") ? path.slice(4) : path;
+  const normalizedPath = cleanPath.startsWith("/") ? cleanPath : `/${cleanPath}`;
+  const token = getToken();
+  const headers = {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(options.headers || {}),
+  };
+  const res = await fetch(`${API_BASE}${normalizedPath}`, {
+    ...options,
+    headers,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || data.message || `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+export function DeanDashboard({ user, staffUser, onLogout, lang = "am", onRefresh }) {
   const actor = user || staffUser || {};
+  const isAm = lang === "am";
   const [heads, setHeads] = useState([]);
+  const [editingCode, setEditingCode] = useState("");
   const [form, setForm] = useState({
     staff_code: "",
     full_name: "",
     department: "",
+    college: actor.college || "Injibara University",
     password: "",
   });
   const [msg, setMsg] = useState("");
@@ -17,112 +59,264 @@ export function DeanDashboard({ user, staffUser, onLogout }) {
     loadHeads();
   }, []);
 
+  useEffect(() => {
+    if (actor.college) {
+      setForm((prev) => ({ ...prev, college: prev.college || actor.college }));
+    }
+  }, [actor.college]);
+
   async function loadHeads() {
     try {
-      const data = await apiFetch("/api/staff/authorities");
-      setHeads(Array.isArray(data) ? data : []);
+      setErr("");
+      const data = await requestApi("/api/staff/authorities");
+      const list = Array.isArray(data) ? data : Array.isArray(data?.authorities) ? data.authorities : [];
+      setHeads(
+        list.filter((item) =>
+          ["head", "department_head", "dept_head"].includes(String(item.role || "").toLowerCase())
+        )
+      );
     } catch (e) {
       setErr(e.message);
     }
   }
 
-  async function registerHead(e) {
+  function resetForm() {
+    setEditingCode("");
+    setForm({
+      staff_code: "",
+      full_name: "",
+      department: "",
+      college: actor.college || "Injibara University",
+      password: "",
+    });
+  }
+
+  async function submitHead(e) {
     e.preventDefault();
     setMsg("");
     setErr("");
     try {
-      const res = await apiFetch("/api/staff/register-authority", {
-        method: "POST",
-        body: JSON.stringify({
-          ...form,
-          role: "head",
-          college: actor.college || "Injibara University",
-        }),
+      if (editingCode) {
+        const res = await requestApi(`/api/staff/authorities/${encodeURIComponent(editingCode)}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            full_name: form.full_name.trim(),
+            department: form.department.trim(),
+            college: form.college.trim() || actor.college || "Injibara University",
+            role: "head",
+            ...(form.password ? { password: form.password } : {}),
+          }),
+        });
+        setMsg(res.message || (isAm ? "የዲፓርትመንት ኃላፊ ተስተካክሏል።" : "Department head updated."));
+      } else {
+        const res = await requestApi("/api/staff/register-authority", {
+          method: "POST",
+          body: JSON.stringify({
+            staff_code: form.staff_code.trim(),
+            full_name: form.full_name.trim(),
+            department: form.department.trim(),
+            college: form.college.trim() || actor.college || "Injibara University",
+            password: form.password,
+            role: "head",
+          }),
+        });
+        setMsg(res.message || (isAm ? "አዲስ Department Head ተመዝግቧል።" : "Department head assigned."));
+      }
+      resetForm();
+      await loadHeads();
+      if (onRefresh) await onRefresh();
+    } catch (e) {
+      setErr(e.message);
+    }
+  }
+
+  async function deleteHead(code) {
+    if (!window.confirm(isAm ? `የዲፓርትመንት ኃላፊ ${code} ይሰረዝ?` : `Delete department head ${code}?`)) {
+      return;
+    }
+    setMsg("");
+    setErr("");
+    try {
+      const res = await requestApi(`/api/staff/authorities/${encodeURIComponent(code)}`, {
+        method: "DELETE",
       });
-      setMsg(res.message);
-      setForm({ staff_code: "", full_name: "", department: "", password: "" });
-      loadHeads();
+      setMsg(res.message || (isAm ? "ተሰርዟል።" : "Deleted."));
+      await loadHeads();
+      if (onRefresh) await onRefresh();
     } catch (e) {
       setErr(e.message);
     }
   }
 
   return (
-    <div style={{ padding: 20, maxWidth: 900, margin: "0 auto", color: "#fff" }}>
-      <header style={{ display: "flex", justifyContent: "space-between", marginBottom: 20 }}>
+    <div style={containerStyle}>
+      <header style={headerStyle}>
         <div>
-          <h2>የኮሌጅ ዲን ዳሽቦርድ (College Dean)</h2>
-          <p>
-            {actor.full_name} • {actor.college || actor.department}
+          <span style={roleBadge("#eab308", "#051324")}>
+            ROLE: DEAN — COLLEGE OVERSIGHT & DEPARTMENT HEAD ASSIGNMENT
+          </span>
+          <h2 style={{ margin: "8px 0 4px" }}>
+            {isAm ? "የኮሌጅ ዲን ዳሽቦርድ (College Dean)" : "College Dean Dashboard"}
+          </h2>
+          <p style={subtitleStyle}>
+            {actor.full_name} ({actor.staff_code}) • {actor.college || actor.department || "College"}
           </p>
         </div>
-        {onLogout && (
-          <button
-            onClick={onLogout}
-            style={{
-              background: "#dc2626",
-              color: "#fff",
-              padding: "8px 16px",
-              border: "none",
-              borderRadius: 6,
-              cursor: "pointer",
-            }}
-          >
-            ውጣ
+        <div style={{ display: "flex", gap: 8 }}>
+          <button type="button" onClick={loadHeads} style={secondaryBtn}>
+            {isAm ? "አድስ" : "Refresh"}
           </button>
-        )}
-      </header>
-      {msg && <div style={{ background: "#065f46", padding: 10, borderRadius: 6, marginBottom: 10 }}>{msg}</div>}
-      {err && <div style={{ background: "#991b1b", padding: 10, borderRadius: 6, marginBottom: 10 }}>{err}</div>}
-
-      <form onSubmit={registerHead} style={{ maxWidth: 420, display: "grid", gap: 10, marginBottom: 24 }}>
-        <h3>አዲስ Department Head መመዝገቢያ</h3>
-        <input
-          placeholder="Head Code (ለምሳሌ head_cs)"
-          value={form.staff_code}
-          onChange={(e) => setForm({ ...form, staff_code: e.target.value })}
-          required
-        />
-        <input
-          placeholder="ሙሉ ስም"
-          value={form.full_name}
-          onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-          required
-        />
-        <input
-          placeholder="ዲፓርትመንት (ለምሳሌ Computer Science)"
-          value={form.department}
-          onChange={(e) => setForm({ ...form, department: e.target.value })}
-          required
-        />
-        <input
-          type="password"
-          placeholder="የይለፍ ቃል"
-          value={form.password}
-          onChange={(e) => setForm({ ...form, password: e.target.value })}
-          required
-        />
-        <button type="submit">Department Head መዝግብ</button>
-      </form>
-
-      <h3>የተመዘገቡ Department Heads</h3>
-      {heads.map((h) => (
-        <div
-          key={h.staff_code}
-          style={{ background: "#1e293b", padding: 10, marginBottom: 8, borderRadius: 6 }}
-        >
-          {h.full_name} ({h.staff_code}) — {h.department} [{h.role}]
+          {onLogout && (
+            <button type="button" onClick={onLogout} style={dangerBtn}>
+              {isAm ? "ውጣ" : "Logout"}
+            </button>
+          )}
         </div>
-      ))}
+      </header>
+
+      <div style={roleNoteBox}>
+        {isAm
+          ? "የዲን ሚና ገደብ፦ በኮሌጅ ስር የዲፓርትመንት ኃላፊዎችን (Department Heads) ይመድባል። የሬጅስትራር ሰራተኞች እና የሲስተም ቅንብር በ Admin ይከናወናሉ።"
+          : "Dean Role Scope: Assigns and manages Department Heads within the college. Registrar accounts and system governance belong to Admin."}
+      </div>
+
+      {msg && <div style={successBanner}>{msg}</div>}
+      {err && <div style={errorBanner}>{err}</div>}
+
+      <div style={twoColGrid}>
+        <form onSubmit={submitHead} style={cardBox}>
+          <h3 style={cardHeading}>
+            {editingCode
+              ? isAm
+                ? "Department Head አርም"
+                : "Edit Department Head"
+              : isAm
+              ? "አዲስ Department Head መመዝገቢያ"
+              : "Assign New Department Head"}
+          </h3>
+          <input
+            placeholder={isAm ? "Head Code (ለምሳሌ head_cs)" : "Head Code (e.g. head_cs)"}
+            value={form.staff_code}
+            onChange={(e) => setForm({ ...form, staff_code: e.target.value })}
+            disabled={Boolean(editingCode)}
+            style={inputField}
+            required
+          />
+          <input
+            placeholder={isAm ? "ሙሉ ስም" : "Full Name"}
+            value={form.full_name}
+            onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+            style={inputField}
+            required
+          />
+          <input
+            placeholder={isAm ? "ዲፓርትመንት (ለምሳሌ Information Technology)" : "Department"}
+            value={form.department}
+            onChange={(e) => setForm({ ...form, department: e.target.value })}
+            style={inputField}
+            required
+          />
+          <input
+            placeholder={isAm ? "ኮሌጅ" : "College"}
+            value={form.college}
+            onChange={(e) => setForm({ ...form, college: e.target.value })}
+            style={inputField}
+          />
+          <input
+            type="password"
+            placeholder={
+              editingCode
+                ? isAm
+                  ? "አዲስ የይለፍ ቃል (ካልተቀየረ ባዶ ይሁን)"
+                  : "New password (leave blank to keep)"
+                : isAm
+                ? "የይለፍ ቃል"
+                : "Password"
+            }
+            value={form.password}
+            onChange={(e) => setForm({ ...form, password: e.target.value })}
+            style={inputField}
+            required={!editingCode}
+          />
+          <div style={{ display: "flex", gap: 8 }}>
+            <button type="submit" style={goldBtn}>
+              {editingCode
+                ? isAm
+                  ? "ለውጥ አስቀምጥ"
+                  : "Save Changes"
+                : isAm
+                ? "Department Head መዝግብ"
+                : "Assign Head"}
+            </button>
+            {editingCode && (
+              <button type="button" onClick={resetForm} style={secondaryBtn}>
+                {isAm ? "ሰርዝ" : "Cancel"}
+              </button>
+            )}
+          </div>
+        </form>
+
+        <div style={cardBox}>
+          <h3 style={cardHeading}>
+            {isAm ? `የተመዘገቡ Department Heads (${heads.length})` : `Assigned Department Heads (${heads.length})`}
+          </h3>
+          {heads.length === 0 ? (
+            <p style={subtitleStyle}>
+              {isAm ? "የተመዘገበ የዲፓርትመንት ኃላፊ የለም።" : "No department heads registered yet."}
+            </p>
+          ) : (
+            heads.map((h) => (
+              <div key={h.staff_code} style={listRow}>
+                <div>
+                  <strong>{h.full_name}</strong> ({h.staff_code})
+                  <div style={{ fontSize: 12, color: "#94a3b8" }}>
+                    {isAm ? "ዲፓርትመንት" : "Department"}: {h.department || "-"} • [head]
+                  </div>
+                </div>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingCode(h.staff_code);
+                      setForm({
+                        staff_code: h.staff_code,
+                        full_name: h.full_name || "",
+                        department: h.department || "",
+                        college: h.college || actor.college || "Injibara University",
+                        password: "",
+                      });
+                    }}
+                    style={blueBtn}
+                  >
+                    {isAm ? "አርም" : "Edit"}
+                  </button>
+                  <button type="button" onClick={() => deleteHead(h.staff_code)} style={dangerBtn}>
+                    {isAm ? "ሰርዝ" : "Delete"}
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
     </div>
   );
 }
 
-export function RegistrarDashboard({ user, staffUser, onLogout }) {
+export function RegistrarDashboard({ user, staffUser, onLogout, lang = "am", onRefresh }) {
   const actor = user || staffUser || {};
+  const isAm = lang === "am";
   const [registrations, setRegistrations] = useState([]);
+  const [students, setStudents] = useState([]);
   const [grades, setGrades] = useState([]);
+  const [studentForm, setStudentForm] = useState({
+    institution_student_id: "",
+    full_name: "",
+    department: "Information Technology",
+    password: "",
+  });
   const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
 
   useEffect(() => {
     loadAll();
@@ -130,98 +324,229 @@ export function RegistrarDashboard({ user, staffUser, onLogout }) {
 
   async function loadAll() {
     try {
-      const cData = await apiFetch("/api/courses");
-      setRegistrations(cData.registrations || []);
-      const gData = await apiFetch("/api/staff/grades");
-      setGrades(Array.isArray(gData) ? gData : []);
-    } catch {
-      // ignore if optional endpoint is absent
+      setErr("");
+      const [cRes, sRes, gRes] = await Promise.allSettled([
+        requestApi("/api/courses"),
+        requestApi("/api/staff/students"),
+        requestApi("/api/staff/grades"),
+      ]);
+      if (cRes.status === "fulfilled") {
+        setRegistrations(Array.isArray(cRes.value?.registrations) ? cRes.value.registrations : []);
+      }
+      if (sRes.status === "fulfilled") {
+        const sData = sRes.value;
+        setStudents(Array.isArray(sData) ? sData : Array.isArray(sData?.students) ? sData.students : []);
+      }
+      if (gRes.status === "fulfilled") {
+        const gData = gRes.value;
+        setGrades(Array.isArray(gData) ? gData : Array.isArray(gData?.grades) ? gData.grades : []);
+      }
+    } catch (e) {
+      setErr(e.message);
+    }
+  }
+
+  async function registerStudent(e) {
+    e.preventDefault();
+    setMsg("");
+    setErr("");
+    try {
+      const res = await requestApi("/api/students/register", {
+        method: "POST",
+        body: JSON.stringify({
+          institution_student_id: studentForm.institution_student_id.trim(),
+          full_name: studentForm.full_name.trim(),
+          department: studentForm.department.trim(),
+          password: studentForm.password,
+        }),
+      });
+      setMsg(res.message || (isAm ? "ተማሪ በተሳካ ሁኔታ ተመዝግቧል።" : "Student registered."));
+      setStudentForm({
+        institution_student_id: "",
+        full_name: "",
+        department: "Information Technology",
+        password: "",
+      });
+      await loadAll();
+      if (onRefresh) await onRefresh();
+    } catch (e) {
+      setErr(e.message);
     }
   }
 
   async function updateReg(id, status) {
-    const res = await apiFetch(`/api/staff/registrations/${id}/status`, {
-      method: "PUT",
-      body: JSON.stringify({ status }),
-    });
-    setMsg(res.message);
-    loadAll();
+    setMsg("");
+    setErr("");
+    try {
+      const res = await requestApi(`/api/staff/registrations/${id}/status`, {
+        method: "PUT",
+        body: JSON.stringify({ status }),
+      });
+      setMsg(res.message || (isAm ? `ሁኔታ ወደ ${status} ተቀይሯል።` : `Status updated to ${status}.`));
+      await loadAll();
+    } catch (e) {
+      setErr(e.message);
+    }
   }
 
   async function toggleRelease(release) {
-    const res = await apiFetch("/api/staff/grades/release", {
-      method: "POST",
-      body: JSON.stringify({ release }),
-    });
-    setMsg(res.message);
-    loadAll();
+    setMsg("");
+    setErr("");
+    try {
+      const res = await requestApi("/api/staff/grades/release", {
+        method: "POST",
+        body: JSON.stringify({ release }),
+      });
+      setMsg(
+        res.message ||
+          (release
+            ? isAm
+              ? "ውጤቶች ለተማሪዎች ተለቀዋል።"
+              : "Grades released to students."
+            : isAm
+            ? "ውጤቶች ተደብቀዋል።"
+            : "Grades hidden.")
+      );
+      await loadAll();
+    } catch (e) {
+      setErr(e.message);
+    }
   }
 
   return (
-    <div style={{ padding: 20, maxWidth: 950, margin: "0 auto", color: "#fff" }}>
-      <header style={{ display: "flex", justifyContent: "space-between", marginBottom: 20 }}>
+    <div style={containerStyle}>
+      <header style={headerStyle}>
         <div>
-          <h2>የሬጅስትራር ዳሽቦርድ (Registrar Staff)</h2>
-          <p>
-            {actor.full_name} • {actor.department}
+          <span style={roleBadge("#0284c7", "#fff")}>
+            ROLE: REGISTRAR STAFF — STUDENT REGISTRATION, ENROLLMENT & GRADE RELEASE
+          </span>
+          <h2 style={{ margin: "8px 0 4px" }}>
+            {isAm ? "የሬጅስትራር ዳሽቦርድ (Registrar Staff)" : "Registrar Staff Dashboard"}
+          </h2>
+          <p style={subtitleStyle}>
+            {actor.full_name} ({actor.staff_code}) • {actor.department || "Registrar"} •{" "}
+            {isAm ? "ተማሪዎች" : "Students"}: {students.length}
           </p>
         </div>
-        {onLogout && (
-          <button
-            onClick={onLogout}
-            style={{
-              background: "#dc2626",
-              color: "#fff",
-              padding: "8px 16px",
-              border: "none",
-              borderRadius: 6,
-              cursor: "pointer",
-            }}
-          >
-            ውጣ
+        <div style={{ display: "flex", gap: 8 }}>
+          <button type="button" onClick={loadAll} style={secondaryBtn}>
+            {isAm ? "አድስ" : "Refresh"}
           </button>
-        )}
+          {onLogout && (
+            <button type="button" onClick={onLogout} style={dangerBtn}>
+              {isAm ? "ውጣ" : "Logout"}
+            </button>
+          )}
+        </div>
       </header>
-      {msg && <div style={{ background: "#065f46", padding: 10, borderRadius: 6, marginBottom: 10 }}>{msg}</div>}
 
-      <div style={{ marginBottom: 20 }}>
-        <h3>የውጤት መልቀቂያ መቆጣጠሪያ ({grades.length} ውጤቶች)</h3>
-        <button onClick={() => toggleRelease(true)} style={{ marginRight: 10 }}>
-          ሁሉንም ውጤቶች ለተማሪዎች ልቀቅ
-        </button>
-        <button onClick={() => toggleRelease(false)}>ውጤቶችን ደብቅ</button>
+      <div style={roleNoteBox}>
+        {isAm
+          ? "የሬጅስትራር ሚና ገደብ፦ ተማሪዎችን ይመዘግባል፣ የኮርስ ምዝገባ ጥያቄዎችን ያጸድቃል፣ እና ውጤቶችን ለተማሪዎች ይለቃል ወይም ይደብቃል።"
+          : "Registrar Role Scope: Registers students, approves or rejects course registrations, and controls student grade visibility."}
       </div>
 
-      <h3>የኮርስ ምዝገባ ጥያቄዎች</h3>
-      {registrations.map((r) => (
-        <div
-          key={r.registration_id}
-          style={{
-            background: "#1e293b",
-            padding: 10,
-            marginBottom: 8,
-            borderRadius: 6,
-            display: "flex",
-            justifyContent: "space-between",
-          }}
-        >
-          <span>
-            Student #{r.student_id} • Dept: {r.department} • Status: <strong>{r.status}</strong>
-          </span>
-          <div>
-            <button onClick={() => updateReg(r.registration_id, "approved")} style={{ marginRight: 6 }}>
-              Approve
-            </button>
-            <button onClick={() => updateReg(r.registration_id, "rejected")}>Reject</button>
-          </div>
+      {msg && <div style={successBanner}>{msg}</div>}
+      {err && <div style={errorBanner}>{err}</div>}
+
+      <div style={{ ...cardBox, marginBottom: 20 }}>
+        <h3 style={cardHeading}>
+          {isAm ? `የውጤት መልቀቂያ መቆጣጠሪያ (${grades.length} ውጤቶች)` : `Grade Release Control (${grades.length} grades)`}
+        </h3>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <button type="button" onClick={() => toggleRelease(true)} style={goldBtn}>
+            {isAm ? "ሁሉንም ውጤቶች ለተማሪዎች ልቀቅ" : "Release All Grades to Students"}
+          </button>
+          <button type="button" onClick={() => toggleRelease(false)} style={secondaryBtn}>
+            {isAm ? "ውጤቶችን ደብቅ" : "Hide Grades"}
+          </button>
         </div>
-      ))}
+      </div>
+
+      <div style={twoColGrid}>
+        <form onSubmit={registerStudent} style={cardBox}>
+          <h3 style={cardHeading}>
+            {isAm ? "አዲስ ተማሪ መመዝገቢያ (Student Registration)" : "Register New Student"}
+          </h3>
+          <input
+            placeholder={isAm ? "የተማሪ መለያ ID (ለምሳሌ INU1600999)" : "Student ID (e.g. INU1600999)"}
+            value={studentForm.institution_student_id}
+            onChange={(e) =>
+              setStudentForm({ ...studentForm, institution_student_id: e.target.value })
+            }
+            style={inputField}
+            required
+          />
+          <input
+            placeholder={isAm ? "የተማሪ ሙሉ ስም" : "Student Full Name"}
+            value={studentForm.full_name}
+            onChange={(e) => setStudentForm({ ...studentForm, full_name: e.target.value })}
+            style={inputField}
+            required
+          />
+          <input
+            placeholder={isAm ? "ዲፓርትመንት" : "Department"}
+            value={studentForm.department}
+            onChange={(e) => setStudentForm({ ...studentForm, department: e.target.value })}
+            style={inputField}
+            required
+          />
+          <input
+            type="password"
+            placeholder={isAm ? "የይለፍ ቃል" : "Password"}
+            value={studentForm.password}
+            onChange={(e) => setStudentForm({ ...studentForm, password: e.target.value })}
+            style={inputField}
+            required
+          />
+          <button type="submit" style={blueBtn}>
+            {isAm ? "ተማሪ መዝግብ" : "Register Student"}
+          </button>
+        </form>
+
+        <div style={cardBox}>
+          <h3 style={cardHeading}>
+            {isAm ? `የኮርስ ምዝገባ ጥያቄዎች (${registrations.length})` : `Course Registrations (${registrations.length})`}
+          </h3>
+          {registrations.length === 0 ? (
+            <p style={subtitleStyle}>
+              {isAm ? "የምዝገባ ጥያቄዎች የሉም።" : "No registration requests found."}
+            </p>
+          ) : (
+            registrations.map((r) => (
+              <div key={r.registration_id} style={listRow}>
+                <span>
+                  Student #{r.student_id} • Dept: {r.department || "-"} • Status:{" "}
+                  <strong>{r.status}</strong>
+                </span>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <button
+                    type="button"
+                    onClick={() => updateReg(r.registration_id, "approved")}
+                    style={greenBtn}
+                  >
+                    Approve
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateReg(r.registration_id, "rejected")}
+                    style={dangerBtn}
+                  >
+                    Reject
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
     </div>
   );
 }
 
-export function AdminDashboard({ user, staffUser, onLogout }) {
+export function AdminDashboard({ user, staffUser, onLogout, lang = "am", onRefresh }) {
   const actor = user || staffUser || {};
+  const isAm = lang === "am";
   const [authorities, setAuthorities] = useState([]);
   const [students, setStudents] = useState([]);
   const [newsList, setNewsList] = useState([]);
@@ -247,12 +572,23 @@ export function AdminDashboard({ user, staffUser, onLogout }) {
 
   async function loadAll() {
     try {
-      const aData = await apiFetch("/api/staff/authorities");
-      setAuthorities(Array.isArray(aData) ? aData : []);
-      const sData = await apiFetch("/api/staff/students");
-      setStudents(Array.isArray(sData) ? sData : []);
-      const nData = await apiFetch("/api/news");
-      setNewsList(Array.isArray(nData?.news) ? nData.news : []);
+      setErr("");
+      const [aRes, sRes, nRes] = await Promise.allSettled([
+        requestApi("/api/staff/authorities"),
+        requestApi("/api/staff/students"),
+        requestApi("/api/news"),
+      ]);
+      if (aRes.status === "fulfilled") {
+        const aData = aRes.value;
+        setAuthorities(Array.isArray(aData) ? aData : Array.isArray(aData?.authorities) ? aData.authorities : []);
+      }
+      if (sRes.status === "fulfilled") {
+        const sData = sRes.value;
+        setStudents(Array.isArray(sData) ? sData : Array.isArray(sData?.students) ? sData.students : []);
+      }
+      if (nRes.status === "fulfilled") {
+        setNewsList(Array.isArray(nRes.value?.news) ? nRes.value.news : []);
+      }
     } catch (e) {
       setErr(e.message);
     }
@@ -265,11 +601,19 @@ export function AdminDashboard({ user, staffUser, onLogout }) {
     setErr("");
     const allowedRole = form.role === "dean" ? "dean" : "staff";
     try {
-      const res = await apiFetch("/api/staff/register-authority", {
+      const res = await requestApi("/api/staff/register-authority", {
         method: "POST",
-        body: JSON.stringify({ ...form, role: allowedRole }),
+        body: JSON.stringify({
+          staff_code: form.staff_code.trim(),
+          full_name: form.full_name.trim(),
+          role: allowedRole,
+          department:
+            form.department.trim() || (allowedRole === "staff" ? "Registrar" : "College Dean"),
+          college: form.college.trim() || "Injibara University",
+          password: form.password,
+        }),
       });
-      setMsg(res.message);
+      setMsg(res.message || (isAm ? "መለያ በተሳካ ሁኔታ ተፈጥሯል።" : "Account created."));
       setForm({
         staff_code: "",
         full_name: "",
@@ -278,22 +622,26 @@ export function AdminDashboard({ user, staffUser, onLogout }) {
         college: "Injibara University",
         password: "",
       });
-      loadAll();
+      await loadAll();
+      if (onRefresh) await onRefresh();
     } catch (e) {
       setErr(e.message);
     }
   }
 
   async function deleteAuthority(staffCode) {
-    if (!window.confirm(`Delete authority ${staffCode}?`)) return;
+    if (!window.confirm(isAm ? `መለያ ${codeOrName(staffCode)} ይሰረዝ?` : `Delete authority ${staffCode}?`)) {
+      return;
+    }
     setMsg("");
     setErr("");
     try {
-      const res = await apiFetch(`/api/staff/authorities/${encodeURIComponent(staffCode)}`, {
+      const res = await requestApi(`/api/staff/authorities/${encodeURIComponent(staffCode)}`, {
         method: "DELETE",
       });
-      setMsg(res.message);
-      loadAll();
+      setMsg(res.message || (isAm ? "መለያ ተሰርዟል።" : "Authority deleted."));
+      await loadAll();
+      if (onRefresh) await onRefresh();
     } catch (e) {
       setErr(e.message);
     }
@@ -304,180 +652,369 @@ export function AdminDashboard({ user, staffUser, onLogout }) {
     setMsg("");
     setErr("");
     try {
-      const res = await apiFetch("/api/news", {
+      const res = await requestApi("/api/news", {
         method: "POST",
-        body: JSON.stringify(newsForm),
+        body: JSON.stringify({
+          title: newsForm.title.trim(),
+          category: newsForm.category.trim() || "Campus News",
+          content: newsForm.content.trim(),
+        }),
       });
-      setMsg(res.message);
+      setMsg(res.message || (isAm ? "ዜና ታትሟል።" : "News published."));
       setNewsForm({ title: "", category: "Campus News", content: "" });
-      loadAll();
+      await loadAll();
     } catch (e) {
       setErr(e.message);
     }
   }
 
   async function deleteNews(newsId) {
-    if (!window.confirm("Delete this news item?")) return;
+    if (!window.confirm(isAm ? "ይህን ዜና ልሰርዘው ነው?" : "Delete this news item?")) return;
     setMsg("");
     setErr("");
     try {
-      const res = await apiFetch(`/api/news/${newsId}`, {
+      const res = await requestApi(`/api/news/${newsId}`, {
         method: "DELETE",
       });
-      setMsg(res.message);
-      loadAll();
+      setMsg(res.message || (isAm ? "ዜና ተሰርዟል።" : "News deleted."));
+      await loadAll();
     } catch (e) {
       setErr(e.message);
     }
   }
 
   return (
-    <div style={{ padding: 20, maxWidth: 1000, margin: "0 auto", color: "#fff" }}>
-      <header style={{ display: "flex", justifyContent: "space-between", marginBottom: 20 }}>
+    <div style={containerStyle}>
+      <header style={headerStyle}>
         <div>
-          <h2>የሲስተም አስተዳዳሪ ዳሽቦርድ (System Admin)</h2>
-          <p>
-            {actor.full_name} • ጠቅላላ ተማሪዎች: {students.length} • ጠቅላላ ሰራተኞች: {authorities.length}
+          <span style={roleBadge("#dc2626", "#fff")}>
+            ROLE: ADMIN — OVERALL SYSTEM CONTROL, REGISTRAR & DEAN, CAMPUS NEWS
+          </span>
+          <h2 style={{ margin: "8px 0 4px" }}>
+            {isAm ? "የሲስተም አስተዳዳሪ ዳሽቦርድ (System Admin)" : "System Administrator Dashboard"}
+          </h2>
+          <p style={subtitleStyle}>
+            {actor.full_name} ({actor.staff_code}) • {isAm ? "ጠቅላላ ተማሪዎች" : "Students"}:{" "}
+            {students.length} • {isAm ? "ጠቅላላ ሰራተኞች" : "Staff"}: {authorities.length}
           </p>
         </div>
-        {onLogout && (
-          <button
-            onClick={onLogout}
-            style={{
-              background: "#dc2626",
-              color: "#fff",
-              padding: "8px 16px",
-              border: "none",
-              borderRadius: 6,
-              cursor: "pointer",
-            }}
-          >
-            ውጣ
+        <div style={{ display: "flex", gap: 8 }}>
+          <button type="button" onClick={loadAll} style={secondaryBtn}>
+            {isAm ? "አድስ" : "Refresh"}
           </button>
-        )}
-      </header>
-      {msg && <div style={{ background: "#065f46", padding: 10, borderRadius: 6, marginBottom: 10 }}>{msg}</div>}
-      {err && <div style={{ background: "#991b1b", padding: 10, borderRadius: 6, marginBottom: 10 }}>{err}</div>}
-
-      <form onSubmit={createAccount} style={{ maxWidth: 450, display: "grid", gap: 8, marginBottom: 24 }}>
-        <h3>Registrar Staff ወይም Dean መመዝገቢያ (Admin Only)</h3>
-        <select
-          value={form.role}
-          onChange={(e) => setForm({ ...form, role: e.target.value })}
-        >
-          <option value="staff">Registrar Staff (staff)</option>
-          <option value="dean">College Dean (dean)</option>
-        </select>
-        <input
-          placeholder="Staff Code"
-          value={form.staff_code}
-          onChange={(e) => setForm({ ...form, staff_code: e.target.value })}
-          required
-        />
-        <input
-          placeholder="ሙሉ ስም"
-          value={form.full_name}
-          onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-          required
-        />
-        <input
-          placeholder="ዲፓርትመንት / ኮሌጅ"
-          value={form.department}
-          onChange={(e) => setForm({ ...form, department: e.target.value })}
-        />
-        <input
-          type="password"
-          placeholder="የይለፍ ቃል"
-          value={form.password}
-          onChange={(e) => setForm({ ...form, password: e.target.value })}
-          required
-        />
-        <button type="submit">መለያ ፍጠር</button>
-      </form>
-
-      <h3>የተመዘገቡ ኃላፊዎች እና ሰራተኞች</h3>
-      {authorities.map((a) => (
-        <div
-          key={a.staff_code}
-          style={{
-            background: "#1e293b",
-            padding: 10,
-            marginBottom: 6,
-            borderRadius: 6,
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <span>
-            <strong>[{String(a.role || "").toUpperCase()}]</strong> {a.full_name} ({a.staff_code}) —{" "}
-            {a.department}
-          </span>
-          {String(a.role || "").toLowerCase() !== "admin" && (
-            <button
-              type="button"
-              onClick={() => deleteAuthority(a.staff_code)}
-              style={{ background: "#dc2626", color: "#fff", border: "none", borderRadius: 4, padding: "4px 10px", cursor: "pointer" }}
-            >
-              ሰርዝ
+          {onLogout && (
+            <button type="button" onClick={onLogout} style={dangerBtn}>
+              {isAm ? "ውጣ" : "Logout"}
             </button>
           )}
         </div>
-      ))}
+      </header>
 
-      <hr style={{ borderColor: "#334155", margin: "24px 0" }} />
+      <div style={roleNoteBox}>
+        {isAm
+          ? "የአድሚን ሚና ገደብ፦ Registrar Staff (staff) እና College Dean (dean) መለያዎችን ይመድባል፣ የግቢ ዜናዎችን ያስተዳድራል፣ እና የሲስተሙን አጠቃላይ ቁጥጥር ያከናውናል።"
+          : "Admin Role Scope: Assigns Registrar Staff (staff) and College Deans (dean), manages campus news, and oversees system governance."}
+      </div>
 
-      <form onSubmit={addNews} style={{ maxWidth: 500, display: "grid", gap: 8, marginBottom: 20 }}>
-        <h3>የግቢ (Campus) ዜና ጨምር</h3>
-        <input
-          placeholder="የዜና ርዕስ"
-          value={newsForm.title}
-          onChange={(e) => setNewsForm({ ...newsForm, title: e.target.value })}
-          required
-        />
-        <input
-          placeholder="ምድብ (ለምሳሌ Campus News)"
-          value={newsForm.category}
-          onChange={(e) => setNewsForm({ ...newsForm, category: e.target.value })}
-        />
-        <textarea
-          rows={3}
-          placeholder="የዜና ዝርዝር"
-          value={newsForm.content}
-          onChange={(e) => setNewsForm({ ...newsForm, content: e.target.value })}
-          required
-        />
-        <button type="submit">ዜና አትም</button>
-      </form>
+      {msg && <div style={successBanner}>{msg}</div>}
+      {err && <div style={errorBanner}>{err}</div>}
 
-      <h3>የተለቀቁ የግቢ ዜናዎች</h3>
-      {newsList.map((item) => (
-        <div
-          key={item.news_id}
-          style={{
-            background: "#1e293b",
-            padding: 10,
-            marginBottom: 8,
-            borderRadius: 6,
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "start",
-            gap: 10,
-          }}
-        >
-          <div>
-            <strong>{item.title}</strong> ({item.category})
-            <div style={{ fontSize: 13, color: "#cbd5e1", marginTop: 4 }}>{item.content}</div>
-          </div>
-          <button
-            type="button"
-            onClick={() => deleteNews(item.news_id)}
-            style={{ background: "#dc2626", color: "#fff", border: "none", borderRadius: 4, padding: "4px 10px", cursor: "pointer" }}
+      <div style={twoColGrid}>
+        <form onSubmit={createAccount} style={cardBox}>
+          <h3 style={cardHeading}>
+            {isAm ? "Registrar Staff ወይም Dean መመዝገቢያ (Admin Only)" : "Assign Registrar Staff or Dean"}
+          </h3>
+          <select
+            value={form.role}
+            onChange={(e) => {
+              const nextRole = e.target.value;
+              setForm({
+                ...form,
+                role: nextRole,
+                department: nextRole === "staff" ? "Registrar" : "College Dean",
+              });
+            }}
+            style={inputField}
           >
-            ሰርዝ
+            <option value="staff">Registrar Staff (staff)</option>
+            <option value="dean">College Dean (dean)</option>
+          </select>
+          <input
+            placeholder={isAm ? "Staff Code" : "Staff Code"}
+            value={form.staff_code}
+            onChange={(e) => setForm({ ...form, staff_code: e.target.value })}
+            style={inputField}
+            required
+          />
+          <input
+            placeholder={isAm ? "ሙሉ ስም" : "Full Name"}
+            value={form.full_name}
+            onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+            style={inputField}
+            required
+          />
+          <input
+            placeholder={isAm ? "ዲፓርትመንት / ኮሌጅ" : "Department / College"}
+            value={form.department}
+            onChange={(e) => setForm({ ...form, department: e.target.value })}
+            style={inputField}
+          />
+          <input
+            type="password"
+            placeholder={isAm ? "የይለፍ ቃል" : "Password"}
+            value={form.password}
+            onChange={(e) => setForm({ ...form, password: e.target.value })}
+            style={inputField}
+            required
+          />
+          <button type="submit" style={dangerBtn}>
+            {isAm ? "መለያ ፍጠር" : "Create Account"}
           </button>
+        </form>
+
+        <div style={cardBox}>
+          <h3 style={cardHeading}>
+            {isAm ? `የተመዘገቡ ኃላፊዎች እና ሰራተኞች (${authorities.length})` : `Staff & Authorities (${authorities.length})`}
+          </h3>
+          {authorities.map((a) => (
+            <div key={a.staff_code} style={listRow}>
+              <span>
+                <strong>[{String(a.role || "").toUpperCase()}]</strong> {a.full_name} ({a.staff_code}) —{" "}
+                {a.department || "-"}
+              </span>
+              {String(a.role || "").toLowerCase() !== "admin" && (
+                <button type="button" onClick={() => deleteAuthority(a.staff_code)} style={dangerBtn}>
+                  {isAm ? "ሰርዝ" : "Delete"}
+                </button>
+              )}
+            </div>
+          ))}
         </div>
-      ))}
+      </div>
+
+      <hr style={{ borderColor: "#1e3a5f", margin: "24px 0" }} />
+
+      <div style={twoColGrid}>
+        <form onSubmit={addNews} style={cardBox}>
+          <h3 style={cardHeading}>
+            {isAm ? "የግቢ (Campus) ዜና ጨምር" : "Publish Campus News"}
+          </h3>
+          <input
+            placeholder={isAm ? "የዜና ርዕስ" : "News Title"}
+            value={newsForm.title}
+            onChange={(e) => setNewsForm({ ...newsForm, title: e.target.value })}
+            style={inputField}
+            required
+          />
+          <input
+            placeholder={isAm ? "ምድብ (ለምሳሌ Campus News)" : "Category"}
+            value={newsForm.category}
+            onChange={(e) => setNewsForm({ ...newsForm, category: e.target.value })}
+            style={inputField}
+          />
+          <textarea
+            rows={3}
+            placeholder={isAm ? "የዜና ዝርዝር" : "News Content"}
+            value={newsForm.content}
+            onChange={(e) => setNewsForm({ ...newsForm, content: e.target.value })}
+            style={inputField}
+            required
+          />
+          <button type="submit" style={goldBtn}>
+            {isAm ? "ዜና አትም" : "Publish News"}
+          </button>
+        </form>
+
+        <div style={cardBox}>
+          <h3 style={cardHeading}>
+            {isAm ? `የተለቀቁ የግቢ ዜናዎች (${newsList.length})` : `Published News (${newsList.length})`}
+          </h3>
+          {newsList.length === 0 ? (
+            <p style={subtitleStyle}>
+              {isAm ? "የተለቀቀ የግቢ ዜና የለም።" : "No campus news published yet."}
+            </p>
+          ) : (
+            newsList.map((item) => (
+              <div key={item.news_id} style={listRow}>
+                <div>
+                  <strong>{item.title}</strong> ({item.category || "Campus News"})
+                  <div style={{ fontSize: 13, color: "#cbd5e1", marginTop: 4 }}>{item.content}</div>
+                </div>
+                <button type="button" onClick={() => deleteNews(item.news_id)} style={dangerBtn}>
+                  {isAm ? "ሰርዝ" : "Delete"}
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
     </div>
   );
 }
+
+function codeOrName(v) {
+  return String(v || "");
+}
+
+function roleBadge(bg, color) {
+  return {
+    display: "inline-block",
+    background: bg,
+    color,
+    padding: "4px 10px",
+    borderRadius: 999,
+    fontSize: 11,
+    fontWeight: 800,
+    letterSpacing: 0.4,
+  };
+}
+
+const containerStyle = {
+  padding: 20,
+  maxWidth: 1080,
+  margin: "0 auto",
+  color: "#f8fafc",
+};
+
+const headerStyle = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "flex-start",
+  flexWrap: "wrap",
+  gap: 12,
+  marginBottom: 14,
+};
+
+const subtitleStyle = {
+  color: "#94a3b8",
+  fontSize: 14,
+  margin: 0,
+};
+
+const roleNoteBox = {
+  background: "#061529",
+  border: "1px solid #17355c",
+  color: "#cbd5e1",
+  padding: "10px 14px",
+  borderRadius: 10,
+  fontSize: 13,
+  lineHeight: 1.6,
+  marginBottom: 16,
+};
+
+const twoColGrid = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+  gap: 18,
+};
+
+const cardBox = {
+  background: "#0b1f3a",
+  border: "1px solid #1e3a5f",
+  borderRadius: 14,
+  padding: 18,
+  display: "grid",
+  gap: 10,
+  alignContent: "start",
+};
+
+const cardHeading = {
+  margin: "0 0 4px",
+  fontSize: 17,
+  fontWeight: 700,
+  color: "#facc15",
+};
+
+const inputField = {
+  width: "100%",
+  padding: "10px 12px",
+  borderRadius: 10,
+  border: "1px solid #1e3a5f",
+  background: "#061426",
+  color: "#f8fafc",
+  fontSize: 14,
+  boxSizing: "border-box",
+};
+
+const listRow = {
+  background: "#061529",
+  border: "1px solid #17355c",
+  padding: 10,
+  borderRadius: 8,
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  gap: 10,
+  fontSize: 13,
+};
+
+const successBanner = {
+  background: "#065f46",
+  color: "#ecfdf5",
+  padding: 10,
+  borderRadius: 8,
+  marginBottom: 12,
+  fontSize: 13,
+};
+
+const errorBanner = {
+  background: "#991b1b",
+  color: "#fef2f2",
+  padding: 10,
+  borderRadius: 8,
+  marginBottom: 12,
+  fontSize: 13,
+};
+
+const goldBtn = {
+  background: "#eab308",
+  color: "#051324",
+  border: "none",
+  borderRadius: 8,
+  padding: "9px 14px",
+  fontWeight: 800,
+  cursor: "pointer",
+};
+
+const blueBtn = {
+  background: "#0284c7",
+  color: "#fff",
+  border: "none",
+  borderRadius: 8,
+  padding: "8px 12px",
+  fontWeight: 700,
+  cursor: "pointer",
+};
+
+const greenBtn = {
+  background: "#16a34a",
+  color: "#fff",
+  border: "none",
+  borderRadius: 6,
+  padding: "5px 10px",
+  fontSize: 12,
+  fontWeight: 700,
+  cursor: "pointer",
+};
+
+const dangerBtn = {
+  background: "#dc2626",
+  color: "#fff",
+  border: "none",
+  borderRadius: 6,
+  padding: "6px 12px",
+  fontSize: 12,
+  fontWeight: 700,
+  cursor: "pointer",
+};
+
+const secondaryBtn = {
+  background: "#0c2544",
+  color: "#f8fafc",
+  border: "1px solid #2b4c7e",
+  borderRadius: 8,
+  padding: "7px 12px",
+  fontSize: 12,
+  fontWeight: 600,
+  cursor: "pointer",
+};

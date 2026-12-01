@@ -37,7 +37,10 @@ function needsLocationOrLiveLookup(promptText) {
 // 100% Free OpenStreetMap (Nominatim) lookup - no card or API key required
 async function searchFreeMapPlaces(promptText) {
   try {
-    const query = `${promptText} Injibara Ethiopia`;
+    const cleaned = String(promptText || "")
+      .replace(/\b(where is|location of|map of|near|distance to)\b/gi, "")
+      .trim();
+    const query = `${cleaned || promptText} Injibara Ethiopia`;
     const url = `https://nominatim.openstreetmap.org/search?format=json&limit=4&q=${encodeURIComponent(
       query
     )}`;
@@ -47,6 +50,7 @@ async function searchFreeMapPlaces(promptText) {
         "User-Agent": "EthioUniHubCampusAssistant/1.0 (injibara.uni.portal@example.com)",
         Accept: "application/json",
       },
+      signal: AbortSignal.timeout ? AbortSignal.timeout(7000) : undefined,
     });
 
     const data = await res.json().catch(() => []);
@@ -59,7 +63,9 @@ async function searchFreeMapPlaces(promptText) {
       const lat = item.lat;
       const lon = item.lon;
       const osmLink =
-        lat && lon ? `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}` : "";
+        lat && lon
+          ? `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`
+          : "";
       return `${idx + 1}. ${name}${osmLink ? `\n   Map: ${osmLink}` : ""}`;
     });
 
@@ -84,36 +90,44 @@ async function fetchPersonalStudentDbData(pool, student, qLower) {
   if (!asksPersonal) return "";
 
   try {
+    const studentIdNum = Number(student.student_id);
+    if (!Number.isInteger(studentIdNum) || studentIdNum <= 0) return "";
+
     const [gradeRows] = await pool.query(
       `SELECT g.mid_score, g.assignment_score, g.final_score, g.score, g.grade, c.code, c.title
        FROM grades g
        LEFT JOIN courses c ON g.course_id = c.course_id
-       WHERE g.student_id = ? AND g.released_to_student = 1`,
-      [Number(student.student_id)]
+       WHERE g.student_id = ? AND g.released_to_student = 1
+       ORDER BY g.grade_id DESC`,
+      [studentIdNum]
     );
 
     const [regRows] = await pool.query(
       `SELECT cr.status, c.code, c.title
        FROM course_registrations cr
        LEFT JOIN courses c ON cr.course_id = c.course_id
-       WHERE cr.student_id = ?`,
-      [Number(student.student_id)]
+       WHERE cr.student_id = ?
+       ORDER BY cr.registration_id DESC`,
+      [studentIdNum]
     );
 
-    const gradesText = gradeRows.length
+    const gradesText = Array.isArray(gradeRows) && gradeRows.length
       ? gradeRows
           .map(
             (r) =>
-              `${r.code || "COURSE"} (${r.title || ""}): Mid ${r.mid_score}, Asg ${r.assignment_score}, Final ${r.final_score}, Total ${r.score} (${r.grade})`
+              `${r.code || "COURSE"} (${r.title || ""}): Mid ${r.mid_score ?? "-"}, Asg ${
+                r.assignment_score ?? "-"
+              }, Final ${r.final_score ?? "-"}, Total ${r.score ?? "-"} (${r.grade || "-"})`
           )
           .join(" | ")
       : "No released grades in database.";
 
-    const regsText = regRows.length
+    const regsText = Array.isArray(regRows) && regRows.length
       ? regRows.map((r) => `${r.code || "COURSE"} (${r.status})`).join(", ")
       : "No registrations in database.";
 
-    return `\n[Personal Student DB Record (${student.full_name})]: Grades: ${gradesText} | Registrations: ${regsText}`;
+    const safeName = student.full_name || student.institution_student_id || "Student";
+    return `\n[Personal Student DB Record (${safeName})]: Grades: ${gradesText} | Registrations: ${regsText}`;
   } catch (err) {
     console.error("Personal DB lookup error:", err.message);
     return "";
@@ -167,6 +181,7 @@ async function callGeminiWithSearch(promptText, contextBlock) {
         method: "POST",
         headers: attempt.headers,
         body: JSON.stringify(bodyPayload),
+        signal: AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined,
       });
 
       const data = await res.json().catch(() => ({}));
@@ -211,7 +226,9 @@ async function answerCampusQuery({
 
   const qLower = cleanPrompt.toLowerCase();
   const [freeMapInfo, personalDbInfo] = await Promise.all([
-    needsLocationOrLiveLookup(cleanPrompt) ? searchFreeMapPlaces(cleanPrompt) : Promise.resolve(""),
+    needsLocationOrLiveLookup(cleanPrompt)
+      ? searchFreeMapPlaces(cleanPrompt)
+      : Promise.resolve(""),
     fetchPersonalStudentDbData(pool, student, qLower),
   ]);
 

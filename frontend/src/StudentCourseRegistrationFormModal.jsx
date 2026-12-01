@@ -1,6 +1,20 @@
 import { useEffect, useState } from "react";
 
-const API_BASE = "http://localhost:5000";
+const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const API_BASE = ENV_ORIGIN
+  ? ENV_ORIGIN.endsWith("/api")
+    ? ENV_ORIGIN
+    : `${ENV_ORIGIN}/api`
+  : "/api";
+
+function getStoredToken() {
+  return (
+    localStorage.getItem("ethio_uni_token") ||
+    localStorage.getItem("inu_token") ||
+    localStorage.getItem("token") ||
+    ""
+  );
+}
 
 export default function StudentCourseRegistrationFormModal({
   isOpen = true,
@@ -41,10 +55,7 @@ export default function StudentCourseRegistrationFormModal({
 
   if (!isOpen) return null;
 
-  const token =
-    localStorage.getItem("ethio_uni_token") ||
-    localStorage.getItem("token") ||
-    "";
+  const token = getStoredToken();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -62,19 +73,19 @@ export default function StudentCourseRegistrationFormModal({
     setSubmitting(true);
     try {
       if (newPassword.trim().length >= 4 && token) {
-        await fetch(`${API_BASE}/api/student/password`, {
+        await fetch(`${API_BASE}/student/password`, {
           method: "PUT",
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({ new_password: newPassword.trim() }),
-        });
+        }).catch(() => {});
       }
 
       if (onSubmitRegistrationForm) {
         const result = await onSubmitRegistrationForm({
-          course_id: course?.course_id || null,
+          course_id: course?.course_id || course?.id || null,
           registration_form: {
             institution_student_id: student?.institution_student_id || studentId.trim(),
             full_name: student?.full_name || fullName.trim(),
@@ -90,43 +101,49 @@ export default function StudentCourseRegistrationFormModal({
         }
       }
       setNewPassword("");
+    } catch {
+      setLocalMsg(
+        isAm ? "ምዝገባውን ማስገባት አልተቻለም።" : "Failed to submit registration."
+      );
     } finally {
       setSubmitting(false);
     }
   };
 
   const bodyContent = (
-    <div
-      className="card border-0 rounded-4 p-4 shadow-lg"
-      style={{ backgroundColor: "#0a1d37", color: "#ffffff" }}
-    >
-      <div className="d-flex justify-content-between align-items-center mb-3">
+    <div style={cardStyle}>
+      <div style={headerStyle}>
         <div>
-          <span className="badge bg-info text-dark fw-bold mb-1">
-            {isAm ? "የተማሪ ኮርስ ምዝገባ" : "STUDENT COURSE REGISTRATION"}
+          <span style={roleBadgeStyle}>
+            {isAm
+              ? "ሚና፦ ተማሪ (STUDENT) — የኮርስ ምዝገባ"
+              : "ROLE: STUDENT — COURSE REGISTRATION"}
           </span>
-          <h5 className="fw-bold mb-0">
+          <h5 style={titleStyle}>
             {course
-              ? `${course.code} — ${course.title}`
+              ? `${course.code || course.course_code || ""} — ${
+                  course.title || course.course_name || "Course"
+                }`
               : isAm
               ? "የሴሚስተር ምዝገባ ቅጽ"
               : "Semester Course Registration Form"}
           </h5>
-          <small className="text-light opacity-75">
+          <div style={mutedStyle}>
             {isAm
-              ? "ስልክ እና የይለፍ ቃል ብቻ ማስተካከል ይችላሉ (Only Phone & Password editable)"
+              ? "ስልክ ቁጥር እና የይለፍ ቃል ብቻ ማስተካከል ይችላሉ፤ ሌሎች መረጃዎች በሲስተሙ የተያዙ ናቸው።"
               : "Only Phone Number and Password can be edited; other fields are read-only."}
-          </small>
+          </div>
         </div>
+
         {!embedded && onClose && (
-          <button type="button" className="btn btn-sm btn-outline-light" onClick={onClose}>
+          <button type="button" onClick={onClose} style={closeBtnStyle}>
             ✕
           </button>
         )}
       </div>
 
       {(isAlreadyReg || localMsg) && (
-        <div className="alert alert-warning text-dark fw-bold mb-3">
+        <div style={warnBanner}>
           {localMsg ||
             (isAm
               ? "አስቀድመው ተመዝግበዋል! (You already registered)"
@@ -136,8 +153,8 @@ export default function StudentCourseRegistrationFormModal({
       )}
 
       {blockedInfo && (
-        <div className="alert alert-danger mb-3">
-          <div className="fw-bold mb-1">
+        <div style={dangerBanner}>
+          <div style={{ fontWeight: 700, marginBottom: 6 }}>
             {blockedInfo.message ||
               (isAm
                 ? "3 ወይም ከዚያ በላይ 'F' ውጤት ስላለዎት ምዝገባው ተገድቧል።"
@@ -146,8 +163,8 @@ export default function StudentCourseRegistrationFormModal({
           {onDirectToHead && (
             <button
               type="button"
-              className="btn btn-sm btn-warning fw-bold mt-2"
               onClick={() => onDirectToHead(blockedInfo)}
+              style={goldBtn}
             >
               {isAm ? "በቀጥታ ወደ Department Head ይሂዱ" : "Go Directly to Department Head"}
             </button>
@@ -155,115 +172,86 @@ export default function StudentCourseRegistrationFormModal({
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="row g-3">
-        <div className="col-md-6">
-          <label className="form-label small text-info fw-semibold">
-            Student ID (Read-only)
-          </label>
-          <input
-            type="text"
-            className="form-control form-control-sm bg-secondary text-white border-0"
-            value={studentId}
-            readOnly
-            disabled
-          />
-        </div>
-        <div className="col-md-6">
-          <label className="form-label small text-info fw-semibold">
-            Full Name (Read-only)
-          </label>
-          <input
-            type="text"
-            className="form-control form-control-sm bg-secondary text-white border-0"
-            value={fullName}
-            readOnly
-            disabled
-          />
-        </div>
-        <div className="col-md-6">
-          <label className="form-label small text-info fw-semibold">
-            Department (Read-only)
-          </label>
-          <input
-            type="text"
-            className="form-control form-control-sm bg-secondary text-white border-0"
-            value={department}
-            readOnly
-            disabled
-          />
-        </div>
-        <div className="col-md-3">
-          <label className="form-label small text-info fw-semibold">Year (Read-only)</label>
-          <select
-            className="form-select form-select-sm bg-secondary text-white border-0"
-            value={yearOfStudy}
-            disabled
-          >
-            <option value="1">Year 1</option>
-            <option value="2">Year 2</option>
-            <option value="3">Year 3</option>
-            <option value="4">Year 4</option>
-            <option value="5">Year 5</option>
-          </select>
-        </div>
-        <div className="col-md-3">
-          <label className="form-label small text-info fw-semibold">Semester (Read-only)</label>
-          <select
-            className="form-select form-select-sm bg-secondary text-white border-0"
-            value={semester}
-            disabled
-          >
-            <option value="1">Sem 1</option>
-            <option value="2">Sem 2</option>
-          </select>
+      <form onSubmit={handleSubmit} style={{ display: "grid", gap: 12, marginTop: 14 }}>
+        <div style={grid2}>
+          <div>
+            <label style={readOnlyLabel}>Student ID (Read-only)</label>
+            <input type="text" value={studentId} readOnly disabled style={readOnlyInput} />
+          </div>
+          <div>
+            <label style={readOnlyLabel}>Full Name (Read-only)</label>
+            <input type="text" value={fullName} readOnly disabled style={readOnlyInput} />
+          </div>
         </div>
 
-        <div className="col-md-6">
-          <label className="form-label small text-warning fw-bold">
-            {isAm ? "ስልክ ቁጥር (Phone Number — Editable)" : "Phone Number (Editable)"}
-          </label>
-          <input
-            type="text"
-            className="form-control form-control-sm bg-dark text-white border-info"
-            placeholder="09..."
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-          />
-        </div>
-        <div className="col-md-6">
-          <label className="form-label small text-warning fw-bold">
-            {isAm ? "አዲስ የይለፍ ቃል (New Password — Editable)" : "New Password (Editable)"}
-          </label>
-          <input
-            type="password"
-            className="form-control form-control-sm bg-dark text-white border-info"
-            placeholder="Optional (min 4 chars)"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-          />
+        <div style={grid3}>
+          <div>
+            <label style={readOnlyLabel}>Department (Read-only)</label>
+            <input type="text" value={department} readOnly disabled style={readOnlyInput} />
+          </div>
+          <div>
+            <label style={readOnlyLabel}>Year (Read-only)</label>
+            <select value={yearOfStudy} disabled style={readOnlyInput}>
+              <option value="1">Year 1</option>
+              <option value="2">Year 2</option>
+              <option value="3">Year 3</option>
+              <option value="4">Year 4</option>
+              <option value="5">Year 5</option>
+            </select>
+          </div>
+          <div>
+            <label style={readOnlyLabel}>Semester (Read-only)</label>
+            <select value={semester} disabled style={readOnlyInput}>
+              <option value="1">Sem 1</option>
+              <option value="2">Sem 2</option>
+            </select>
+          </div>
         </div>
 
-        <div className="col-12 mt-2">
-          <button
-            type="submit"
-            className={`btn btn-sm fw-bold w-100 ${
-              isAlreadyReg ? "btn-secondary" : "btn-info"
-            }`}
-            disabled={submitting || isAlreadyReg}
-          >
-            {isAlreadyReg
-              ? isAm
-                ? "አስቀድመው ተመዝግበዋል (Already Registered)"
-                : "You already registered"
-              : submitting
-              ? isAm
-                ? "በመላክ ላይ..."
-                : "Submitting..."
-              : isAm
-              ? "ምዝገባ አስገባ (Register)"
-              : "Submit Registration"}
-          </button>
+        <div style={grid2}>
+          <div>
+            <label style={editableLabel}>
+              {isAm ? "ስልክ ቁጥር (Phone Number — Editable)" : "Phone Number (Editable)"}
+            </label>
+            <input
+              type="text"
+              placeholder="09..."
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              style={editableInput}
+            />
+          </div>
+          <div>
+            <label style={editableLabel}>
+              {isAm ? "አዲስ የይለፍ ቃል (New Password — Editable)" : "New Password (Editable)"}
+            </label>
+            <input
+              type="password"
+              placeholder="Optional (min 4 chars)"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              style={editableInput}
+            />
+          </div>
         </div>
+
+        <button
+          type="submit"
+          disabled={submitting || isAlreadyReg}
+          style={isAlreadyReg ? disabledBtn : submitBtn}
+        >
+          {isAlreadyReg
+            ? isAm
+              ? "አስቀድመው ተመዝግበዋል (Already Registered)"
+              : "You already registered"
+            : submitting
+            ? isAm
+              ? "በመላክ ላይ..."
+              : "Submitting..."
+            : isAm
+            ? "ምዝገባ አስገባ (Register)"
+            : "Submit Registration"}
+        </button>
       </form>
     </div>
   );
@@ -273,13 +261,175 @@ export default function StudentCourseRegistrationFormModal({
   }
 
   return (
-    <div
-      className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
-      style={{ backgroundColor: "rgba(0, 0, 0, 0.72)", zIndex: 1050 }}
-    >
-      <div className="w-100" style={{ maxWidth: 640 }}>
-        {bodyContent}
-      </div>
+    <div style={backdropStyle}>
+      <div style={{ width: "100%", maxWidth: 660 }}>{bodyContent}</div>
     </div>
   );
 }
+
+const backdropStyle = {
+  position: "fixed",
+  inset: 0,
+  backgroundColor: "rgba(2, 8, 18, 0.78)",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: 16,
+  zIndex: 1050,
+  overflowY: "auto",
+};
+
+const cardStyle = {
+  background: "#0b1f3a",
+  border: "1px solid #1e3a5f",
+  borderRadius: 16,
+  padding: 20,
+  color: "#f8fafc",
+  boxShadow: "0 20px 50px rgba(0, 0, 0, 0.65)",
+};
+
+const headerStyle = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "flex-start",
+  gap: 12,
+};
+
+const roleBadgeStyle = {
+  display: "inline-block",
+  background: "#0284c7",
+  color: "#fff",
+  padding: "3px 10px",
+  borderRadius: 999,
+  fontSize: 11,
+  fontWeight: 800,
+  letterSpacing: 0.4,
+};
+
+const titleStyle = {
+  margin: "8px 0 4px",
+  fontSize: 18,
+  fontWeight: 800,
+  color: "#facc15",
+};
+
+const mutedStyle = {
+  fontSize: 13,
+  color: "#94a3b8",
+  lineHeight: 1.5,
+};
+
+const grid2 = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+  gap: 12,
+};
+
+const grid3 = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+  gap: 12,
+};
+
+const readOnlyLabel = {
+  display: "block",
+  fontSize: 12,
+  fontWeight: 600,
+  color: "#94a3b8",
+  marginBottom: 5,
+};
+
+const readOnlyInput = {
+  width: "100%",
+  padding: "8px 10px",
+  borderRadius: 8,
+  border: "1px solid #17355c",
+  background: "#051324",
+  color: "#94a3b8",
+  fontSize: 13,
+  boxSizing: "border-box",
+  cursor: "not-allowed",
+};
+
+const editableLabel = {
+  display: "block",
+  fontSize: 12,
+  fontWeight: 700,
+  color: "#facc15",
+  marginBottom: 5,
+};
+
+const editableInput = {
+  width: "100%",
+  padding: "8px 10px",
+  borderRadius: 8,
+  border: "1px solid #38bdf8",
+  background: "#061529",
+  color: "#f8fafc",
+  fontSize: 13,
+  boxSizing: "border-box",
+};
+
+const warnBanner = {
+  background: "#78350f",
+  color: "#fef3c7",
+  padding: "10px 12px",
+  borderRadius: 8,
+  marginTop: 12,
+  fontSize: 13,
+  fontWeight: 700,
+};
+
+const dangerBanner = {
+  background: "#991b1b",
+  color: "#fef2f2",
+  padding: "10px 12px",
+  borderRadius: 8,
+  marginTop: 12,
+  fontSize: 13,
+};
+
+const submitBtn = {
+  width: "100%",
+  background: "#0284c7",
+  color: "#fff",
+  border: "none",
+  borderRadius: 10,
+  padding: "10px 14px",
+  fontWeight: 800,
+  fontSize: 13,
+  cursor: "pointer",
+};
+
+const disabledBtn = {
+  width: "100%",
+  background: "#334155",
+  color: "#cbd5e1",
+  border: "none",
+  borderRadius: 10,
+  padding: "10px 14px",
+  fontWeight: 700,
+  fontSize: 13,
+  cursor: "not-allowed",
+};
+
+const goldBtn = {
+  background: "#eab308",
+  color: "#051324",
+  border: "none",
+  borderRadius: 8,
+  padding: "7px 12px",
+  fontWeight: 800,
+  fontSize: 12,
+  cursor: "pointer",
+};
+
+const closeBtnStyle = {
+  background: "#061529",
+  color: "#f8fafc",
+  border: "1px solid #2b4c7e",
+  borderRadius: 8,
+  padding: "5px 10px",
+  fontWeight: 700,
+  cursor: "pointer",
+};

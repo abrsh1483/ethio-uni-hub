@@ -5,7 +5,10 @@ export default function RegistrarFormModal({
   courses = [],
   onClose,
   onSubmitForm,
+  lang = "am",
 }) {
+  const isAm = lang === "am";
+
   const [studentName, setStudentName] = useState("");
   const [idNo, setIdNo] = useState("");
   const [stream, setStream] = useState("Information Technology");
@@ -18,9 +21,11 @@ export default function RegistrarFormModal({
   const [semesterLoad, setSemesterLoad] = useState("Normal Load");
   const [selectedCourseIds, setSelectedCourseIds] = useState([]);
   const [submitting, setSubmitting] = useState(false);
+  const [errMsg, setErrMsg] = useState("");
 
   useEffect(() => {
     if (!formData) return;
+    setErrMsg("");
     setStudentName(formData.student_name || "");
     setIdNo(formData.id_no || "");
     setStream(formData.stream || "Information Technology");
@@ -32,26 +37,29 @@ export default function RegistrarFormModal({
     setAdvisorName(formData.advisor_name || "Academic Advisor");
     setSemesterLoad(formData.semester_load || "Normal Load");
 
-    const preselected = (formData.courses || [])
-      .map((c) => c.course_id)
+    const preselected = (Array.isArray(formData.courses) ? formData.courses : [])
+      .map((c) => c.course_id || c.id)
       .filter(Boolean);
     setSelectedCourseIds(preselected);
   }, [formData]);
 
   if (!formData) return null;
 
+  const safeCourses = Array.isArray(courses) ? courses : [];
+
   const toggleCourse = (courseId) => {
+    setErrMsg("");
     setSelectedCourseIds((prev) =>
-      prev.includes(courseId)
-        ? prev.filter((id) => id !== courseId)
-        : [...prev, courseId]
+      prev.includes(courseId) ? prev.filter((id) => id !== courseId) : [...prev, courseId]
     );
   };
 
   const activeCourses =
-    courses.length > 0
-      ? courses.filter((c) => selectedCourseIds.includes(c.course_id))
-      : formData.courses || [];
+    safeCourses.length > 0
+      ? safeCourses.filter((c) => selectedCourseIds.includes(c.course_id || c.id))
+      : Array.isArray(formData.courses)
+      ? formData.courses
+      : [];
 
   const rowsToRender = activeCourses.map((c, idx) => {
     const cp = Number(c.cp ?? 5);
@@ -60,8 +68,8 @@ export default function RegistrarFormModal({
     const tutHr = Number(c.tut_hr ?? (idx % 3 === 0 ? 2 : 0));
     const hsHr = Number(c.hs_hr ?? lecHr + labHr + tutHr);
     return {
-      course_title: c.course_title || c.title,
-      course_code: c.course_code || c.code,
+      course_title: c.course_title || c.title || c.course_name || "Course",
+      course_code: c.course_code || c.code || "-",
       cp,
       lec_hr: lecHr,
       lab_hr: labHr,
@@ -87,6 +95,7 @@ export default function RegistrarFormModal({
 
   const handleFormSubmit = async (e) => {
     e.preventDefault();
+    setErrMsg("");
     if (!onSubmitForm) return;
     setSubmitting(true);
     try {
@@ -103,259 +112,280 @@ export default function RegistrarFormModal({
         semester_load: semesterLoad.trim(),
         course_ids: selectedCourseIds,
       });
+    } catch (err) {
+      setErrMsg(err?.message || (isAm ? "ፎርሙን መላክ አልተቻለም።" : "Failed to submit form."));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div
-      className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
-      style={{ backgroundColor: "rgba(0,0,0,0.65)", zIndex: 1050, overflowY: "auto" }}
-    >
-      <form
-        onSubmit={handleFormSubmit}
-        className="bg-white rounded-3 shadow-lg p-4 w-100"
-        style={{ maxWidth: 940, maxHeight: "94vh", overflowY: "auto", color: "#111" }}
-      >
-        <div className="d-flex justify-content-between align-items-center mb-3 d-print-none">
-          <h5 className="fw-bold mb-0">
-            Student Registrar Registration Form (Fill & Register Directly)
-          </h5>
-          <div className="d-flex gap-2">
-            <button type="submit" className="btn btn-sm btn-primary" disabled={submitting}>
-              {submitting ? "Registering..." : "Submit Registration Form"}
+    <div style={backdropStyle}>
+      <form onSubmit={handleFormSubmit} style={modalCardStyle}>
+        <div style={topBarStyle} className="d-print-none">
+          <div>
+            <span style={roleBadgeStyle}>
+              ROLE: STUDENT — COURSE REGISTRATION REQUEST (APPROVED BY REGISTRAR STAFF)
+            </span>
+            <h5 style={{ margin: "6px 0 0", fontSize: 18, color: "#facc15" }}>
+              {isAm
+                ? "የተማሪ የኮርስ ምዝገባ ፎርም (Student Registrar Registration Form)"
+                : "Student Registrar Registration Form (Fill & Register Directly)"}
+            </h5>
+          </div>
+
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button type="submit" disabled={submitting} style={primaryBtn}>
+              {submitting
+                ? isAm
+                  ? "በመላክ ላይ..."
+                  : "Registering..."
+                : isAm
+                ? "የምዝገባ ፎርም ላክ"
+                : "Submit Registration Form"}
             </button>
-            <button type="button" className="btn btn-sm btn-dark" onClick={() => window.print()}>
-              Print / Save PDF
+            <button type="button" onClick={() => window.print()} style={darkBtn}>
+              {isAm ? "አትም / PDF" : "Print / Save PDF"}
             </button>
-            <button type="button" className="btn btn-sm btn-outline-danger" onClick={onClose}>
-              Close
+            <button type="button" onClick={onClose} style={dangerBtn}>
+              {isAm ? "ዝጋ" : "Close"}
             </button>
           </div>
         </div>
 
-        <div className="text-center border-bottom pb-2 mb-3">
-          <h5 className="fw-bold mb-0">{formData.university || "INJIBARA UNIVERSITY"}</h5>
-          <div className="fw-semibold">
+        <div style={uniHeaderStyle}>
+          <h5 style={{ margin: 0, fontSize: 18, color: "#fff" }}>
+            {formData.university || "INJIBARA UNIVERSITY"}
+          </h5>
+          <div style={{ fontSize: 14, color: "#cbd5e1", marginTop: 4 }}>
             {formData.college || "College of Engineering and Technology"}
           </div>
         </div>
 
-        <div className="row g-2 small mb-3">
-          <div className="col-md-4">
-            <label className="form-label fw-bold mb-1">Stream</label>
+        {errMsg && <div style={errorBanner}>{errMsg}</div>}
+
+        <div style={grid3}>
+          <div>
+            <label style={labelStyle}>Stream</label>
             <input
               type="text"
-              className="form-control form-control-sm"
               value={stream}
               onChange={(e) => setStream(e.target.value)}
+              style={inputStyle}
               required
             />
           </div>
-          <div className="col-md-4">
-            <label className="form-label fw-bold mb-1">Adm. Classification</label>
+          <div>
+            <label style={labelStyle}>Adm. Classification</label>
             <select
-              className="form-select form-select-sm"
               value={admClassification}
               onChange={(e) => setAdmClassification(e.target.value)}
+              style={inputStyle}
             >
               <option value="Regular">Regular</option>
               <option value="Extension">Extension</option>
               <option value="Distance">Distance</option>
             </select>
           </div>
-          <div className="col-md-4">
-            <label className="form-label fw-bold mb-1">Program</label>
+          <div>
+            <label style={labelStyle}>Program</label>
             <input
               type="text"
-              className="form-control form-control-sm"
               value={program}
               onChange={(e) => setProgram(e.target.value)}
+              style={inputStyle}
               required
             />
           </div>
 
-          <div className="col-md-4">
-            <label className="form-label fw-bold mb-1">Year</label>
+          <div>
+            <label style={labelStyle}>Year</label>
             <input
               type="number"
               min="1"
               max="6"
-              className="form-control form-control-sm"
               value={year}
               onChange={(e) => setYear(e.target.value)}
+              style={inputStyle}
               required
             />
           </div>
-          <div className="col-md-4">
-            <label className="form-label fw-bold mb-1">Semester</label>
+          <div>
+            <label style={labelStyle}>Semester</label>
             <input
               type="text"
-              className="form-control form-control-sm"
               value={semester}
               onChange={(e) => setSemester(e.target.value)}
+              style={inputStyle}
               required
             />
           </div>
-          <div className="col-md-4">
-            <label className="form-label fw-bold mb-1">Ac. Year</label>
+          <div>
+            <label style={labelStyle}>Ac. Year</label>
             <input
               type="text"
-              className="form-control form-control-sm"
               value={acYear}
               onChange={(e) => setAcYear(e.target.value)}
+              style={inputStyle}
               required
             />
           </div>
         </div>
 
-        <div className="row g-2 small border-top border-bottom py-2 mb-3">
-          <div className="col-md-7">
-            <label className="form-label fw-bold mb-1">Student&apos;s Name</label>
+        <div style={studentIdentityRow}>
+          <div style={{ flex: "2 1 280px" }}>
+            <label style={labelStyle}>Student&apos;s Name</label>
             <input
               type="text"
-              className="form-control form-control-sm"
               value={studentName}
               onChange={(e) => setStudentName(e.target.value)}
               placeholder="Enter full name"
+              style={inputStyle}
               required
             />
           </div>
-          <div className="col-md-5">
-            <label className="form-label fw-bold mb-1">ID No.</label>
+          <div style={{ flex: "1 1 180px" }}>
+            <label style={labelStyle}>ID No.</label>
             <input
               type="text"
-              className="form-control form-control-sm"
               value={idNo}
               onChange={(e) => setIdNo(e.target.value)}
               placeholder="e.g. IU/1600702 or auto"
+              style={inputStyle}
             />
           </div>
         </div>
 
         {formData.is_late_registration && (
-          <div className="alert alert-warning py-2 small">
+          <div style={warnBanner}>
             <strong>Late Registration Penalty Applied:</strong> {formData.penalty_fee} ETB
           </div>
         )}
 
-        {courses.length > 0 && (
-          <div className="mb-3 p-2 border rounded bg-light small d-print-none">
-            <div className="fw-bold mb-1">
-              Select Courses to Register by Filling This Form:
+        {safeCourses.length > 0 && (
+          <div style={courseSelectorBox} className="d-print-none">
+            <div style={{ fontWeight: 700, fontSize: 13, color: "#facc15", marginBottom: 8 }}>
+              {isAm
+                ? "ለምዝገባ የሚፈልጓቸውን ኮርሶች ይምረጡ፦"
+                : "Select Courses to Register by Filling This Form:"}
             </div>
-            <div className="d-flex flex-wrap gap-3">
-              {courses.map((c) => (
-                <label key={c.course_id} className="form-check-label d-flex align-items-center gap-1">
-                  <input
-                    type="checkbox"
-                    className="form-check-input mt-0"
-                    checked={selectedCourseIds.includes(c.course_id)}
-                    onChange={() => toggleCourse(c.course_id)}
-                  />
-                  <span>
-                    {c.code} - {c.title}
-                  </span>
-                </label>
-              ))}
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
+              {safeCourses.map((c) => {
+                const cId = c.course_id || c.id;
+                return (
+                  <label key={cId} style={checkLabelStyle}>
+                    <input
+                      type="checkbox"
+                      checked={selectedCourseIds.includes(cId)}
+                      onChange={() => toggleCourse(cId)}
+                    />
+                    <span>
+                      {c.code || c.course_code} - {c.title || c.course_name}
+                    </span>
+                  </label>
+                );
+              })}
             </div>
           </div>
         )}
 
-        <div className="small mb-2">
+        <div style={{ fontSize: 13, color: "#cbd5e1", marginBottom: 8 }}>
           I am applying to be registered for the following courses.
         </div>
 
-        <div className="table-responsive mb-3">
-          <table className="table table-bordered table-sm align-middle small mb-0">
-            <thead className="table-light">
+        <div style={{ overflowX: "auto", marginBottom: 16 }}>
+          <table style={tableStyle}>
+            <thead>
               <tr>
-                <th>Course Title</th>
-                <th>Course Code</th>
-                <th>CP</th>
-                <th>Lec. Hr</th>
-                <th>Lab. Hr</th>
-                <th>Tut. Hr</th>
-                <th>HS Hr</th>
-                <th>Category</th>
-                <th>Option</th>
-                <th>Remark</th>
+                <th style={thStyle}>Course Title</th>
+                <th style={thStyle}>Course Code</th>
+                <th style={thStyle}>CP</th>
+                <th style={thStyle}>Lec. Hr</th>
+                <th style={thStyle}>Lab. Hr</th>
+                <th style={thStyle}>Tut. Hr</th>
+                <th style={thStyle}>HS Hr</th>
+                <th style={thStyle}>Category</th>
+                <th style={thStyle}>Option</th>
+                <th style={thStyle}>Remark</th>
               </tr>
             </thead>
             <tbody>
               {rowsToRender.length > 0 ? (
                 rowsToRender.map((c, i) => (
                   <tr key={i}>
-                    <td>{c.course_title}</td>
-                    <td>{c.course_code}</td>
-                    <td>{c.cp}</td>
-                    <td>{c.lec_hr}</td>
-                    <td>{c.lab_hr}</td>
-                    <td>{c.tut_hr}</td>
-                    <td>{c.hs_hr}</td>
-                    <td>{c.category}</td>
-                    <td>{c.option_type}</td>
-                    <td>{c.remark}</td>
+                    <td style={tdStyle}>{c.course_title}</td>
+                    <td style={tdStyle}>{c.course_code}</td>
+                    <td style={tdStyle}>{c.cp}</td>
+                    <td style={tdStyle}>{c.lec_hr}</td>
+                    <td style={tdStyle}>{c.lab_hr}</td>
+                    <td style={tdStyle}>{c.tut_hr}</td>
+                    <td style={tdStyle}>{c.hs_hr}</td>
+                    <td style={tdStyle}>{c.category}</td>
+                    <td style={tdStyle}>{c.option_type}</td>
+                    <td style={tdStyle}>{c.remark}</td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan="10" className="text-center text-muted">
+                  <td colSpan={10} style={{ ...tdStyle, textAlign: "center", color: "#94a3b8" }}>
                     Select at least one course above to include in registration.
                   </td>
                 </tr>
               )}
-              <tr className="fw-bold table-secondary">
-                <td colSpan="2">Total</td>
-                <td>{totals.cp}</td>
-                <td>{totals.lec_hr}</td>
-                <td>{totals.lab_hr}</td>
-                <td>{totals.tut_hr}</td>
-                <td>{totals.hs_hr}</td>
-                <td colSpan="3"></td>
+              <tr style={{ background: "#0c2544", fontWeight: 700 }}>
+                <td colSpan={2} style={tdStyle}>
+                  Total
+                </td>
+                <td style={tdStyle}>{totals.cp}</td>
+                <td style={tdStyle}>{totals.lec_hr}</td>
+                <td style={tdStyle}>{totals.lab_hr}</td>
+                <td style={tdStyle}>{totals.tut_hr}</td>
+                <td style={tdStyle}>{totals.hs_hr}</td>
+                <td colSpan={3} style={tdStyle}></td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <div className="row g-2 small pt-2">
-          <div className="col-md-4">
-            <label className="form-label fw-bold mb-1">Advisor Name</label>
+        <div style={grid3}>
+          <div>
+            <label style={labelStyle}>Advisor Name</label>
             <input
               type="text"
-              className="form-control form-control-sm"
               value={advisorName}
               onChange={(e) => setAdvisorName(e.target.value)}
+              style={inputStyle}
             />
-            <div className="mt-2">
+            <div style={{ marginTop: 10, fontSize: 13, color: "#cbd5e1" }}>
               <strong>Sign.:</strong> ______________________
             </div>
           </div>
-          <div className="col-md-4">
+
+          <div style={{ fontSize: 13, color: "#cbd5e1" }}>
             <div>
               <strong>Registration Date:</strong>{" "}
               {formData.registration_date || new Date().toLocaleString("en-US")}
             </div>
-            <div className="mt-2">
-              <label className="form-label fw-bold mb-1">Semester Load</label>
+            <div style={{ marginTop: 8 }}>
+              <label style={labelStyle}>Semester Load</label>
               <input
                 type="text"
-                className="form-control form-control-sm"
                 value={semesterLoad}
                 onChange={(e) => setSemesterLoad(e.target.value)}
+                style={inputStyle}
               />
             </div>
-            <div className="mt-2">
+            <div style={{ marginTop: 8 }}>
               <strong>Generated on:</strong>{" "}
               {formData.generated_on || new Date().toLocaleString("en-US")}
             </div>
           </div>
-          <div className="col-md-4">
+
+          <div style={{ fontSize: 13, color: "#cbd5e1" }}>
             <div>
               <strong>Student&apos;s Signature:</strong> ______________________
             </div>
-            <div className="mt-3">
+            <div style={{ marginTop: 14 }}>
               <strong>Registrar:</strong> ______________________
             </div>
           </div>
@@ -364,3 +394,181 @@ export default function RegistrarFormModal({
     </div>
   );
 }
+
+const backdropStyle = {
+  position: "fixed",
+  inset: 0,
+  backgroundColor: "rgba(2, 8, 18, 0.78)",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: 16,
+  zIndex: 1050,
+  overflowY: "auto",
+};
+
+const modalCardStyle = {
+  background: "#0b1f3a",
+  border: "1px solid #1e3a5f",
+  borderRadius: 16,
+  padding: 22,
+  width: "100%",
+  maxWidth: 960,
+  maxHeight: "94vh",
+  overflowY: "auto",
+  color: "#f8fafc",
+  boxShadow: "0 20px 50px rgba(0, 0, 0, 0.65)",
+};
+
+const topBarStyle = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "flex-start",
+  flexWrap: "wrap",
+  gap: 12,
+  marginBottom: 14,
+  paddingBottom: 12,
+  borderBottom: "1px solid #17355c",
+};
+
+const roleBadgeStyle = {
+  display: "inline-block",
+  background: "#0284c7",
+  color: "#fff",
+  padding: "3px 10px",
+  borderRadius: 999,
+  fontSize: 11,
+  fontWeight: 800,
+  letterSpacing: 0.4,
+};
+
+const uniHeaderStyle = {
+  textAlign: "center",
+  borderBottom: "1px solid #17355c",
+  paddingBottom: 10,
+  marginBottom: 14,
+};
+
+const grid3 = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+  gap: 12,
+  marginBottom: 14,
+};
+
+const studentIdentityRow = {
+  display: "flex",
+  flexWrap: "wrap",
+  gap: 12,
+  borderTop: "1px solid #17355c",
+  borderBottom: "1px solid #17355c",
+  padding: "12px 0",
+  marginBottom: 14,
+};
+
+const courseSelectorBox = {
+  marginBottom: 14,
+  padding: 12,
+  borderRadius: 10,
+  border: "1px solid #17355c",
+  background: "#061529",
+};
+
+const checkLabelStyle = {
+  display: "flex",
+  alignItems: "center",
+  gap: 6,
+  fontSize: 13,
+  color: "#e2e8f0",
+  cursor: "pointer",
+};
+
+const labelStyle = {
+  display: "block",
+  fontSize: 12,
+  fontWeight: 700,
+  color: "#cbd5e1",
+  marginBottom: 5,
+};
+
+const inputStyle = {
+  width: "100%",
+  padding: "8px 10px",
+  borderRadius: 8,
+  border: "1px solid #1e3a5f",
+  background: "#061426",
+  color: "#f8fafc",
+  fontSize: 13,
+  boxSizing: "border-box",
+};
+
+const tableStyle = {
+  width: "100%",
+  borderCollapse: "collapse",
+  fontSize: 12,
+};
+
+const thStyle = {
+  textAlign: "left",
+  padding: "8px 8px",
+  borderBottom: "1px solid #1e3a5f",
+  background: "#061529",
+  color: "#facc15",
+};
+
+const tdStyle = {
+  padding: "7px 8px",
+  borderBottom: "1px solid #122947",
+  color: "#e2e8f0",
+};
+
+const errorBanner = {
+  background: "#991b1b",
+  color: "#fef2f2",
+  padding: "9px 12px",
+  borderRadius: 8,
+  marginBottom: 12,
+  fontSize: 13,
+};
+
+const warnBanner = {
+  background: "#78350f",
+  color: "#fef3c7",
+  padding: "9px 12px",
+  borderRadius: 8,
+  marginBottom: 12,
+  fontSize: 13,
+};
+
+const primaryBtn = {
+  background: "#0284c7",
+  color: "#fff",
+  border: "none",
+  borderRadius: 8,
+  padding: "8px 14px",
+  fontWeight: 700,
+  fontSize: 12,
+  cursor: "pointer",
+};
+
+const darkBtn = {
+  background: "#1e293b",
+  color: "#fff",
+  border: "1px solid #334155",
+  borderRadius: 8,
+  padding: "8px 12px",
+  fontWeight: 700,
+  fontSize: 12,
+  cursor: "pointer",
+};
+
+const dangerBtn = {
+  background: "#dc2626",
+  color: "#fff",
+  border: "none",
+  borderRadius: 8,
+  padding: "8px 12px",
+  fontWeight: 700,
+  fontSize: 12,
+  cursor: "pointer",
+};

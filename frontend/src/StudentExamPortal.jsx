@@ -1,7 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 
-const API_BASE = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const API_BASE = ENV_ORIGIN
+  ? ENV_ORIGIN.endsWith("/api")
+    ? ENV_ORIGIN
+    : `${ENV_ORIGIN}/api`
+  : "/api";
+
 const FIVE_MINUTES_MS = 5 * 60 * 1000;
+
+function getStoredToken() {
+  return (
+    localStorage.getItem("ethio_uni_token") ||
+    localStorage.getItem("inu_token") ||
+    localStorage.getItem("token") ||
+    ""
+  );
+}
 
 function isExamScheduleReached(exam) {
   if (!exam?.start_at) return true;
@@ -67,11 +82,7 @@ export default function StudentExamPortal({
   const submittedRef = useRef(false);
   const activeLockKeyRef = useRef("");
 
-  const token =
-    localStorage.getItem("ethio_uni_token") ||
-    localStorage.getItem("inu_token") ||
-    localStorage.getItem("token") ||
-    "";
+  const token = getStoredToken();
 
   const effectiveStudentId = String(
     student?.institution_student_id || studentIdInput || ""
@@ -104,11 +115,11 @@ export default function StudentExamPortal({
     submittedRef.current = true;
     setSubmitting(true);
     try {
-      await fetch(`${API_BASE}/api/student/exams/${activeExam.exam_id}/submit`, {
+      await fetch(`${API_BASE}/student/exams/${activeExam.exam_id}/submit`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           answers: answersRef.current,
@@ -212,10 +223,12 @@ export default function StudentExamPortal({
   const findMatchingExam = () => {
     const codeNorm = verificationCode.trim().toLowerCase();
     const courseCodeNorm = courseCodeInput.trim().toLowerCase();
+    const safeExams = Array.isArray(exams) ? exams : [];
+    const safeCourses = Array.isArray(courses) ? courses : [];
 
-    return exams.find((ex) => {
+    return safeExams.find((ex) => {
       const exVerCode = String(ex.verification_code || "").trim().toLowerCase();
-      const linkedCourse = courses.find(
+      const linkedCourse = safeCourses.find(
         (c) => Number(c.course_id) === Number(ex.course_id)
       );
       const exCourseCode = String(linkedCourse?.code || ex.course_code || "")
@@ -306,12 +319,12 @@ export default function StudentExamPortal({
 
     try {
       const res = await fetch(
-        `${API_BASE}/api/student/exams/${matchedExam.exam_id}/start`,
+        `${API_BASE}/student/exams/${matchedExam.exam_id}/start`,
         {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
           body: JSON.stringify({
             verification_code: verificationCode.trim(),
@@ -321,7 +334,7 @@ export default function StudentExamPortal({
           }),
         }
       );
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setStatusType("danger");
         setStatusMsg(data.error || "Verification failed.");
@@ -392,23 +405,17 @@ export default function StudentExamPortal({
   const currentQ = activeExam?.questions?.[currentIdx] || null;
 
   return (
-    <div
-      className="position-fixed top-0 start-0 w-100 h-100 overflow-auto d-flex align-items-center justify-content-center p-3"
-      style={{ backgroundColor: "#061529", color: "#ffffff", zIndex: 2000 }}
-    >
-      <div className="w-100" style={{ maxWidth: 760 }}>
-        <div
-          className="card border-0 rounded-4 p-4 shadow-lg"
-          style={{ backgroundColor: "#0c2340", color: "#ffffff" }}
-        >
-          <div className="d-flex justify-content-between align-items-center border-bottom border-secondary pb-3 mb-3">
+    <div style={portalBackdropStyle}>
+      <div style={{ width: "100%", maxWidth: 780 }}>
+        <div style={portalCardStyle}>
+          <div style={portalHeaderStyle}>
             <div>
-              <span className="badge bg-info text-dark fw-bold mb-1">
+              <span style={roleBadgeStyle}>
                 {isAm
-                  ? "ኦንላይን ፈተና (No Results Shown • 5-Min Code • 1 Question at a Time)"
-                  : "ONLINE EXAM (No Results Shown • 5-Min Code • 1 Question at a Time)"}
+                  ? "ሚና፦ ተማሪ (STUDENT) — ኦንላይን ፈተና"
+                  : "ROLE: STUDENT — ONLINE EXAM (5-Min Code • 1 Question at a Time)"}
               </span>
-              <h5 className="fw-bold mb-0">
+              <h5 style={portalTitleStyle}>
                 {!activeExam
                   ? isAm
                     ? "ፈተና ለመጀመር Course Code እና Verification Code ያስገቡ"
@@ -420,11 +427,11 @@ export default function StudentExamPortal({
             {!activeExam && onExitExamMode && (
               <button
                 type="button"
-                className="btn btn-sm btn-outline-light"
                 onClick={() => {
                   releaseExamLock();
                   onExitExamMode();
                 }}
+                style={secondaryBtn}
               >
                 {isAm ? "← ወደ ዳሽቦርድ ተመለስ" : "← Back to Portal"}
               </button>
@@ -432,89 +439,93 @@ export default function StudentExamPortal({
           </div>
 
           {statusMsg && (
-            <div className={`alert alert-${statusType} fw-semibold small`} role="alert">
+            <div style={bannerStyle(statusType)} role="alert">
               {statusMsg}
             </div>
           )}
 
           {!activeExam ? (
-            <form onSubmit={handleVerifyAndStart} className="row g-3">
-              <div className="col-md-6">
-                <label className="form-label small text-info fw-bold">
-                  {isAm ? "Course Code *" : "Course Code *"}
-                </label>
-                <input
-                  type="text"
-                  className="form-control bg-dark text-white border-info"
-                  placeholder="e.g. IT3024 or DS401"
-                  value={courseCodeInput}
-                  onChange={(e) => setCourseCodeInput(e.target.value)}
-                  required
-                />
+            <form onSubmit={handleVerifyAndStart} style={{ display: "grid", gap: 14, marginTop: 14 }}>
+              <div style={grid2}>
+                <div>
+                  <label style={labelStyle("#38bdf8")}>
+                    {isAm ? "Course Code *" : "Course Code *"}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. IT3024 or DS401"
+                    value={courseCodeInput}
+                    onChange={(e) => setCourseCodeInput(e.target.value)}
+                    style={inputStyle("#38bdf8")}
+                    required
+                  />
+                </div>
+                <div>
+                  <label style={labelStyle("#facc15")}>
+                    {isAm
+                      ? "Verification Code (5 min expiry) *"
+                      : "Verification Code (5 min expiry) *"}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. INU-5M-2026"
+                    value={verificationCode}
+                    onChange={(e) => setVerificationCode(e.target.value)}
+                    style={inputStyle("#facc15")}
+                    required
+                  />
+                </div>
               </div>
-              <div className="col-md-6">
-                <label className="form-label small text-warning fw-bold">
-                  {isAm
-                    ? "Verification Code (5 min expiry) *"
-                    : "Verification Code (5 min expiry) *"}
-                </label>
-                <input
-                  type="text"
-                  className="form-control bg-dark text-white border-warning"
-                  placeholder="e.g. INU-5M-2026"
-                  value={verificationCode}
-                  onChange={(e) => setVerificationCode(e.target.value)}
-                  required
-                />
+
+              <div style={grid2}>
+                <div>
+                  <label style={labelStyle("#e2e8f0")}>
+                    {isAm
+                      ? "Student ID (Single Session Only) *"
+                      : "Student ID (Single Session Only) *"}
+                  </label>
+                  <input
+                    type="text"
+                    value={studentIdInput || effectiveStudentId}
+                    onChange={(e) => setStudentIdInput(e.target.value)}
+                    style={inputStyle("#1e3a5f")}
+                    required
+                  />
+                </div>
+                <div>
+                  <label style={labelStyle("#e2e8f0")}>
+                    {isAm ? "Full Name *" : "Full Name *"}
+                  </label>
+                  <input
+                    type="text"
+                    value={fullNameInput}
+                    onChange={(e) => setFullNameInput(e.target.value)}
+                    style={inputStyle("#1e3a5f")}
+                    required
+                  />
+                </div>
               </div>
-              <div className="col-md-6">
-                <label className="form-label small text-light fw-semibold">
-                  {isAm
-                    ? "Student ID (Single Session Only) *"
-                    : "Student ID (Single Session Only) *"}
-                </label>
-                <input
-                  type="text"
-                  className="form-control bg-dark text-white border-secondary"
-                  value={studentIdInput || effectiveStudentId}
-                  onChange={(e) => setStudentIdInput(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label small text-light fw-semibold">
-                  {isAm ? "Full Name *" : "Full Name *"}
-                </label>
-                <input
-                  type="text"
-                  className="form-control bg-dark text-white border-secondary"
-                  value={fullNameInput}
-                  onChange={(e) => setFullNameInput(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="col-12">
-                <button type="submit" className="btn btn-info fw-bold w-100">
-                  {isAm
-                    ? "አረጋግጥ እና ፈተና ጀምር (Start Exam)"
-                    : "Verify & Start Exam"}
-                </button>
-              </div>
+
+              <button type="submit" style={primaryBtn}>
+                {isAm
+                  ? "አረጋግጥ እና ፈተና ጀምር (Start Exam)"
+                  : "Verify & Start Exam"}
+              </button>
             </form>
           ) : (
-            <div>
-              <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 small">
-                <span className="badge bg-primary">
+            <div style={{ marginTop: 14 }}>
+              <div style={metaRowStyle}>
+                <span style={pillStyle("#0284c7", "#fff")}>
                   {isAm
                     ? `ጥያቄ ${currentIdx + 1} ከ ${totalQ}`
                     : `Question ${currentIdx + 1} of ${totalQ}`}
                 </span>
-                <span className="badge bg-warning text-dark fw-bold">
+                <span style={pillStyle("#eab308", "#051324")}>
                   {isAm
                     ? `ቀሪ ሰዓት: ${formatSeconds(secondsLeft)}`
                     : `Time Left: ${formatSeconds(secondsLeft)}`}
                 </span>
-                <span className="badge bg-danger">
+                <span style={pillStyle("#dc2626", "#fff")}>
                   {isAm
                     ? `ከገጽ መውጫ: ${exitCount}/3`
                     : `Screen Exits: ${exitCount}/3`}
@@ -522,22 +533,15 @@ export default function StudentExamPortal({
               </div>
 
               {totalQ > 1 && (
-                <div className="d-flex flex-wrap gap-1 mb-3">
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 14 }}>
                   {activeExam.questions.map((_, idx) => {
                     const answered = String(answers[idx] || "").trim() !== "";
                     return (
                       <button
                         key={idx}
                         type="button"
-                        className={`btn btn-sm ${
-                          idx === currentIdx
-                            ? "btn-info text-dark fw-bold"
-                            : answered
-                            ? "btn-success"
-                            : "btn-outline-secondary text-white"
-                        }`}
-                        style={{ minWidth: 36 }}
                         onClick={() => setCurrentIdx(idx)}
+                        style={qNavBtn(idx === currentIdx, answered)}
                       >
                         {idx + 1}
                       </button>
@@ -547,16 +551,13 @@ export default function StudentExamPortal({
               )}
 
               {currentQ && (
-                <div
-                  className="p-3 rounded-3 mb-4"
-                  style={{ backgroundColor: "#112f55" }}
-                >
-                  <p className="fw-bold fs-6 mb-3">
+                <div style={questionBoxStyle}>
+                  <p style={{ fontWeight: 700, fontSize: 15, marginBottom: 12, color: "#fff" }}>
                     {currentIdx + 1}. {currentQ.prompt}
                   </p>
 
                   {currentQ.type === "tf" && (
-                    <div className="d-grid gap-2">
+                    <div style={{ display: "grid", gap: 8 }}>
                       {[
                         { key: "A", label: currentQ.option_a || "True" },
                         { key: "B", label: currentQ.option_b || "False" },
@@ -564,12 +565,8 @@ export default function StudentExamPortal({
                         <button
                           key={opt.key}
                           type="button"
-                          className={`btn text-start ${
-                            answers[currentIdx] === opt.key
-                              ? "btn-info text-dark fw-bold"
-                              : "btn-outline-light"
-                          }`}
                           onClick={() => handleSelectAnswer(currentIdx, opt.key)}
+                          style={optionBtn(answers[currentIdx] === opt.key)}
                         >
                           {opt.key}. {opt.label}
                         </button>
@@ -578,7 +575,7 @@ export default function StudentExamPortal({
                   )}
 
                   {currentQ.type === "choice" && (
-                    <div className="d-grid gap-2">
+                    <div style={{ display: "grid", gap: 8 }}>
                       {[
                         { key: "A", label: currentQ.option_a },
                         { key: "B", label: currentQ.option_b },
@@ -590,12 +587,8 @@ export default function StudentExamPortal({
                           <button
                             key={opt.key}
                             type="button"
-                            className={`btn text-start ${
-                              answers[currentIdx] === opt.key
-                                ? "btn-info text-dark fw-bold"
-                                : "btn-outline-light"
-                            }`}
                             onClick={() => handleSelectAnswer(currentIdx, opt.key)}
+                            style={optionBtn(answers[currentIdx] === opt.key)}
                           >
                             {opt.key}. {opt.label}
                           </button>
@@ -606,37 +599,37 @@ export default function StudentExamPortal({
                   {currentQ.type === "blank" && (
                     <input
                       type="text"
-                      className="form-control bg-dark text-white border-info"
                       placeholder={
                         isAm ? "መልስዎን እዚህ ይጻፉ..." : "Type your answer..."
                       }
                       value={answers[currentIdx] || ""}
                       onChange={(e) => handleSelectAnswer(currentIdx, e.target.value)}
+                      style={inputStyle("#38bdf8")}
                     />
                   )}
                 </div>
               )}
 
-              <div className="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+              <div style={footerNavStyle}>
                 <button
                   type="button"
-                  className="btn btn-outline-warning fw-bold"
                   disabled={currentIdx === 0}
                   onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
+                  style={secondaryBtn}
                 >
                   {isAm
                     ? "← የቀደመ ጥያቄ (Edit/Review)"
                     : "← Previous (Edit/Review)"}
                 </button>
 
-                <div className="d-flex gap-2">
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   {currentIdx < totalQ - 1 && (
                     <button
                       type="button"
-                      className="btn btn-info fw-bold"
                       onClick={() =>
                         setCurrentIdx((i) => Math.min(totalQ - 1, i + 1))
                       }
+                      style={primaryBtn}
                     >
                       {isAm ? "ቀጣይ ጥያቄ →" : "Next Question →"}
                     </button>
@@ -644,9 +637,9 @@ export default function StudentExamPortal({
 
                   <button
                     type="button"
-                    className="btn btn-success fw-bold"
                     disabled={submitting}
                     onClick={() => submitExamPayload(false, exitCount)}
+                    style={greenBtn}
                   >
                     {submitting
                       ? isAm
@@ -665,178 +658,198 @@ export default function StudentExamPortal({
     </div>
   );
 }
-```[cite: 14]
 
----
+const portalBackdropStyle = {
+  position: "fixed",
+  inset: 0,
+  overflowY: "auto",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: 16,
+  backgroundColor: "#051324",
+  color: "#f8fafc",
+  zIndex: 2000,
+};
 
-### የተስተካከለው `StudentPasswordChangeCard.jsx`
+const portalCardStyle = {
+  background: "#0b1f3a",
+  border: "1px solid #1e3a5f",
+  borderRadius: 16,
+  padding: 22,
+  color: "#f8fafc",
+  boxShadow: "0 20px 50px rgba(0, 0, 0, 0.65)",
+};
 
-```jsx
-import { useState } from "react";
+const portalHeaderStyle = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "flex-start",
+  flexWrap: "wrap",
+  gap: 12,
+  paddingBottom: 14,
+  borderBottom: "1px solid #17355c",
+};
 
-const API_BASE = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const roleBadgeStyle = {
+  display: "inline-block",
+  background: "#0284c7",
+  color: "#fff",
+  padding: "3px 10px",
+  borderRadius: 999,
+  fontSize: 11,
+  fontWeight: 800,
+  letterSpacing: 0.4,
+};
 
-export default function StudentPasswordChangeCard({ student, isAm = false }) {
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [statusMsg, setStatusMsg] = useState("");
-  const [statusType, setStatusType] = useState("info");
+const portalTitleStyle = {
+  margin: "8px 0 0",
+  fontSize: 18,
+  fontWeight: 800,
+  color: "#fff",
+};
 
-  const token =
-    localStorage.getItem("ethio_uni_token") ||
-    localStorage.getItem("inu_token") ||
-    localStorage.getItem("token") ||
-    "";
+const grid2 = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+  gap: 12,
+};
 
-  const handlePasswordSubmit = async (e) => {
-    e.preventDefault();
-    setStatusMsg("");
-
-    if (newPassword.length < 4) {
-      setStatusType("danger");
-      setStatusMsg(
-        isAm
-          ? "አዲሱ የይለፍ ቃል ቢያንስ 4 ፊደላት/ቁጥሮች መሆን አለበት።"
-          : "New password must be at least 4 characters."
-      );
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      setStatusType("danger");
-      setStatusMsg(
-        isAm
-          ? "አዲሱ የይለፍ ቃል እና ማረጋገጫው አልተመሳሰሉም።"
-          : "New password and confirmation do not match."
-      );
-      return;
-    }
-
-    setSaving(true);
-    try {
-      const res = await fetch(`${API_BASE}/api/student/password`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          current_password: currentPassword.trim() || undefined,
-          new_password: newPassword.trim(),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setStatusType("danger");
-        setStatusMsg(data.error || "Failed to update password.");
-        return;
-      }
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-      setStatusType("success");
-      setStatusMsg(
-        data.message ||
-          (isAm
-            ? "የይለፍ ቃል በተሳካ ሁኔታ ተቀይሯል።"
-            : "Password updated successfully!")
-      );
-    } catch {
-      setStatusType("danger");
-      setStatusMsg(
-        isAm
-          ? "የኔትወርክ ስህተት ተከስቷል።"
-          : "Network error while updating password."
-      );
-    } finally {
-      setSaving(false);
-    }
+function labelStyle(color) {
+  return {
+    display: "block",
+    fontSize: 12,
+    fontWeight: 700,
+    color,
+    marginBottom: 6,
   };
-
-  return (
-    <div className="card border-0 shadow-sm rounded-4 p-4 bg-white">
-      <div className="mb-3">
-        <span className="badge bg-dark text-info mb-1">STUDENT ACCOUNT</span>
-        <h5 className="fw-bold mb-1">
-          {isAm
-            ? "የይለፍ ቃል ብቻ መቀየር (Change Password Only)"
-            : "Change Password Only"}
-        </h5>
-        <small className="text-muted d-block">
-          Default password for new/freshman accounts: <strong>stud123</strong>.
-          Other student records are read-only and cannot be edited.
-        </small>
-      </div>
-
-      <div className="row g-2 p-3 mb-3 bg-light rounded-3 small">
-        <div className="col-md-4">
-          <strong>ID:</strong> {student?.institution_student_id || "-"}
-        </div>
-        <div className="col-md-4">
-          <strong>Name:</strong> {student?.full_name || "-"}
-        </div>
-        <div className="col-md-4">
-          <strong>Department:</strong> {student?.department || "-"}
-        </div>
-      </div>
-
-      {statusMsg && (
-        <div className={`alert alert-${statusType} py-2 small`} role="alert">
-          {statusMsg}
-        </div>
-      )}
-
-      <form onSubmit={handlePasswordSubmit} className="row g-2 align-items-end">
-        <div className="col-md-4">
-          <label className="form-label small fw-semibold mb-1">
-            {isAm
-              ? "የአሁኑ የይለፍ ቃል (Default: stud123)"
-              : "Current Password (Default: stud123)"}
-          </label>
-          <input
-            type="password"
-            className="form-control form-control-sm"
-            placeholder="stud123"
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-          />
-        </div>
-        <div className="col-md-3">
-          <label className="form-label small fw-semibold mb-1">
-            {isAm ? "አዲስ የይለፍ ቃል *" : "New Password *"}
-          </label>
-          <input
-            type="password"
-            className="form-control form-control-sm"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            required
-          />
-        </div>
-        <div className="col-md-3">
-          <label className="form-label small fw-semibold mb-1">
-            {isAm ? "አዲሱን የይለፍ ቃል ያረጋግጡ *" : "Confirm New Password *"}
-          </label>
-          <input
-            type="password"
-            className="form-control form-control-sm"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            required
-          />
-        </div>
-        <div className="col-md-2">
-          <button
-            type="submit"
-            className="btn btn-sm btn-primary fw-bold w-100"
-            disabled={saving}
-          >
-            {saving ? "Saving..." : isAm ? "ቀይር" : "Save"}
-          </button>
-        </div>
-      </form>
-    </div>
-  );
 }
+
+function inputStyle(borderColor) {
+  return {
+    width: "100%",
+    padding: "9px 12px",
+    borderRadius: 10,
+    border: `1px solid ${borderColor}`,
+    background: "#061529",
+    color: "#f8fafc",
+    fontSize: 13,
+    boxSizing: "border-box",
+  };
+}
+
+const metaRowStyle = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  flexWrap: "wrap",
+  gap: 8,
+  marginBottom: 12,
+};
+
+function pillStyle(bg, color) {
+  return {
+    background: bg,
+    color,
+    padding: "4px 10px",
+    borderRadius: 999,
+    fontSize: 12,
+    fontWeight: 800,
+  };
+}
+
+function qNavBtn(isCurrent, answered) {
+  return {
+    minWidth: 36,
+    padding: "6px 8px",
+    borderRadius: 8,
+    border: isCurrent ? "1px solid #38bdf8" : "1px solid #1e3a5f",
+    background: isCurrent ? "#0284c7" : answered ? "#16a34a" : "#061529",
+    color: "#fff",
+    fontWeight: 700,
+    fontSize: 12,
+    cursor: "pointer",
+  };
+}
+
+const questionBoxStyle = {
+  background: "#061529",
+  border: "1px solid #17355c",
+  borderRadius: 12,
+  padding: 16,
+  marginBottom: 16,
+};
+
+function optionBtn(selected) {
+  return {
+    textAlign: "left",
+    padding: "10px 12px",
+    borderRadius: 9,
+    border: selected ? "1px solid #38bdf8" : "1px solid #1e3a5f",
+    background: selected ? "#0284c7" : "#0b1f3a",
+    color: "#f8fafc",
+    fontWeight: selected ? 700 : 500,
+    fontSize: 13,
+    cursor: "pointer",
+  };
+}
+
+const footerNavStyle = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  flexWrap: "wrap",
+  gap: 10,
+};
+
+function bannerStyle(type) {
+  const map = {
+    success: { bg: "#065f46", color: "#ecfdf5" },
+    warning: { bg: "#78350f", color: "#fef3c7" },
+    danger: { bg: "#991b1b", color: "#fef2f2" },
+    info: { bg: "#0c2544", color: "#e0f2fe" },
+  };
+  const chosen = map[type] || map.info;
+  return {
+    background: chosen.bg,
+    color: chosen.color,
+    padding: "10px 14px",
+    borderRadius: 10,
+    marginTop: 12,
+    fontSize: 13,
+    fontWeight: 600,
+  };
+}
+
+const primaryBtn = {
+  background: "#0284c7",
+  color: "#fff",
+  border: "none",
+  borderRadius: 10,
+  padding: "9px 14px",
+  fontWeight: 800,
+  fontSize: 13,
+  cursor: "pointer",
+};
+
+const greenBtn = {
+  background: "#16a34a",
+  color: "#fff",
+  border: "none",
+  borderRadius: 10,
+  padding: "9px 14px",
+  fontWeight: 800,
+  fontSize: 13,
+  cursor: "pointer",
+};
+
+const secondaryBtn = {
+  background: "#061529",
+  color: "#f8fafc",
+  border: "1px solid #2b4c7e",
+  borderRadius: 10,
+  padding: "8px 12px",
+  fontWeight: 700,
+  fontSize: 12,
+  cursor: "pointer",
+};
