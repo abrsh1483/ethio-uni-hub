@@ -26,7 +26,8 @@ async function telegramApi(token, method, payload = {}) {
 }
 
 async function sendMessage(token, chatId, text) {
-  const cleanText = String(text || "").trim() || `ምላሽ ማዘጋጀት አልተቻለም። ድረ-ገጽ፦ ${INU_WEBSITE}`;
+  const cleanText =
+    String(text || "").trim() || `ምላሽ ማዘጋጀት አልተቻለም። ድረ-ገጽ፦ ${INU_WEBSITE}`;
   const chunkSize = 3800;
   for (let i = 0; i < cleanText.length; i += chunkSize) {
     await telegramApi(token, "sendMessage", {
@@ -92,7 +93,9 @@ async function handleResultsCommand(pool, chatId) {
 
 async function handleCoursesCommand(pool, chatId) {
   const student = linkedStudents.get(String(chatId));
-  const [courses] = await pool.query("SELECT code, title, credit_hours, department FROM courses LIMIT 20");
+  const [courses] = await pool.query(
+    "SELECT code, title, credit_hours, department FROM courses LIMIT 20"
+  );
 
   let regText = "";
   if (student) {
@@ -207,15 +210,38 @@ async function pollLoop(pool, defaultPassword, token, offset = 0) {
   }
 }
 
-function startTelegramBot(pool, defaultPassword = "stud123") {
+function normalizeBotOptions(poolOrOptions, defaultPassword = "stud123") {
+  if (poolOrOptions && typeof poolOrOptions.query === "function") {
+    return { pool: poolOrOptions, defaultPassword };
+  }
+  if (poolOrOptions && typeof poolOrOptions === "object") {
+    return {
+      pool: poolOrOptions.pool,
+      defaultPassword: poolOrOptions.defaultPassword || defaultPassword,
+    };
+  }
+  return { pool: null, defaultPassword };
+}
+
+function startTelegramBot(poolOrOptions, defaultPassword = "stud123") {
   const token = getBotToken();
   if (!token) {
     console.warn("TELEGRAM_BOT_TOKEN not set in .env — Telegram bot disabled.");
     return;
   }
 
+  const { pool, defaultPassword: resolvedDefaultPassword } = normalizeBotOptions(
+    poolOrOptions,
+    defaultPassword
+  );
+
+  if (!pool || typeof pool.query !== "function") {
+    console.warn("Telegram bot skipped: valid MySQL pool was not provided.");
+    return;
+  }
+
   console.log("Starting Injibara University Telegram Bot...");
-  pollLoop(pool, defaultPassword, token, 0).catch((err) => {
+  pollLoop(pool, resolvedDefaultPassword, token, 0).catch((err) => {
     console.error("Telegram bot fatal error:", err.message);
   });
 }

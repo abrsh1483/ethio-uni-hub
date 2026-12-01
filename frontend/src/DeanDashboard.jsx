@@ -1,64 +1,1282 @@
-export default function DeanDashboard({
-  staffUser,
-  dashboardData,
-  freshmen = [],
-  lang,
-  onRunPlacementByScore,
-  onRefresh,
-}) {
-  const isAm = lang === "am";
-  const metrics = dashboardData?.metrics || {};
+import { useEffect, useState } from "react";
+import "./index.css";
+import AdminDashboard from "./AdminDashboard";
+import DeanDashboard from "./DeanDashboard";
+
+const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const API_BASE = ENV_ORIGIN || "";
+const LOGO_SRC = String(import.meta.env.VITE_INU_LOGO_URL || "/injibara-logo.png");
+
+const COLLEGES = [
+  "የግብርና፣ ምግብ፣ የአየር ንብረት እና ሳይንስ ኮሌጅ (College of Agriculture, Food, Climate and Science)",
+  "የኢንጂነሪንግ እና ቴክኖሎጂ ኮሌጅ (College of Engineering and Technology - ኮምፒውተር ሳይንስ እና ኢንፎርሜሽን ቴክኖሎጂን ጨምሮ)",
+  "የቢዝነስ እና ኢኮኖሚክስ ኮሌጅ (College of Business and Economics)",
+  "የተፈጥሮ እና ቀመር ሳይንስ ኮሌጅ (College of Natural and Computational Sciences)",
+  "የማህበራዊ ሳይንስ እና ስነ-ሰብ ኮሌጅ (College of Social Sciences and Humanities)",
+  "የትምህርት እና ባህሪ ጥናት ኮሌጅ (College of Education and Behavioral Studies)",
+  "የህግ ትምህርት ቤት (School of Law) እና የጤና ሳይንስ ኮሌጅ",
+];
+
+const CAMPUS_BUILDINGS = [
+  {
+    name: "ዋናው በር (Main Gate)",
+    detail:
+      "በአዲስ አበባ - ባህር ዳር ዋናው አስፋልት መንገድ ፊት ለፊት ይገኛል። የጥበቃ ቢሮ እና የእንግዳ መቀበያ እዚህ አሉ።",
+  },
+  {
+    name: "የአስተዳደር ህንጻ (Admin Building)",
+    detail:
+      "ከዋናው በር እንደገቡ በቀጥታ ፊት ለፊት የሚገኝ ትልቅ ህንጻ ሲሆን፣ የፕሬዝዳንት ቢሮ፣ የሬጅስትራር (Registrar) ዋና ቢሮ እና የፋይናንስ ክፍሎችን ይይዛል።",
+  },
+  {
+    name: "የመማሪያ ክፍሎች (Academic Blocks)",
+    detail:
+      "ከአስተዳደር ህንጻው በስተግራ እና በስተቀኝ ተከታትለው የተገነቡ ባለ 3 እና ባለ 4 ፎቅ ህንጻዎች (Block 01 - Block 20+) ናቸው። የኮሌጅ ዲኖች እና የትምህርት ክፍል ቢሮዎች እዚሁ ይገኛሉ።",
+  },
+  {
+    name: "ቤተ-መጻሕፍት (Main Library)",
+    detail:
+      "በመማሪያ ክፍሎቹ መካከል ለተማሪዎች ቅርብ በሆነ ቦታ የሚገኝ ሲሆን፣ የንባብ አዳራሾች እና የዲጂታል ላይብረሪ (E-Library) አገልግሎት ይሰጣል።",
+  },
+  {
+    name: "የተማሪዎች መመገቢያ (Students' Cafeteria)",
+    detail:
+      "በግቢው መካከለኛ ክፍል (በመማሪያ ክፍሎች እና በዶርሚተሪዎች መካከል) የሚገኝ ሰፊ አዳራሽ ነው።",
+  },
+  {
+    name: "የተማሪዎች መኖሪያ (Dormitories)",
+    detail:
+      "ከመመገቢያ አዳራሹ ጀርባ ወደ ግቢው የኋላ/ላይኛው ክፍል ሲወጡ ይገኛሉ። የወንዶች እና የሴቶች መኖሪያ ህንጻዎች በተለያየ አጥር/ቀጠና የተከፈሉ ናቸው።",
+  },
+  {
+    name: "የተማሪዎች ክሊኒክ (Student Clinic)",
+    detail:
+      "ከተማሪዎች መኖሪያ ህንጻዎች (ዶርም) አቅራቢያ የሚገኝ ሲሆን፣ ለተማሪዎች የ24 ሰዓት የመጀመሪያ ደረጃ ህክምና አገልግሎት ይሰጣል።",
+  },
+  {
+    name: "መሰብሰቢያ አዳራሽ (Graduation / Multipurpose Hall)",
+    detail: "በግቢው ፊት ለፊት አካባቢ የሚገኝ ትልቅ የስብሰባ እና የምረቃ አዳራሽ ነው።",
+  },
+];
+
+const STUDENT_RULES = [
+  {
+    title: "1. መታወቂያ እና መግቢያ/መውጫ",
+    points: [
+      "ማንኛውም ተማሪ ወደ ግቢ ሲገባም ሆነ በግቢ ውስጥ ሲንቀሳቀስ የዩኒቨርሲቲውን መታወቂያ (ID Card) መያዝ እና ለጥበቃ አካላት ሲጠየቅ ማሳየት አለበት።",
+      "የግቢ መግቢያ እና መውጫ ሰዓታትን (በተለይም የምሽት ሰዓት ገደቦችን) ማክበር ግዴታ ነው።",
+    ],
+  },
+  {
+    title: "2. የአካዳሚክ ዲሲፕሊን እና ክትትል",
+    points: [
+      "በትምህርት ክፍለ ጊዜያት ቢያንስ 85% የክፍል ክትትል (Attendance) መኖር አለበት።",
+      "በፈተና ወቅት ማጭበርበር (Cheating)፣ የሌላ ሰው ሥራ መኮረጅ (Plagiarism) ወይም ፈተናን ማወክ እስከ ትምህርት መባረር የሚያደርስ ከባድ ቅጣት ያስከትላል።",
+    ],
+  },
+  {
+    title: "3. የመኖሪያ ቤት (Dormitory) ህጎች",
+    points: [
+      "የተመደበበትን ክፍል ንጽህና መጠበቅ እና የመንግሥት ንብረቶችን (አልጋ፣ ፍራሽ፣ መስታወት፣ ቁምሳጥን) በጥንቃቄ መያዝ።",
+      "በዶርም ውስጥ ምግብ ማብሰል፣ ከፍተኛ ኃይል የሚጠቀሙ የኤሌክትሪክ ዕቃዎችን (ማሞቂያ/Stove) መጠቀም እና ድምፅ በመጨመር ሌሎችን ማወክ የተከለከለ ነው።",
+      "ያለ ፈቃድ ክፍል መቀየር ወይም የውጭ ሰው (እንግዳ) ወደ መኝታ ክፍል ማስገባት አይፈቀድም።",
+    ],
+  },
+  {
+    title: "4. የምግብ አዳራሽ (Cafeteria) አጠቃቀም",
+    points: [
+      "የምግብ ካርድ (Meal Card) ወይም የዲጂታል መታወቂያ በመጠቀም በተወሰነው ሰዓት ብቻ መመገብ።",
+      "የምግብ ዕቃዎችን (ሳህን፣ ማንኪያ፣ ኩባያ) ከካፌ ይዞ መውጣት የተከለከለ ነው።",
+    ],
+  },
+  {
+    title: "5. ፍጹም የተከለከሉ ተግባራት",
+    points: [
+      "በግቢ ውስጥ አልኮል መጠጣት፣ ጫት መቃም፣ ሲጋራ ማጨስ ወይም ማንኛውንም አደንዛዥ ዕፅ ይዞ መገኘት።",
+      "ማንኛውንም ዓይነት ስለት ወይም ጦር መሣሪያ ይዞ መግባት።",
+      "በብሔር፣ በሃይማኖት፣ በጾታ ወይም በፖለቲካ ልዩነት ምክንያት ግጭት መቀስቀስ፣ መደባደብ ወይም ጥላቻን መንዛት።",
+    ],
+  },
+];
+
+export default function App() {
+  const [activePage, setActivePage] = useState("home"); // home | about | login | dashboard
+  const [loginTab, setLoginTab] = useState("student"); // student | staff
+  const [lang, setLang] = useState("am"); // am | en
+  const [logoError, setLogoError] = useState(false);
+
+  const [studentUser, setStudentUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("ethio_uni_student") || "null");
+    } catch {
+      return null;
+    }
+  });
+  const [staffUser, setStaffUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("ethio_uni_staff") || "null");
+    } catch {
+      return null;
+    }
+  });
+
+  // Shared dashboard state for connected role dashboards
+  const [accounts, setAccounts] = useState([]);
+  const [courses, setCourses] = useState([]);
+  const [studentsList, setStudentsList] = useState([]);
+  const [governance, setGovernance] = useState({ results_visible: 0, id_prefix: "IU2026" });
+
+  // Student login form
+  const [studentIdInput, setStudentIdInput] = useState("");
+  const [studentNameInput, setStudentNameInput] = useState("");
+  const [studentPassInput, setStudentPassInput] = useState("");
+  const [studentLoading, setStudentLoading] = useState(false);
+  const [studentErr, setStudentErr] = useState("");
+
+  // Staff / Authorities login form
+  const [staffRoleInput, setStaffRoleInput] = useState("head");
+  const [staffCodeInput, setStaffCodeInput] = useState("");
+  const [staffPassInput, setStaffPassInput] = useState("");
+  const [staffLoading, setStaffLoading] = useState(false);
+  const [staffErr, setStaffErr] = useState("");
+
+  function getAuthToken() {
+    return (
+      localStorage.getItem("ethio_uni_token") ||
+      localStorage.getItem("inu_token") ||
+      localStorage.getItem("token") ||
+      ""
+    );
+  }
+
+  async function loadDashboardData() {
+    const token = getAuthToken();
+    if (!token) return;
+    const headers = { Authorization: `Bearer ${token}` };
+
+    try {
+      const [authRes, coursesRes, studentsRes] = await Promise.allSettled([
+        fetch(`${API_BASE}/api/staff/authorities`, { headers }),
+        fetch(`${API_BASE}/api/courses`, { headers }),
+        fetch(`${API_BASE}/api/staff/students`, { headers }),
+      ]);
+
+      if (authRes.status === "fulfilled" && authRes.value.ok) {
+        const authData = await authRes.value.json();
+        setAccounts(Array.isArray(authData) ? authData : []);
+      }
+      if (coursesRes.status === "fulfilled" && coursesRes.value.ok) {
+        const cData = await coursesRes.value.json();
+        setCourses(Array.isArray(cData?.courses) ? cData.courses : []);
+      }
+      if (studentsRes.status === "fulfilled" && studentsRes.value.ok) {
+        const sData = await studentsRes.value.json();
+        setStudentsList(Array.isArray(sData) ? sData : []);
+      }
+    } catch {
+      // ignore background refresh error
+    }
+  }
+
+  useEffect(() => {
+    if (studentUser || staffUser) {
+      setActivePage("dashboard");
+      loadDashboardData();
+    }
+  }, [studentUser?.student_id, staffUser?.staff_code]);
+
+  function openLoginPage(tab = "student") {
+    setLoginTab(tab);
+    setStudentErr("");
+    setStaffErr("");
+    setActivePage("login");
+  }
+
+  async function handleStudentLogin(e) {
+    e.preventDefault();
+    setStudentErr("");
+    setStudentLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/students/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          institution_student_id: studentIdInput.trim(),
+          full_name: studentNameInput.trim() || undefined,
+          password: studentPassInput.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStudentErr(data.error || "የተማሪ መለያ፣ ስም ወይም የይለፍ ቃል ትክክል አይደለም።");
+        return;
+      }
+      if (data.token) {
+        localStorage.setItem("ethio_uni_token", data.token);
+        localStorage.setItem("inu_token", data.token);
+        localStorage.setItem("token", data.token);
+      }
+      const userObj = data.student ||
+        data.user || {
+          institution_student_id: studentIdInput.trim(),
+          full_name: studentNameInput.trim() || data.full_name || "Student",
+        };
+      localStorage.setItem("ethio_uni_student", JSON.stringify(userObj));
+      localStorage.removeItem("ethio_uni_staff");
+      setStaffUser(null);
+      setStudentUser(userObj);
+      setActivePage("dashboard");
+    } catch {
+      setStudentErr("ከሰርቨር ጋር መገናኘት አልተቻለም። እባክዎ ኢንተርኔትዎን ያረጋግጡ።");
+    } finally {
+      setStudentLoading(false);
+    }
+  }
+
+  async function handleStaffLogin(e) {
+    e.preventDefault();
+    setStaffErr("");
+    setStaffLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/staff/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          staff_code: staffCodeInput.trim(),
+          password: staffPassInput.trim(),
+          role: staffRoleInput,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStaffErr(data.error || "የሰራተኛ ኮድ ወይም የይለፍ ቃል ትክክል አይደለም።");
+        return;
+      }
+      if (data.token) {
+        localStorage.setItem("ethio_uni_token", data.token);
+        localStorage.setItem("inu_token", data.token);
+        localStorage.setItem("token", data.token);
+      }
+      const staffObj = data.staff ||
+        data.user || {
+          staff_code: staffCodeInput.trim(),
+          full_name: data.full_name || "Staff Member",
+          role: staffRoleInput,
+        };
+      localStorage.setItem("ethio_uni_staff", JSON.stringify(staffObj));
+      localStorage.removeItem("ethio_uni_student");
+      setStudentUser(null);
+      setStaffUser(staffObj);
+      setActivePage("dashboard");
+    } catch {
+      setStaffErr("ከሰርቨር ጋር መገናኘት አልተቻለም። እባክዎ ኢንተርኔትዎን ያረጋግጡ።");
+    } finally {
+      setStaffLoading(false);
+    }
+  }
+
+  function handleLogout() {
+    localStorage.removeItem("ethio_uni_token");
+    localStorage.removeItem("inu_token");
+    localStorage.removeItem("token");
+    localStorage.removeItem("ethio_uni_student");
+    localStorage.removeItem("ethio_uni_staff");
+    setStudentUser(null);
+    setStaffUser(null);
+    setAccounts([]);
+    setActivePage("home");
+  }
+
+  // Admin account CRUD handlers connected to backend
+  async function handleCreateAccount(payload) {
+    try {
+      const res = await fetch(`${API_BASE}/api/staff/register-authority`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${getAuthToken()}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      alert(data.message || data.error);
+      if (res.ok) {
+        await loadDashboardData();
+        return true;
+      }
+      return false;
+    } catch {
+      alert("Failed to create account.");
+      return false;
+    }
+  }
+
+  async function handleUpdateAccount(idOrCode, payload) {
+    const matched = accounts.find(
+      (a) =>
+        String(a.authority_id || a.staff_id) === String(idOrCode) ||
+        String(a.staff_code).toLowerCase() === String(idOrCode).toLowerCase()
+    );
+    const targetCode = matched?.staff_code || idOrCode;
+    try {
+      const res = await fetch(`${API_BASE}/api/staff/authorities/${encodeURIComponent(targetCode)}`, {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${getAuthToken()}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      alert(data.message || data.error);
+      if (res.ok) {
+        await loadDashboardData();
+        return true;
+      }
+      return false;
+    } catch {
+      alert("Failed to update account.");
+      return false;
+    }
+  }
+
+  async function handleDeleteAccount(idOrCode, explicitStaffCode) {
+    const matched = accounts.find(
+      (a) =>
+        String(a.authority_id || a.staff_id) === String(idOrCode) ||
+        String(a.staff_code).toLowerCase() === String(explicitStaffCode || idOrCode).toLowerCase()
+    );
+    const targetCode = explicitStaffCode || matched?.staff_code || idOrCode;
+    if (!window.confirm(`Delete account ${targetCode}?`)) return;
+    try {
+      const res = await fetch(`${API_BASE}/api/staff/authorities/${encodeURIComponent(targetCode)}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${getAuthToken()}`,
+        },
+      });
+      const data = await res.json();
+      alert(data.message || data.error);
+      if (res.ok) {
+        await loadDashboardData();
+      }
+    } catch {
+      alert("Failed to delete account.");
+    }
+  }
+
+  function handleToggleGradePermission(nextVisible, nextPrefix) {
+    setGovernance((prev) => ({
+      ...prev,
+      results_visible: nextVisible ? 1 : 0,
+      id_prefix: nextPrefix || prev.id_prefix,
+    }));
+  }
+
+  const normalizedRole = String(staffUser?.role || "").trim().toLowerCase();
+  const dashboardData = {
+    metrics: {
+      total_students: studentsList.length,
+      total_courses: courses.length,
+      flagged_exams: 0,
+    },
+  };
 
   return (
-    <div className="container py-4">
-      <div className="card border-0 shadow-sm rounded-4 mb-4 p-4 bg-white">
-        <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div style={{ minHeight: "100vh", background: "#051324", color: "#f8fafc", textAlign: "left" }}>
+      {/* Top Navigation Bar */}
+      <nav
+        style={{
+          background: "#081d36",
+          borderBottom: "1px solid #17355c",
+          padding: "12px 24px",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 12,
+          position: "sticky",
+          top: 0,
+          zIndex: 100,
+        }}
+      >
+        <div
+          onClick={() => setActivePage("home")}
+          style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 10 }}
+        >
+          {!logoError ? (
+            <img
+              src={LOGO_SRC}
+              alt="Injibara University Logo"
+              onError={() => setLogoError(true)}
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: "50%",
+                objectFit: "cover",
+                border: "2px solid #38bdf8",
+              }}
+            />
+          ) : (
+            <span
+              style={{
+                background: "#eab308",
+                color: "#051324",
+                fontWeight: 800,
+                padding: "6px 12px",
+                borderRadius: 8,
+                fontSize: 15,
+              }}
+            >
+              INU
+            </span>
+          )}
           <div>
-            <span className="badge bg-success mb-1">DEAN</span>
-            <h3 className="fw-bold mb-0">{isAm ? "የዲን (Dean) ዳሽቦርድ" : "Dean Dashboard"}</h3>
-            <small className="text-muted">
-              {staffUser?.full_name} ({staffUser?.staff_code}) • {staffUser?.department}
-            </small>
-          </div>
-          <div className="d-flex gap-2">
-            <button
-              type="button"
-              className="btn btn-success btn-sm rounded-pill"
-              onClick={onRunPlacementByScore}
-            >
-              {isAm ? "በውጤት Placement አካሂድ" : "Run Placement by Score"}
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-dark btn-sm rounded-pill"
-              onClick={onRefresh}
-            >
-              {isAm ? "አድስ" : "Refresh"}
-            </button>
+            <div style={{ fontWeight: 700, fontSize: 16, color: "#fff" }}>
+              እንጅባራ ዩኒቨርሲቲ (Injibara University)
+            </div>
+            <div style={{ fontSize: 12, color: "#94a3b8" }}>
+              Explore Your Potential! • አቅምዎን ይፈትሹ!
+            </div>
           </div>
         </div>
 
-        <div className="row g-3 mt-2">
-          <div className="col-md-4">
-            <div className="p-3 rounded-3 bg-light border">
-              <div className="small text-muted">Total Students</div>
-              <div className="fs-4 fw-bold">{metrics.total_students ?? 0}</div>
-            </div>
-          </div>
-          <div className="col-md-4">
-            <div className="p-3 rounded-3 bg-light border">
-              <div className="small text-muted">Total Courses</div>
-              <div className="fs-4 fw-bold">{metrics.total_courses ?? 0}</div>
-            </div>
-          </div>
-          <div className="col-md-4">
-            <div className="p-3 rounded-3 bg-light border">
-              <div className="small text-muted">Freshmen Count</div>
-              <div className="fs-4 fw-bold">{freshmen.length}</div>
-            </div>
-          </div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <button
+            type="button"
+            onClick={() => setActivePage("home")}
+            style={navBtnStyle(activePage === "home")}
+          >
+            መነሻ (Home)
+          </button>
+          <button
+            type="button"
+            onClick={() => setActivePage("about")}
+            style={navBtnStyle(activePage === "about")}
+          >
+            ስለ ዩኒቨርሲቲው (About)
+          </button>
+
+          {!studentUser && !staffUser ? (
+            <button
+              type="button"
+              onClick={() => openLoginPage("student")}
+              style={navBtnStyle(activePage === "login", "#0284c7")}
+            >
+              መግቢያ (Login)
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setActivePage("dashboard");
+                  loadDashboardData();
+                }}
+                style={navBtnStyle(activePage === "dashboard", "#16a34a")}
+              >
+                ዳሽቦርድ (Dashboard)
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                style={{
+                  background: "#dc2626",
+                  color: "#fff",
+                  border: "none",
+                  padding: "8px 14px",
+                  borderRadius: 8,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                ውጣ (Logout)
+              </button>
+            </>
+          )}
         </div>
-      </div>
+      </nav>
+
+      {/* PAGE 1: HOME */}
+      {activePage === "home" && (
+        <main style={{ maxWidth: 1080, margin: "0 auto", padding: "32px 20px" }}>
+          <section
+            style={{
+              background: "linear-gradient(135deg, #0b2442 0%, #103561 100%)",
+              border: "1px solid #1e40af",
+              borderRadius: 16,
+              padding: "36px 28px",
+              marginBottom: 28,
+            }}
+          >
+            <span
+              style={{
+                background: "#eab308",
+                color: "#051324",
+                fontWeight: 700,
+                padding: "4px 12px",
+                borderRadius: 20,
+                fontSize: 13,
+              }}
+            >
+              4ኛ ትውልድ ዩኒቨርሲቲ • በ2007 ዓ.ም የተመሰረተ
+            </span>
+            <h1 style={{ fontSize: 34, fontWeight: 800, color: "#fff", margin: "14px 0 10px" }}>
+              እንኳን ወደ እንጅባራ ዩኒቨርሲቲ ዲጂታል ፖርታል በደህና መጡ
+            </h1>
+            <p style={{ color: "#e2e8f0", fontSize: 16, lineHeight: 1.7, maxWidth: 820 }}>
+              እንጅባራ ዩኒቨርሲቲ (Injibara University) በአማራ ብሔራዊ ክልላዊ መንግሥት፣ በአዊ ብሔረሰብ አስተዳደር ዞን ዋና ከተማ በሆነችው እንጅባራ የሚገኝ ከፍተኛ የትምህርት ተቋም ነው።
+              <br />
+              <strong>መሪ ቃል (Motto)፦</strong> &quot;Explore Your Potential!&quot; (አቅምዎን ይፈትሹ / ይጠቀሙ!)
+            </p>
+
+            <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 22 }}>
+              <button
+                type="button"
+                onClick={() => openLoginPage("student")}
+                style={{
+                  background: "#0284c7",
+                  color: "#fff",
+                  border: "none",
+                  padding: "12px 20px",
+                  borderRadius: 10,
+                  fontWeight: 700,
+                  fontSize: 15,
+                  cursor: "pointer",
+                }}
+              >
+                የተማሪ መግቢያ (Student Login)
+              </button>
+              <button
+                type="button"
+                onClick={() => openLoginPage("staff")}
+                style={{
+                  background: "#eab308",
+                  color: "#051324",
+                  border: "none",
+                  padding: "12px 20px",
+                  borderRadius: 10,
+                  fontWeight: 700,
+                  fontSize: 15,
+                  cursor: "pointer",
+                }}
+              >
+                አመራር / ሰራተኛ መግቢያ (Staff / Authority Login)
+              </button>
+              <button
+                type="button"
+                onClick={() => setActivePage("about")}
+                style={{
+                  background: "transparent",
+                  color: "#fff",
+                  border: "1px solid #94a3b8",
+                  padding: "12px 20px",
+                  borderRadius: 10,
+                  fontWeight: 600,
+                  fontSize: 15,
+                  cursor: "pointer",
+                }}
+              >
+                ስለ ዩኒቨርሲቲው እና ህጎች ዝርዝር (About & Rules)
+              </button>
+            </div>
+          </section>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+              gap: 18,
+              marginBottom: 28,
+            }}
+          >
+            <div style={cardStyle}>
+              <h3 style={cardTitleStyle}>የትኩረት መስክ እና ራዕይ</h3>
+              <p style={{ color: "#cbd5e1", fontSize: 14, lineHeight: 1.65 }}>
+                ዩኒቨርሲቲው የአካባቢውን ሥነ-ምህዳር እና ሀብት መሠረት በማድረግ በ<strong>ግብርና</strong>፣ በ<strong>ደን ልማት</strong>፣ በ<strong>ቱሪዝም</strong> እና በ<strong>ተፈጥሮ ሀብት አያያዝ</strong> ዘርፎች የልህቀት ማዕከል የመሆን ራዕይ አለው።
+              </p>
+            </div>
+
+            <div style={cardStyle}>
+              <h3 style={cardTitleStyle}>መገኛ አድራሻ</h3>
+              <p style={{ color: "#cbd5e1", fontSize: 14, lineHeight: 1.65 }}>
+                በአዲስ አበባ - ባህር ዳር ዋናው አስፋልት መንገድ ዳር (ከእንጅባራ ከተማ መሀል በስተደቡብ አቅጣጫ በግምት 2-3 ኪሎ ሜትር ርቀት ላይ) ይገኛል።
+              </p>
+            </div>
+
+            <div style={cardStyle}>
+              <h3 style={cardTitleStyle}>የመገናኛ አድራሻዎች</h3>
+              <ul style={{ color: "#cbd5e1", fontSize: 14, lineHeight: 1.7, paddingLeft: 18, margin: 0 }}>
+                <li>ፖስታ ሳጥን ቁጥር (P.O. Box): 40, እንጅባራ, ኢትዮጵያ</li>
+                <li>
+                  ድረ-ገጽ (Website):{" "}
+                  <a href="https://www.inu.edu.et" target="_blank" rel="noreferrer" style={{ color: "#38bdf8" }}>
+                    www.inu.edu.et
+                  </a>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <section style={cardStyle}>
+            <h3 style={cardTitleStyle}>ኮሌጆች እና ትምህርት ቤቶች (Colleges & Schools)</h3>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))",
+                gap: 10,
+                marginTop: 12,
+              }}
+            >
+              {COLLEGES.map((col, i) => (
+                <div
+                  key={i}
+                  style={{
+                    background: "#051324",
+                    border: "1px solid #17355c",
+                    borderRadius: 10,
+                    padding: "12px 14px",
+                    fontSize: 14,
+                    color: "#e2e8f0",
+                  }}
+                >
+                  • {col}
+                </div>
+              ))}
+            </div>
+          </section>
+        </main>
+      )}
+
+      {/* PAGE 2: ABOUT INU */}
+      {activePage === "about" && (
+        <main style={{ maxWidth: 1080, margin: "0 auto", padding: "32px 20px" }}>
+          <h2 style={{ fontSize: 28, fontWeight: 800, color: "#fff", marginBottom: 6 }}>
+            ስለ እንጅባራ ዩኒቨርሲቲ (About Injibara University)
+          </h2>
+          <p style={{ color: "#cbd5e1", marginBottom: 24 }}>
+            ጠቅላላ መረጃ፣ የተማሪዎች ህግ እና መመሪያዎች እንዲሁም የግቢው ህንጻዎች አቀማመጥ።
+          </p>
+
+          <section style={{ ...cardStyle, marginBottom: 24 }}>
+            <h3 style={cardTitleStyle}>1. ጠቅላላ መረጃ (General Information)</h3>
+            <ul style={{ color: "#e2e8f0", lineHeight: 1.8, fontSize: 15, paddingLeft: 20 }}>
+              <li>
+                <strong>የተመሰረተበት ዘመን፦</strong> በ2007 ዓ.ም (2015 እ.ኤ.አ.) በኢትዮጵያ መንግሥት ከተቋቋሙት 4ኛ ትውልድ (4th Generation) ዩኒቨርሲቲዎች አንዱ ሲሆን፣ መደበኛ የመማር ማስተማር ሥራውን በ2010 ዓ.ም ጀምሯል።
+              </li>
+              <li>
+                <strong>መሪ ቃል (Motto)፦</strong> &quot;Explore Your Potential!&quot; (አቅምዎን ይፈትሹ / ይጠቀሙ!)
+              </li>
+              <li>
+                <strong>የትኩረት መስክ፦</strong> ዩኒቨርሲቲው የአካባቢውን ሥነ-ምህዳር እና ሀብት መሠረት በማድረግ በግብርና፣ በደን ልማት፣ በቱሪዝም እና በተፈጥሮ ሀብት አያያዝ ዘርፎች የልህቀት ማዕከል የመሆን ራዕይ አለው።
+              </li>
+              <li>
+                <strong>ኮሌጆች እና ትምህርት ቤቶች፦</strong>
+                <ul style={{ marginTop: 6 }}>
+                  {COLLEGES.map((c, idx) => (
+                    <li key={idx}>{c}</li>
+                  ))}
+                </ul>
+              </li>
+            </ul>
+          </section>
+
+          <section style={{ ...cardStyle, marginBottom: 24 }}>
+            <h3 style={cardTitleStyle}>2. የተማሪዎች ህግ እና መመሪያዎች (Students&apos; Code of Conduct)</h3>
+            <p style={{ color: "#cbd5e1", fontSize: 14, marginBottom: 14 }}>
+              በዩኒቨርሲቲው ሴኔት ህግ (Senate Legislation) እና በተማሪዎች አገልግሎት ዳይሬክቶሬት መመሪያ መሠረት ተማሪዎች ሊያከብሯቸው የሚገቡ ዋና ዋና ህጎች፦
+            </p>
+            <div style={{ display: "grid", gap: 14 }}>
+              {STUDENT_RULES.map((rule, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    background: "#051324",
+                    border: "1px solid #17355c",
+                    borderRadius: 10,
+                    padding: 14,
+                  }}
+                >
+                  <div style={{ fontWeight: 700, color: "#facc15", marginBottom: 6 }}>
+                    {rule.title}
+                  </div>
+                  <ul style={{ margin: 0, paddingLeft: 18, color: "#e2e8f0", fontSize: 14, lineHeight: 1.7 }}>
+                    {rule.points.map((pt, i) => (
+                      <li key={i}>{pt}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section style={{ ...cardStyle, marginBottom: 24 }}>
+            <h3 style={cardTitleStyle}>3. የህንጻዎች አድራሻ እና የግቢው አቀማመጥ (Campus Layout & Buildings)</h3>
+            <p style={{ color: "#cbd5e1", fontSize: 14, marginBottom: 14 }}>
+              እንጅባራ ዩኒቨርሲቲ በአዲስ አበባ - ባህር ዳር ዋናው አስፋልት መንገድ ዳር (ከእንጅባራ ከተማ መሀል በስተደቡብ አቅጣጫ በግምት 2-3 ኪሎ ሜትር ርቀት ላይ) ይገኛል። የግቢው የውስጥ አደረጃጀት በዋናነት በሚከተሉት ቀጠናዎች የተከፈለ ነው፦
+            </p>
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+                <thead>
+                  <tr style={{ background: "#051324", color: "#facc15" }}>
+                    <th style={thStyle}>የህንጻ / ቦታ ስም</th>
+                    <th style={thStyle}>የሚገኝበት አቅጣጫ እና ዝርዝር መረጃ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {CAMPUS_BUILDINGS.map((b, idx) => (
+                    <tr key={idx} style={{ borderBottom: "1px solid #17355c" }}>
+                      <td style={{ ...tdStyle, fontWeight: 700, color: "#fff", width: "30%" }}>
+                        {b.name}
+                      </td>
+                      <td style={{ ...tdStyle, color: "#e2e8f0" }}>{b.detail}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid #17355c", fontSize: 14 }}>
+              <strong style={{ color: "#facc15" }}>የመገናኛ አድራሻዎች፦</strong>
+              <span style={{ marginLeft: 10 }}>
+                ፖስታ ሳጥን ቁጥር (P.O. Box): 40, እንጅባራ, ኢትዮጵያ • ድረ-ገጽ (Website): www.inu.edu.et
+              </span>
+            </div>
+          </section>
+        </main>
+      )}
+
+      {/* PAGE 3: UNIFIED GLOWING LOGO LOGIN PAGE */}
+      {activePage === "login" && (
+        <main
+          style={{
+            minHeight: "calc(100vh - 68px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "28px 16px",
+            background: "radial-gradient(circle at top, #0d2a4d 0%, #051324 70%)",
+          }}
+        >
+          <div
+            style={{
+              width: "100%",
+              maxWidth: 460,
+              background: "linear-gradient(180deg, #091e38 0%, #061529 100%)",
+              border: "1px solid #1c3d66",
+              borderRadius: 20,
+              padding: "26px 24px",
+              boxShadow: "0 20px 50px rgba(0, 0, 0, 0.55)",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 10,
+                marginBottom: 18,
+              }}
+            >
+              <div style={{ fontSize: 15, fontWeight: 700, color: "#e2e8f0" }}>
+                {lang === "am"
+                  ? "እንኳን ወደ እንጅባራ ዩኒቨርሲቲ በደህና መጡ"
+                  : "Welcome to Injibara University"}
+              </div>
+              <button
+                type="button"
+                onClick={() => setLang((prev) => (prev === "am" ? "en" : "am"))}
+                style={{
+                  background: "#0c2544",
+                  color: "#e2e8f0",
+                  border: "1px solid #2b4c7e",
+                  borderRadius: 8,
+                  padding: "5px 12px",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {lang === "am" ? "English" : "አማርኛ"}
+              </button>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                marginBottom: 20,
+              }}
+            >
+              <div
+                style={{
+                  width: 158,
+                  height: 158,
+                  borderRadius: "50%",
+                  padding: 8,
+                  background: "radial-gradient(circle, rgba(56,189,248,0.28) 55%, rgba(14,165,233,0.9) 100%)",
+                  boxShadow: "0 0 28px rgba(56, 189, 248, 0.45), inset 0 0 18px rgba(56, 189, 248, 0.35)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                {!logoError ? (
+                  <img
+                    src={LOGO_SRC}
+                    alt="Injibara University Emblem"
+                    onError={() => setLogoError(true)}
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      borderRadius: "50%",
+                      objectFit: "cover",
+                      background: "#fff",
+                    }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      borderRadius: "50%",
+                      background: "#dc2626",
+                      border: "3px solid #facc15",
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      textAlign: "center",
+                      padding: 8,
+                    }}
+                  >
+                    <span style={{ fontSize: 11, fontWeight: 800, color: "#fff" }}>
+                      እንጅባራ ዩኒቨርሲቲ
+                    </span>
+                    <span style={{ fontSize: 22, fontWeight: 900, color: "#facc15", margin: "2px 0" }}>
+                      IU
+                    </span>
+                    <span style={{ fontSize: 10, fontWeight: 700, color: "#fff" }}>
+                      INJIBARA UNIVERSITY
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div
+                style={{
+                  marginTop: 12,
+                  fontSize: 14,
+                  fontWeight: 800,
+                  letterSpacing: 1.5,
+                  color: "#f8fafc",
+                }}
+              >
+                WELCOME
+              </div>
+              <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 2 }}>
+                {lang === "am" ? "እንጅባራ ዩኒቨርሲቲ" : "Injibara University"}
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr",
+                background: "#051222",
+                border: "1px solid #1b385e",
+                borderRadius: 12,
+                padding: 4,
+                gap: 4,
+                marginBottom: 18,
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setLoginTab("student");
+                  setStudentErr("");
+                }}
+                style={{
+                  padding: "9px 10px",
+                  borderRadius: 9,
+                  border: "none",
+                  fontWeight: 700,
+                  fontSize: 13,
+                  cursor: "pointer",
+                  background: loginTab === "student" ? "#0284c7" : "transparent",
+                  color: loginTab === "student" ? "#fff" : "#94a3b8",
+                }}
+              >
+                {lang === "am" ? "የተማሪ መግቢያ" : "Student Login"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLoginTab("staff");
+                  setStaffErr("");
+                }}
+                style={{
+                  padding: "9px 10px",
+                  borderRadius: 9,
+                  border: "none",
+                  fontWeight: 700,
+                  fontSize: 13,
+                  cursor: "pointer",
+                  background: loginTab === "staff" ? "#eab308" : "transparent",
+                  color: loginTab === "staff" ? "#051324" : "#94a3b8",
+                }}
+              >
+                {lang === "am" ? "አመራር / ሰራተኛ" : "Staff / Authority"}
+              </button>
+            </div>
+
+            {loginTab === "student" && (
+              <div>
+                {studentErr && (
+                  <div
+                    style={{
+                      background: "#7f1d1d",
+                      border: "1px solid #ef4444",
+                      color: "#fecaca",
+                      padding: "10px 12px",
+                      borderRadius: 10,
+                      marginBottom: 12,
+                      fontSize: 13,
+                    }}
+                  >
+                    {studentErr}
+                  </div>
+                )}
+
+                <form onSubmit={handleStudentLogin} style={{ display: "grid", gap: 14 }}>
+                  <div>
+                    <label style={glowLabelStyle}>
+                      {lang === "am" ? "የተማሪ መለያ ID" : "Student ID"}
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="INU1600702"
+                      value={studentIdInput}
+                      onChange={(e) => setStudentIdInput(e.target.value)}
+                      style={glowInputStyle}
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label style={glowLabelStyle}>
+                      {lang === "am" ? "ሙሉ ስም" : "Full Name"}
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="ABRHAM MINALE BELETE"
+                      value={studentNameInput}
+                      onChange={(e) => setStudentNameInput(e.target.value)}
+                      style={glowInputStyle}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={glowLabelStyle}>
+                      {lang === "am" ? "የይለፍ ቃል" : "Password"}
+                    </label>
+                    <input
+                      type="password"
+                      placeholder="••••••••"
+                      value={studentPassInput}
+                      onChange={(e) => setStudentPassInput(e.target.value)}
+                      style={glowInputStyle}
+                      required
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={studentLoading}
+                    style={{
+                      marginTop: 4,
+                      background: "#0284c7",
+                      color: "#fff",
+                      border: "none",
+                      borderRadius: 12,
+                      padding: "12px 16px",
+                      fontWeight: 800,
+                      fontSize: 14,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {studentLoading
+                      ? lang === "am"
+                        ? "በመግባት ላይ..."
+                        : "Signing in..."
+                      : lang === "am"
+                      ? "ወደ ተማሪ ፖርታል ግባ"
+                      : "Login as Student"}
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {loginTab === "staff" && (
+              <div>
+                {staffErr && (
+                  <div
+                    style={{
+                      background: "#7f1d1d",
+                      border: "1px solid #ef4444",
+                      color: "#fecaca",
+                      padding: "10px 12px",
+                      borderRadius: 10,
+                      marginBottom: 12,
+                      fontSize: 13,
+                    }}
+                  >
+                    {staffErr}
+                  </div>
+                )}
+
+                <form onSubmit={handleStaffLogin} style={{ display: "grid", gap: 14 }}>
+                  <div>
+                    <label style={glowLabelStyle}>
+                      {lang === "am" ? "የስራ ድርሻ (Actor Role)" : "Actor Role"}
+                    </label>
+                    <select
+                      value={staffRoleInput}
+                      onChange={(e) => setStaffRoleInput(e.target.value)}
+                      style={glowInputStyle}
+                    >
+                      <option value="teacher">
+                        {lang === "am" ? "መምህር (Teacher)" : "Teacher"}
+                      </option>
+                      <option value="head">
+                        {lang === "am" ? "የዲፓርትመንት ኃላፊ (Department Head)" : "Department Head"}
+                      </option>
+                      <option value="dean">
+                        {lang === "am" ? "የኮሌጅ ዲን (College Dean)" : "College Dean"}
+                      </option>
+                      <option value="staff">
+                        {lang === "am" ? "ሬጅስትራር ሰራተኛ (Registrar Staff)" : "Registrar Staff"}
+                      </option>
+                      <option value="admin">
+                        {lang === "am" ? "ሲስተም አስተዳዳሪ (System Admin)" : "System Admin"}
+                      </option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label style={glowLabelStyle}>
+                      {lang === "am" ? "የመለያ ኮድ (Staff / Authority ID)" : "Staff / Authority ID"}
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. admin123, dean123, head123"
+                      value={staffCodeInput}
+                      onChange={(e) => setStaffCodeInput(e.target.value)}
+                      style={glowInputStyle}
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label style={glowLabelStyle}>
+                      {lang === "am" ? "የይለፍ ቃል (Password)" : "Password"}
+                    </label>
+                    <input
+                      type="password"
+                      placeholder="••••••••"
+                      value={staffPassInput}
+                      onChange={(e) => setStaffPassInput(e.target.value)}
+                      style={glowInputStyle}
+                      required
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={staffLoading}
+                    style={{
+                      marginTop: 4,
+                      background: "#eab308",
+                      color: "#051324",
+                      border: "none",
+                      borderRadius: 12,
+                      padding: "12px 16px",
+                      fontWeight: 800,
+                      fontSize: 14,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {staffLoading
+                      ? lang === "am"
+                        ? "በመግባት ላይ..."
+                        : "Signing in..."
+                      : lang === "am"
+                      ? "ወደ ዳሽቦርድ ግባ"
+                      : "Login to Dashboard"}
+                  </button>
+                </form>
+              </div>
+            )}
+          </div>
+        </main>
+      )}
+
+      {/* PAGE 4: DIRECTLY CONNECTED ROLE DASHBOARDS */}
+      {activePage === "dashboard" && (studentUser || staffUser) && (
+        <main style={{ maxWidth: 1180, margin: "0 auto", padding: "24px 16px" }}>
+          {staffUser && normalizedRole === "admin" && (
+            <AdminDashboard
+              staffUser={staffUser}
+              dashboardData={dashboardData}
+              governance={governance}
+              freshmen={studentsList}
+              integrityLogs={[]}
+              courses={courses}
+              accounts={accounts}
+              lang={lang}
+              onCreateAccount={handleCreateAccount}
+              onUpdateAccount={handleUpdateAccount}
+              onDeleteAccount={handleDeleteAccount}
+              onToggleGradePermission={handleToggleGradePermission}
+              onRefresh={loadDashboardData}
+            />
+          )}
+
+          {staffUser && normalizedRole === "dean" && (
+            <DeanDashboard
+              staffUser={staffUser}
+              dashboardData={dashboardData}
+              freshmen={studentsList}
+              lang={lang}
+              onRefresh={loadDashboardData}
+            />
+          )}
+
+          {staffUser && !["admin", "dean"].includes(normalizedRole) && (
+            <div style={cardStyle}>
+              <span
+                style={{
+                  background: "#eab308",
+                  color: "#051324",
+                  padding: "4px 10px",
+                  borderRadius: 6,
+                  fontSize: 12,
+                  fontWeight: 700,
+                }}
+              >
+                {normalizedRole.toUpperCase()} DASHBOARD
+              </span>
+              <h2 style={{ color: "#fff", marginTop: 10 }}>
+                እንኳን ደህና መጡ፣ {staffUser.full_name}
+              </h2>
+              <p style={{ color: "#cbd5e1", fontSize: 14 }}>
+                መለያ ኮድ: {staffUser.staff_code} • የስራ ድርሻ: {normalizedRole} • ዲፓርትመንት:{" "}
+                {staffUser.department || "All"}
+              </p>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginTop: 14 }}>
+                <div style={{ background: "#051324", border: "1px solid #17355c", borderRadius: 10, padding: 14 }}>
+                  <div style={{ fontSize: 12, color: "#94a3b8" }}>Courses</div>
+                  <div style={{ fontSize: 22, fontWeight: 800, color: "#facc15" }}>{courses.length}</div>
+                </div>
+                <div style={{ background: "#051324", border: "1px solid #17355c", borderRadius: 10, padding: 14 }}>
+                  <div style={{ fontSize: 12, color: "#94a3b8" }}>Students</div>
+                  <div style={{ fontSize: 22, fontWeight: 800, color: "#38bdf8" }}>{studentsList.length}</div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {studentUser && (
+            <div style={cardStyle}>
+              <span
+                style={{
+                  background: "#0284c7",
+                  color: "#fff",
+                  padding: "4px 10px",
+                  borderRadius: 6,
+                  fontSize: 12,
+                  fontWeight: 700,
+                }}
+              >
+                STUDENT DASHBOARD
+              </span>
+              <h2 style={{ color: "#fff", marginTop: 10 }}>
+                እንኳን ደህና መጡ፣ {studentUser.full_name}
+              </h2>
+              <p style={{ color: "#cbd5e1", fontSize: 14 }}>
+                መታወቂያ ቁጥር: {studentUser.institution_student_id} • ዲፓርትመንት:{" "}
+                {studentUser.department || "Injibara University"}
+              </p>
+              <div style={{ background: "#051324", border: "1px solid #17355c", borderRadius: 10, padding: 14, marginTop: 12 }}>
+                <div style={{ fontSize: 12, color: "#94a3b8" }}>Available Courses</div>
+                <div style={{ fontSize: 22, fontWeight: 800, color: "#38bdf8" }}>{courses.length}</div>
+              </div>
+            </div>
+          )}
+        </main>
+      )}
     </div>
   );
 }
+
+function navBtnStyle(isActive, activeBg = "#1d4ed8") {
+  return {
+    background: isActive ? activeBg : "transparent",
+    color: isActive && activeBg === "#eab308" ? "#051324" : "#fff",
+    border: isActive ? "none" : "1px solid #334155",
+    padding: "8px 14px",
+    borderRadius: 8,
+    fontWeight: 600,
+    fontSize: 14,
+    cursor: "pointer",
+  };
+}
+
+const cardStyle = {
+  background: "#0b1f3a",
+  border: "1px solid #1e3a5f",
+  borderRadius: 14,
+  padding: 24,
+};
+
+const cardTitleStyle = {
+  color: "#facc15",
+  fontSize: 19,
+  fontWeight: 700,
+  marginTop: 0,
+  marginBottom: 10,
+};
+
+const glowLabelStyle = {
+  display: "block",
+  textAlign: "center",
+  fontSize: 13,
+  fontWeight: 600,
+  color: "#cbd5e1",
+  marginBottom: 6,
+};
+
+const glowInputStyle = {
+  width: "100%",
+  padding: "11px 14px",
+  borderRadius: 14,
+  border: "1px solid #1e3a5f",
+  background: "#061426",
+  color: "#f8fafc",
+  fontSize: 14,
+  boxSizing: "border-box",
+};
+
+const thStyle = {
+  textAlign: "left",
+  padding: "10px 12px",
+  borderBottom: "1px solid #17355c",
+};
+
+const tdStyle = {
+  padding: "10px 12px",
+  verticalAlign: "top",
+};

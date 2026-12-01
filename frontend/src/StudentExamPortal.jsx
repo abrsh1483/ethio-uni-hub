@@ -3,10 +3,18 @@ import { useEffect, useRef, useState } from "react";
 const API_BASE = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 const FIVE_MINUTES_MS = 5 * 60 * 1000;
 
+function isExamScheduleReached(exam) {
+  if (!exam?.start_at) return true;
+  const startMs = new Date(exam.start_at).getTime();
+  if (Number.isNaN(startMs)) return true;
+  return Date.now() >= startMs;
+}
+
 function isVerificationExpired(exam) {
   if (!exam) return false;
   const now = Date.now();
-  const rawExpiry = exam.code_expires_at || exam.verification_expires_at || exam.expires_at;
+  const rawExpiry =
+    exam.code_expires_at || exam.verification_expires_at || exam.expires_at;
   if (rawExpiry) {
     const expTime = new Date(rawExpiry).getTime();
     if (!Number.isNaN(expTime) && now > expTime) {
@@ -61,6 +69,7 @@ export default function StudentExamPortal({
 
   const token =
     localStorage.getItem("ethio_uni_token") ||
+    localStorage.getItem("inu_token") ||
     localStorage.getItem("token") ||
     "";
 
@@ -86,27 +95,28 @@ export default function StudentExamPortal({
     };
   }, []);
 
-  const submitExamPayload = async (isAuto = false, latestExitCount = 0, reasonText = "") => {
+  const submitExamPayload = async (
+    isAuto = false,
+    latestExitCount = 0,
+    reasonText = ""
+  ) => {
     if (!activeExam || submittedRef.current) return;
     submittedRef.current = true;
     setSubmitting(true);
     try {
-      await fetch(
-        `${API_BASE}/api/student/exams/${activeExam.exam_id}/submit`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            answers: answersRef.current,
-            tab_exit_count: latestExitCount,
-            auto_submitted: isAuto,
-            hide_result: true,
-          }),
-        }
-      );
+      await fetch(`${API_BASE}/api/student/exams/${activeExam.exam_id}/submit`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          answers: answersRef.current,
+          tab_exit_count: latestExitCount,
+          auto_submitted: isAuto,
+          hide_result: true,
+        }),
+      });
       releaseExamLock();
       setFinished(true);
       setActiveExam(null);
@@ -136,7 +146,6 @@ export default function StudentExamPortal({
     }
   };
 
-  // Exam timer countdown -> auto-submit when time expires
   useEffect(() => {
     if (!activeExam || finished) return;
     const timer = setInterval(() => {
@@ -158,7 +167,6 @@ export default function StudentExamPortal({
     return () => clearInterval(timer);
   }, [activeExam, finished, isAm]);
 
-  // Tab/Screen exit counter (3 exits -> system auto-submit)
   useEffect(() => {
     if (!activeExam || finished) return;
 
@@ -210,14 +218,10 @@ export default function StudentExamPortal({
       const linkedCourse = courses.find(
         (c) => Number(c.course_id) === Number(ex.course_id)
       );
-      const exCourseCode = String(
-        linkedCourse?.code || ex.course_code || ""
-      )
+      const exCourseCode = String(linkedCourse?.code || ex.course_code || "")
         .trim()
         .toLowerCase();
-      const exCourseTitle = String(
-        linkedCourse?.title || ex.course_title || ""
-      )
+      const exCourseTitle = String(linkedCourse?.title || ex.course_title || "")
         .trim()
         .toLowerCase();
 
@@ -258,17 +262,26 @@ export default function StudentExamPortal({
       return;
     }
 
+    if (!isExamScheduleReached(matchedExam)) {
+      setStatusType("warning");
+      setStatusMsg(
+        isAm
+          ? "የፈተና ሰዓት ገና አልደረሰም። ፈተናው የሚታየው የፈተና ሰዓት ሲደርስ ብቻ ነው።"
+          : "Exam time has not arrived yet. Exams are shown only when the exam time starts."
+      );
+      return;
+    }
+
     if (isVerificationExpired(matchedExam)) {
       setStatusType("danger");
       setStatusMsg(
         isAm
-          ? "Verification Code የ 5 ደቂቃ ጊዜው አልፎበታል (Expired)። አዲስ ኮድ ይጠይቁ።"
+          ? "Verification Code የ 5 ደቂቃ ጊዜው አልፎበታል (Expired)።"
           : "Verification Code has expired (5-minute limit exceeded)."
       );
       return;
     }
 
-    // Prevent 2 simultaneous sessions on the same Student ID
     const lockKey = `inu_exam_lock_${matchedExam.exam_id}_${cleanStudentId.toLowerCase()}`;
     const existingLockRaw = localStorage.getItem(lockKey);
     if (existingLockRaw) {
@@ -282,7 +295,7 @@ export default function StudentExamPortal({
           setStatusMsg(
             isAm
               ? "በዚህ Student ID በተመሳሳይ ሰዓት ሌላ ፈተና እየተሰራ ነው፤ 2 ሰው በአንድ ID መፈተን አይችልም።"
-              : "This Student ID already has an active exam session; two users cannot take the exam simultaneously with one ID."
+              : "This Student ID already has an active exam session."
           );
           return;
         }
@@ -315,7 +328,18 @@ export default function StudentExamPortal({
         return;
       }
 
-      if (isVerificationExpired(data.exam || matchedExam)) {
+      const examObj = data.exam || matchedExam;
+      if (!isExamScheduleReached(examObj)) {
+        setStatusType("warning");
+        setStatusMsg(
+          isAm
+            ? "የፈተና ሰዓት ገና አልደረሰም።"
+            : "Scheduled exam time has not arrived yet."
+        );
+        return;
+      }
+
+      if (isVerificationExpired(examObj)) {
         setStatusType("danger");
         setStatusMsg(
           isAm
@@ -331,8 +355,10 @@ export default function StudentExamPortal({
       );
       activeLockKeyRef.current = lockKey;
 
-      const examObj = data.exam || matchedExam;
-      const durationSec = Math.max(60, Number(examObj.duration_minutes || 45) * 60);
+      const durationSec = Math.max(
+        60,
+        Number(examObj.duration_minutes || 45) * 60
+      );
 
       submittedRef.current = false;
       exitCountRef.current = 0;
@@ -428,7 +454,9 @@ export default function StudentExamPortal({
               </div>
               <div className="col-md-6">
                 <label className="form-label small text-warning fw-bold">
-                  {isAm ? "Verification Code (5 min expiry) *" : "Verification Code (5 min expiry) *"}
+                  {isAm
+                    ? "Verification Code (5 min expiry) *"
+                    : "Verification Code (5 min expiry) *"}
                 </label>
                 <input
                   type="text"
@@ -441,7 +469,9 @@ export default function StudentExamPortal({
               </div>
               <div className="col-md-6">
                 <label className="form-label small text-light fw-semibold">
-                  {isAm ? "Student ID (Single Session Only) *" : "Student ID (Single Session Only) *"}
+                  {isAm
+                    ? "Student ID (Single Session Only) *"
+                    : "Student ID (Single Session Only) *"}
                 </label>
                 <input
                   type="text"
@@ -480,14 +510,17 @@ export default function StudentExamPortal({
                     : `Question ${currentIdx + 1} of ${totalQ}`}
                 </span>
                 <span className="badge bg-warning text-dark fw-bold">
-                  {isAm ? `ቀሪ ሰዓት: ${formatSeconds(secondsLeft)}` : `Time Left: ${formatSeconds(secondsLeft)}`}
+                  {isAm
+                    ? `ቀሪ ሰዓት: ${formatSeconds(secondsLeft)}`
+                    : `Time Left: ${formatSeconds(secondsLeft)}`}
                 </span>
                 <span className="badge bg-danger">
-                  {isAm ? `ከገጽ መውጫ: ${exitCount}/3` : `Screen Exits: ${exitCount}/3`}
+                  {isAm
+                    ? `ከገጽ መውጫ: ${exitCount}/3`
+                    : `Screen Exits: ${exitCount}/3`}
                 </span>
               </div>
 
-              {/* Question navigator so student can jump, review, and edit until timer ends */}
               {totalQ > 1 && (
                 <div className="d-flex flex-wrap gap-1 mb-3">
                   {activeExam.questions.map((_, idx) => {
@@ -513,9 +546,11 @@ export default function StudentExamPortal({
                 </div>
               )}
 
-              {/* Strictly 1 question displayed at a time */}
               {currentQ && (
-                <div className="p-3 rounded-3 mb-4" style={{ backgroundColor: "#112f55" }}>
+                <div
+                  className="p-3 rounded-3 mb-4"
+                  style={{ backgroundColor: "#112f55" }}
+                >
                   <p className="fw-bold fs-6 mb-3">
                     {currentIdx + 1}. {currentQ.prompt}
                   </p>
@@ -589,7 +624,9 @@ export default function StudentExamPortal({
                   disabled={currentIdx === 0}
                   onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
                 >
-                  {isAm ? "← የቀደመ ጥያቄ (Edit/Review)" : "← Previous (Edit/Review)"}
+                  {isAm
+                    ? "← የቀደመ ጥያቄ (Edit/Review)"
+                    : "← Previous (Edit/Review)"}
                 </button>
 
                 <div className="d-flex gap-2">
@@ -597,7 +634,9 @@ export default function StudentExamPortal({
                     <button
                       type="button"
                       className="btn btn-info fw-bold"
-                      onClick={() => setCurrentIdx((i) => Math.min(totalQ - 1, i + 1))}
+                      onClick={() =>
+                        setCurrentIdx((i) => Math.min(totalQ - 1, i + 1))
+                      }
                     >
                       {isAm ? "ቀጣይ ጥያቄ →" : "Next Question →"}
                     </button>
@@ -623,6 +662,181 @@ export default function StudentExamPortal({
           )}
         </div>
       </div>
+    </div>
+  );
+}
+```[cite: 14]
+
+---
+
+### የተስተካከለው `StudentPasswordChangeCard.jsx`
+
+```jsx
+import { useState } from "react";
+
+const API_BASE = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+
+export default function StudentPasswordChangeCard({ student, isAm = false }) {
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [statusMsg, setStatusMsg] = useState("");
+  const [statusType, setStatusType] = useState("info");
+
+  const token =
+    localStorage.getItem("ethio_uni_token") ||
+    localStorage.getItem("inu_token") ||
+    localStorage.getItem("token") ||
+    "";
+
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault();
+    setStatusMsg("");
+
+    if (newPassword.length < 4) {
+      setStatusType("danger");
+      setStatusMsg(
+        isAm
+          ? "አዲሱ የይለፍ ቃል ቢያንስ 4 ፊደላት/ቁጥሮች መሆን አለበት።"
+          : "New password must be at least 4 characters."
+      );
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setStatusType("danger");
+      setStatusMsg(
+        isAm
+          ? "አዲሱ የይለፍ ቃል እና ማረጋገጫው አልተመሳሰሉም።"
+          : "New password and confirmation do not match."
+      );
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/student/password`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          current_password: currentPassword.trim() || undefined,
+          new_password: newPassword.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatusType("danger");
+        setStatusMsg(data.error || "Failed to update password.");
+        return;
+      }
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setStatusType("success");
+      setStatusMsg(
+        data.message ||
+          (isAm
+            ? "የይለፍ ቃል በተሳካ ሁኔታ ተቀይሯል።"
+            : "Password updated successfully!")
+      );
+    } catch {
+      setStatusType("danger");
+      setStatusMsg(
+        isAm
+          ? "የኔትወርክ ስህተት ተከስቷል።"
+          : "Network error while updating password."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="card border-0 shadow-sm rounded-4 p-4 bg-white">
+      <div className="mb-3">
+        <span className="badge bg-dark text-info mb-1">STUDENT ACCOUNT</span>
+        <h5 className="fw-bold mb-1">
+          {isAm
+            ? "የይለፍ ቃል ብቻ መቀየር (Change Password Only)"
+            : "Change Password Only"}
+        </h5>
+        <small className="text-muted d-block">
+          Default password for new/freshman accounts: <strong>stud123</strong>.
+          Other student records are read-only and cannot be edited.
+        </small>
+      </div>
+
+      <div className="row g-2 p-3 mb-3 bg-light rounded-3 small">
+        <div className="col-md-4">
+          <strong>ID:</strong> {student?.institution_student_id || "-"}
+        </div>
+        <div className="col-md-4">
+          <strong>Name:</strong> {student?.full_name || "-"}
+        </div>
+        <div className="col-md-4">
+          <strong>Department:</strong> {student?.department || "-"}
+        </div>
+      </div>
+
+      {statusMsg && (
+        <div className={`alert alert-${statusType} py-2 small`} role="alert">
+          {statusMsg}
+        </div>
+      )}
+
+      <form onSubmit={handlePasswordSubmit} className="row g-2 align-items-end">
+        <div className="col-md-4">
+          <label className="form-label small fw-semibold mb-1">
+            {isAm
+              ? "የአሁኑ የይለፍ ቃል (Default: stud123)"
+              : "Current Password (Default: stud123)"}
+          </label>
+          <input
+            type="password"
+            className="form-control form-control-sm"
+            placeholder="stud123"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+          />
+        </div>
+        <div className="col-md-3">
+          <label className="form-label small fw-semibold mb-1">
+            {isAm ? "አዲስ የይለፍ ቃል *" : "New Password *"}
+          </label>
+          <input
+            type="password"
+            className="form-control form-control-sm"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            required
+          />
+        </div>
+        <div className="col-md-3">
+          <label className="form-label small fw-semibold mb-1">
+            {isAm ? "አዲሱን የይለፍ ቃል ያረጋግጡ *" : "Confirm New Password *"}
+          </label>
+          <input
+            type="password"
+            className="form-control form-control-sm"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            required
+          />
+        </div>
+        <div className="col-md-2">
+          <button
+            type="submit"
+            className="btn btn-sm btn-primary fw-bold w-100"
+            disabled={saving}
+          >
+            {saving ? "Saving..." : isAm ? "ቀይር" : "Save"}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import RegistrarFormModal from "./RegistrarFormModal";
 
 const API_BASE = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 
 function getStoredToken() {
   return (
     localStorage.getItem("ethio_uni_token") ||
+    localStorage.getItem("inu_token") ||
     localStorage.getItem("token") ||
     ""
   );
@@ -24,21 +26,22 @@ export default function StaffDashboard({
   const role = String(staffUser?.role || "staff").toLowerCase();
   const isAdmin = role === "admin";
   const isDean = role === "dean";
+  const isRegistrar = role === "staff";
   const myCode = String(staffUser?.staff_code || "").trim().toLowerCase();
   const myDept = String(staffUser?.department || "").trim().toLowerCase();
   const token = getStoredToken();
 
-  // Current profile state (editable name & password)
+  // Current profile state
   const [profileName, setProfileName] = useState(staffUser?.full_name || "");
   const [profilePassword, setProfilePassword] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
 
-  // Register Head / Authority state (Admin -> Head/Authority, Dean -> Head)
+  // Register Authority state (Admin -> dean/staff; Dean -> head)
   const [authCode, setAuthCode] = useState("");
   const [authName, setAuthName] = useState("");
   const [authDept, setAuthDept] = useState(staffUser?.department || "");
   const [authPass, setAuthPass] = useState("");
-  const [authRole, setAuthRole] = useState("head");
+  const [authRole, setAuthRole] = useState(isDean ? "head" : "staff");
   const [registeringAuth, setRegisteringAuth] = useState(false);
 
   // Edit registered Head state (for Dean or Admin)
@@ -48,8 +51,15 @@ export default function StaffDashboard({
   const [editHeadPass, setEditHeadPass] = useState("");
   const [savingHeadEdit, setSavingHeadEdit] = useState(false);
 
-  // Authorities list strictly scoped per actor
   const [authorities, setAuthorities] = useState([]);
+
+  // Common course assignment by Registrar (without 1-to-1 restriction)
+  const [commonCourseId, setCommonCourseId] = useState("");
+  const [commonTeacherCode, setCommonTeacherCode] = useState("");
+  const [assigningCommon, setAssigningCommon] = useState(false);
+
+  // Registrar Form Modal state
+  const [registrarModalData, setRegistrarModalData] = useState(null);
 
   // Student batch & filter state
   const [yearFilter, setYearFilter] = useState("ALL");
@@ -63,7 +73,6 @@ export default function StaffDashboard({
   const [pdfFile, setPdfFile] = useState(null);
   const [uploadingPdf, setUploadingPdf] = useState(false);
 
-  // Feedback banner
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState("info");
 
@@ -77,14 +86,14 @@ export default function StaffDashboard({
     if (staffUser?.department) {
       setAuthDept(staffUser.department);
     }
-  }, [staffUser]);
+    setAuthRole(isDean ? "head" : "staff");
+  }, [staffUser, isDean]);
 
   const filterAuthoritiesForActor = (list) => {
     const arr = Array.isArray(list) ? list : [];
-    if (isAdmin) return arr;
+    if (isAdmin || isRegistrar) return arr;
 
     if (isDean) {
-      // Strictly own profile + Heads registered by THIS Dean only
       return arr.filter((item) => {
         const itemCode = String(item.staff_code || "").trim().toLowerCase();
         const itemRole = String(item.role || "").trim().toLowerCase();
@@ -121,6 +130,91 @@ export default function StaffDashboard({
   useEffect(() => {
     loadStaffExtras();
   }, [token, staffUser]);
+
+  const allTeachers = authorities.filter(
+    (a) => String(a.role || "").trim().toLowerCase() === "teacher"
+  );
+
+  const commonCourses = courses.filter((c) => {
+    const t = String(c?.title || "").toLowerCase();
+    const cd = String(c?.code || "").toLowerCase();
+    return Boolean(c?.is_common) || t.includes("common") || cd.startsWith("cmn") || cd.startsWith("fr");
+  });
+
+  const handleAssignCommonCourse = async (e) => {
+    e.preventDefault();
+    if (!commonCourseId || !commonTeacherCode) return;
+    const chosenTeacher = allTeachers.find(
+      (t) => String(t.staff_code).toLowerCase() === commonTeacherCode.toLowerCase()
+    );
+    setAssigningCommon(true);
+    setNotice("");
+    try {
+      const res = await fetch(
+        `${API_BASE}/api/staff/courses/${commonCourseId}/assign-common-teacher`,
+        {
+          method: "POST",
+          headers: authHeaders,
+          body: JSON.stringify({
+            teacher_code: chosenTeacher?.staff_code || commonTeacherCode,
+            teacher_name: chosenTeacher?.full_name || "",
+            allow_multiple: true,
+          }),
+        }
+      );
+      const data = await res.json();
+      setNoticeType(res.ok ? "success" : "danger");
+      setNotice(
+        data.message ||
+          data.error ||
+          (isAm
+            ? "የጋራ (Common) ኮርስ ያለ 1-to-1 ገደብ ተመድቧል።"
+            : "Common course assigned without 1-to-1 restriction.")
+      );
+      if (res.ok && onRefresh) await onRefresh();
+    } catch {
+      setNoticeType("danger");
+      setNotice("Network error while assigning common course.");
+    } finally {
+      setAssigningCommon(false);
+    }
+  };
+
+  function openRegistrarFormForStudent(studentRow = null) {
+    setRegistrarModalData({
+      university: "INJIBARA UNIVERSITY",
+      college: studentRow?.college || "College of Engineering and Technology",
+      stream: studentRow?.department || "Information Technology",
+      adm_classification: studentRow?.modality || "Regular",
+      program: "Degree",
+      year: studentRow?.year_of_study || 1,
+      semester: studentRow?.semester || "II",
+      ac_year: "2025/2026",
+      student_name: studentRow?.full_name || "",
+      id_no: studentRow?.institution_student_id || "",
+      courses: courses.slice(0, 5),
+    });
+  }
+
+  async function handleRegistrarFormSubmit(payload) {
+    try {
+      const res = await fetch(`${API_BASE}/api/staff/registrations/form-submit`, {
+        method: "POST",
+        headers: authHeaders,
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      setNoticeType(res.ok ? "success" : "danger");
+      setNotice(data.message || data.error || "Registration form submitted.");
+      if (res.ok) {
+        setRegistrarModalData(null);
+        if (onRefresh) await onRefresh();
+      }
+    } catch {
+      setNoticeType("danger");
+      setNotice("Network error submitting registrar form.");
+    }
+  }
 
   const handleUpdateProfile = async (e) => {
     e.preventDefault();
@@ -166,6 +260,7 @@ export default function StaffDashboard({
     setRegisteringAuth(true);
     setNotice("");
     try {
+      const targetRole = isDean ? "head" : authRole === "dean" ? "dean" : "staff";
       const res = await fetch(`${API_BASE}/api/staff/register-authority`, {
         method: "POST",
         headers: authHeaders,
@@ -174,7 +269,7 @@ export default function StaffDashboard({
           full_name: authName.trim(),
           department: authDept.trim(),
           password: authPass.trim(),
-          role: isDean ? "head" : authRole,
+          role: targetRole,
         }),
       });
       const data = await res.json();
@@ -245,7 +340,7 @@ export default function StaffDashboard({
   };
 
   const scopedStudents =
-    isAdmin || role === "staff"
+    isAdmin || isRegistrar
       ? students
       : students.filter((s) => {
           const sDept = String(s.department || "").trim().toLowerCase();
@@ -356,7 +451,7 @@ export default function StaffDashboard({
   };
 
   const scopedRegistrations =
-    isAdmin || role === "staff"
+    isAdmin || isRegistrar
       ? registrations
       : registrations.filter((r) => {
           const rDept = String(r.department || "").trim().toLowerCase();
@@ -388,16 +483,27 @@ export default function StaffDashboard({
               {staffUser?.department ? ` • ${staffUser.department}` : ""}
             </small>
           </div>
-          <button
-            type="button"
-            className="btn btn-outline-dark btn-sm rounded-pill"
-            onClick={async () => {
-              await loadStaffExtras();
-              if (onRefresh) await onRefresh();
-            }}
-          >
-            {isAm ? "አድስ" : "Refresh"}
-          </button>
+          <div className="d-flex gap-2">
+            {isRegistrar && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm rounded-pill"
+                onClick={() => openRegistrarFormForStudent(null)}
+              >
+                {isAm ? "የሬጅስትራር ቅጽ ክፈት (Form)" : "Open Registrar Form"}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-outline-dark btn-sm rounded-pill"
+              onClick={async () => {
+                await loadStaffExtras();
+                if (onRefresh) await onRefresh();
+              }}
+            >
+              {isAm ? "አድስ" : "Refresh"}
+            </button>
+          </div>
         </div>
 
         {notice && (
@@ -406,13 +512,10 @@ export default function StaffDashboard({
           </div>
         )}
 
-        <form
-          onSubmit={handleUpdateProfile}
-          className="row g-2 mt-3 pt-3 border-top align-items-end"
-        >
+        <form onSubmit={handleUpdateProfile} className="row g-2 mt-3 pt-3 border-top align-items-end">
           <div className="col-md-5">
             <label className="form-label small fw-semibold mb-1">
-              {isAm ? "ሙሉ ስም ቀይር (Edit Full Name)" : "Edit Full Name"}
+              {isAm ? "ሙሉ ስም ቀይር" : "Edit Full Name"}
             </label>
             <input
               type="text"
@@ -424,7 +527,7 @@ export default function StaffDashboard({
           </div>
           <div className="col-md-4">
             <label className="form-label small fw-semibold mb-1">
-              {isAm ? "አዲስ የይለፍ ቃል (Optional)" : "New Password (Optional)"}
+              {isAm ? "አዲስ የይለፍ ቃል" : "New Password (Optional)"}
             </label>
             <input
               type="password"
@@ -446,6 +549,63 @@ export default function StaffDashboard({
         </form>
       </div>
 
+      {/* Registrar Assigns Common Courses Without 1-to-1 Restriction */}
+      {(isRegistrar || isAdmin) && (
+        <div className="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
+          <h5 className="fw-bold mb-1">
+            {isAm
+              ? "የጋራ (Common) ኮርስ ለመምህራን መመደብ (ያለ 1-to-1 ገደብ - Registrar)"
+              : "Assign Common Courses to Teachers (Without 1-to-1 Restriction)"}
+          </h5>
+          <small className="text-muted d-block mb-3">
+            Common courses are assigned by Registrar without 1-to-1 limit. Teachers only see courses assigned to them.
+          </small>
+          <form onSubmit={handleAssignCommonCourse} className="row g-2 align-items-end">
+            <div className="col-md-5">
+              <label className="form-label small fw-semibold mb-1">Common Course</label>
+              <select
+                className="form-select form-select-sm"
+                value={commonCourseId}
+                onChange={(e) => setCommonCourseId(e.target.value)}
+                required
+              >
+                <option value="">-- Select Common / General Course --</option>
+                {(commonCourses.length > 0 ? commonCourses : courses).map((c) => (
+                  <option key={c.course_id} value={c.course_id}>
+                    {c.code} - {c.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="col-md-5">
+              <label className="form-label small fw-semibold mb-1">Teacher</label>
+              <select
+                className="form-select form-select-sm"
+                value={commonTeacherCode}
+                onChange={(e) => setCommonTeacherCode(e.target.value)}
+                required
+              >
+                <option value="">-- Select Teacher --</option>
+                {allTeachers.map((t) => (
+                  <option key={t.staff_code} value={t.staff_code}>
+                    {t.full_name} ({t.staff_code}) - {t.department}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="col-md-2">
+              <button
+                type="submit"
+                className="btn btn-sm btn-success fw-bold w-100"
+                disabled={assigningCommon}
+              >
+                {assigningCommon ? "Saving..." : isAm ? "መድብ" : "Assign"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {(isAdmin || isDean) && (
         <div className="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
           <h5 className="fw-bold mb-1">
@@ -454,14 +614,9 @@ export default function StaffDashboard({
                 ? "የዲፓርትመንት ኃላፊ (Head) መመዝገብ እና ማስተካከል"
                 : "Register & Edit Department Heads (Dean)"
               : isAm
-              ? "አዲስ የአመራር / ሰራተኛ መለያ መመዝገብ"
-              : "Register Authority / Staff Account"}
+              ? "Registrar / Dean መለያ መመዝገብ (Admin)"
+              : "Register Registrar or Dean Account (Admin)"}
           </h5>
-          <small className="text-muted d-block mb-3">
-            {isDean
-              ? "As Dean, you view ONLY your own profile and the Department Heads you registered, and you can edit any Head you registered."
-              : "Register Head, Dean, Teacher, or Staff accounts."}
-          </small>
 
           <form onSubmit={handleRegisterAuthority} className="row g-2 align-items-end mb-3">
             <div className="col-md-2">
@@ -469,7 +624,7 @@ export default function StaffDashboard({
               <input
                 type="text"
                 className="form-control form-control-sm"
-                placeholder="e.g. head101"
+                placeholder="e.g. reg101"
                 value={authCode}
                 onChange={(e) => setAuthCode(e.target.value)}
                 required
@@ -504,11 +659,8 @@ export default function StaffDashboard({
                   value={authRole}
                   onChange={(e) => setAuthRole(e.target.value)}
                 >
-                  <option value="head">Head</option>
-                  <option value="dean">Dean</option>
-                  <option value="teacher">Teacher</option>
-                  <option value="staff">Staff</option>
-                  <option value="admin">Admin</option>
+                  <option value="staff">Registrar Staff (staff)</option>
+                  <option value="dean">College Dean (dean)</option>
                 </select>
               </div>
             )}
@@ -627,7 +779,7 @@ export default function StaffDashboard({
                             Edit
                           </button>
                         ) : (
-                          <span className="text-muted">Self</span>
+                          <span className="text-muted">-</span>
                         )}
                       </td>
                     </tr>
@@ -717,12 +869,13 @@ export default function StaffDashboard({
                 <th>Full Name</th>
                 <th>Department</th>
                 <th>Year / Sem</th>
+                {isRegistrar && <th>Form</th>}
               </tr>
             </thead>
             <tbody>
               {filteredStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="text-center text-muted py-3">
+                  <td colSpan={isRegistrar ? 6 : 5} className="text-center text-muted py-3">
                     No students in your scope.
                   </td>
                 </tr>
@@ -742,6 +895,17 @@ export default function StaffDashboard({
                     <td>
                       Year {s.year_of_study || 3} / Sem {s.semester || 2}
                     </td>
+                    {isRegistrar && (
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-dark py-0 px-2"
+                          onClick={() => openRegistrarFormForStudent(s)}
+                        >
+                          Form
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}
@@ -873,6 +1037,15 @@ export default function StaffDashboard({
           </div>
         </div>
       </div>
+
+      {registrarModalData && (
+        <RegistrarFormModal
+          formData={registrarModalData}
+          courses={courses}
+          onClose={() => setRegistrarModalData(null)}
+          onSubmitForm={handleRegistrarFormSubmit}
+        />
+      )}
     </div>
   );
 }

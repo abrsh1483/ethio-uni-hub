@@ -13,6 +13,9 @@ const app = express();
 const PORT = Number(process.env.PORT || 5000);
 const JWT_SECRET = process.env.JWT_SECRET || "injibara_uni_secret_key_2026";
 const DEFAULT_STUDENT_PASSWORD = process.env.DEFAULT_STUDENT_PASSWORD || "stud123";
+const FIVE_MINUTES_MS = 5 * 60 * 1000;
+
+const ALLOWED_STAFF_ROLES = new Set(["admin", "dean", "head", "teacher", "staff"]);
 
 app.use(cors());
 app.use(express.json({ limit: "15mb" }));
@@ -63,18 +66,41 @@ function sameDept(a, b) {
   return x === y || x.includes(y) || y.includes(x);
 }
 
-function isFreshmanCourse(courseRow) {
-  if (!courseRow) return false;
-  const yr = Number(courseRow.year_of_study || 0);
-  const code = normStr(courseRow.code);
-  const title = normStr(courseRow.title);
-  const dept = normStr(courseRow.department);
-  return (
-    yr === 1 ||
-    code.startsWith("fr") ||
-    title.includes("freshman") ||
-    dept.includes("freshman")
-  );
+function computeLetterGrade(total) {
+  const n = Number(total || 0);
+  if (n >= 85) return "A+";
+  if (n >= 80) return "A";
+  if (n >= 75) return "A-";
+  if (n >= 70) return "B+";
+  if (n >= 65) return "B";
+  if (n >= 60) return "B-";
+  if (n >= 55) return "C+";
+  if (n >= 50) return "C";
+  if (n >= 40) return "D";
+  return "F";
+}
+
+function isExamStarted(exam) {
+  if (!exam?.start_at) return true;
+  const startMs = new Date(exam.start_at).getTime();
+  if (Number.isNaN(startMs)) return true;
+  return Date.now() >= startMs;
+}
+
+function isVerificationCodeExpired(exam) {
+  if (!exam) return false;
+  const now = Date.now();
+  const expRaw = exam.code_expires_at;
+  if (expRaw) {
+    const expMs = new Date(expRaw).getTime();
+    if (!Number.isNaN(expMs) && now > expMs) return true;
+  }
+  const genRaw = exam.code_generated_at || exam.updated_at || exam.created_at;
+  if (genRaw && !expRaw) {
+    const genMs = new Date(genRaw).getTime();
+    if (!Number.isNaN(genMs) && now - genMs > FIVE_MINUTES_MS) return true;
+  }
+  return false;
 }
 
 function authenticateToken(req, res, next) {
@@ -126,6 +152,16 @@ async function ensureSchemaColumns() {
       created_by_staff_code VARCHAR(64) NULL,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )`,
+    `CREATE TABLE IF NOT EXISTS news (
+      news_id INT AUTO_INCREMENT PRIMARY KEY,
+      title VARCHAR(255) NOT NULL,
+      content TEXT NOT NULL,
+      category VARCHAR(64) DEFAULT 'Announcement',
+      image_url VARCHAR(255) NULL,
+      created_by_code VARCHAR(64) NULL,
+      created_by_role VARCHAR(32) NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`,
     `CREATE TABLE IF NOT EXISTS course_registrations (
       registration_id INT AUTO_INCREMENT PRIMARY KEY,
       student_id INT NOT NULL,
@@ -138,6 +174,10 @@ async function ensureSchemaColumns() {
     )`,
     `CREATE TABLE IF NOT EXISTS documents (
       doc_id INT AUTO_INCREMENT PRIMARY KEY,
+      course_id INT NULL,
+      course_code VARCHAR(64) NULL,
+      course_name VARCHAR(255) NULL,
+      exam_stage VARCHAR(32) DEFAULT 'GENERAL',
       title VARCHAR(255) NOT NULL,
       doc_type VARCHAR(64) DEFAULT 'Handout',
       file_path VARCHAR(255) NOT NULL,
@@ -159,9 +199,12 @@ async function ensureSchemaColumns() {
     `CREATE TABLE IF NOT EXISTS exams (
       exam_id INT AUTO_INCREMENT PRIMARY KEY,
       course_id INT NOT NULL,
+      course_code VARCHAR(64) NULL,
       title VARCHAR(255) NOT NULL,
       duration_minutes INT DEFAULT 45,
+      start_at DATETIME NULL,
       verification_code VARCHAR(100) NULL,
+      code_generated_at DATETIME NULL,
       code_expires_at DATETIME NULL,
       created_by_code VARCHAR(64) NULL,
       department VARCHAR(128) NULL,
@@ -194,6 +237,9 @@ async function ensureSchemaColumns() {
     "ALTER TABLE staff_users ADD COLUMN password VARCHAR(255) NULL",
     "ALTER TABLE staff_users ADD COLUMN created_by_staff_code VARCHAR(64) NULL",
     "ALTER TABLE staff_users ADD COLUMN college VARCHAR(128) NULL",
+    "ALTER TABLE news ADD COLUMN category VARCHAR(64) DEFAULT 'Announcement'",
+    "ALTER TABLE news ADD COLUMN image_url VARCHAR(255) NULL",
+    "ALTER TABLE news ADD COLUMN created_by_role VARCHAR(32) NULL",
     "ALTER TABLE courses ADD COLUMN college VARCHAR(128) NULL",
     "ALTER TABLE courses ADD COLUMN assigned_teacher_code VARCHAR(64) NULL",
     "ALTER TABLE courses ADD COLUMN assigned_teacher_name VARCHAR(255) NULL",
@@ -202,6 +248,13 @@ async function ensureSchemaColumns() {
     "ALTER TABLE students ADD COLUMN modality VARCHAR(32) DEFAULT 'regular'",
     "ALTER TABLE students ADD COLUMN cost_sharing_json LONGTEXT NULL",
     "ALTER TABLE students ADD COLUMN phone VARCHAR(32) NULL",
+    "ALTER TABLE documents ADD COLUMN course_id INT NULL",
+    "ALTER TABLE documents ADD COLUMN course_code VARCHAR(64) NULL",
+    "ALTER TABLE documents ADD COLUMN course_name VARCHAR(255) NULL",
+    "ALTER TABLE documents ADD COLUMN exam_stage VARCHAR(32) DEFAULT 'GENERAL'",
+    "ALTER TABLE exams ADD COLUMN course_code VARCHAR(64) NULL",
+    "ALTER TABLE exams ADD COLUMN start_at DATETIME NULL",
+    "ALTER TABLE exams ADD COLUMN code_generated_at DATETIME NULL",
     "ALTER TABLE exams ADD COLUMN code_expires_at DATETIME NULL",
     "ALTER TABLE grades ADD COLUMN forwarded_to_head TINYINT(1) DEFAULT 0",
     "ALTER TABLE grades ADD COLUMN forwarded_to_registrar TINYINT(1) DEFAULT 0",
@@ -442,7 +495,7 @@ app.put("/api/student/profile", authenticateToken, (_req, res) => {
 });
 
 // ==========================================
-// 2. AI CHATBOT
+// 2. AI CHATBOT & NEWS
 // ==========================================
 app.post("/api/ai/chat", async (req, res) => {
   try {
@@ -475,6 +528,80 @@ app.post("/api/ai/chat", async (req, res) => {
   }
 });
 
+app.get("/api/news", async (_req, res) => {
+  try {
+    const [rows] = await pool.query("SELECT * FROM news ORDER BY created_at DESC, news_id DESC");
+    return res.json({ news: rows });
+  } catch (err) {
+    console.error("Fetch news error:", err);
+    return res.status(500).json({ error: "Failed to load news." });
+  }
+});
+
+app.post("/api/news", authenticateToken, async (req, res) => {
+  try {
+    const u = req.user || {};
+    const actorRole = normStr(u.role);
+    if (u.actor_type !== "staff" || !["admin", "dean", "staff", "head"].includes(actorRole)) {
+      return res.status(403).json({ error: "Only authorized administration roles can post news." });
+    }
+
+    const { title, content, category, image_url } = req.body || {};
+    if (!String(title || "").trim() || !String(content || "").trim()) {
+      return res.status(400).json({ error: "News title and content are required." });
+    }
+
+    const [result] = await pool.query(
+      `INSERT INTO news (title, content, category, image_url, created_by_code, created_by_role)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        String(title).trim(),
+        String(content).trim(),
+        String(category || "Announcement").trim(),
+        image_url ? String(image_url).trim() : null,
+        String(u.staff_code || ""),
+        actorRole,
+      ]
+    );
+
+    const [createdRows] = await pool.query("SELECT * FROM news WHERE news_id = ? LIMIT 1", [
+      result.insertId,
+    ]);
+
+    return res.status(201).json({
+      message: "News published successfully!",
+      newsItem: createdRows[0],
+    });
+  } catch (err) {
+    console.error("Create news error:", err);
+    return res.status(500).json({ error: "Failed to publish news." });
+  }
+});
+
+app.delete("/api/news/:newsId", authenticateToken, async (req, res) => {
+  try {
+    const u = req.user || {};
+    const actorRole = normStr(u.role);
+    if (u.actor_type !== "staff") return res.status(403).json({ error: "Unauthorized." });
+
+    const newsId = Number(req.params.newsId);
+    const [rows] = await pool.query("SELECT * FROM news WHERE news_id = ? LIMIT 1", [newsId]);
+    const item = rows[0];
+    if (!item) return res.status(404).json({ error: "News item not found." });
+
+    const isOwner = normStr(item.created_by_code) === normStr(u.staff_code);
+    if (actorRole !== "admin" && !isOwner) {
+      return res.status(403).json({ error: "Only Admin or the author can delete this news item." });
+    }
+
+    await pool.query("DELETE FROM news WHERE news_id = ?", [newsId]);
+    return res.json({ message: "News deleted successfully!", news_id: newsId });
+  } catch (err) {
+    console.error("Delete news error:", err);
+    return res.status(500).json({ error: "Failed to delete news." });
+  }
+});
+
 // ==========================================
 // 3. STAFF LOGIN, PROFILE & AUTHORITY MANAGEMENT
 // ==========================================
@@ -494,20 +621,14 @@ app.post("/api/staff/login", async (req, res) => {
       [cleanCode]
     );
     const staff = rows[0];
-    if (!staff) {
-      return res.status(401).json({ error: "Invalid staff credentials." });
-    }
+    if (!staff) return res.status(401).json({ error: "Invalid staff credentials." });
 
     const dbPass = String(staff.password ?? staff.password_hash ?? staff.pass ?? "").trim();
-    if (cleanPass !== dbPass) {
-      return res.status(401).json({ error: "Invalid staff credentials." });
-    }
+    if (cleanPass !== dbPass) return res.status(401).json({ error: "Invalid staff credentials." });
 
     const dbRole = normStr(staff.role);
     if (cleanRole && dbRole && dbRole !== cleanRole) {
-      return res.status(403).json({
-        error: `Account role is '${dbRole}', not '${cleanRole}'.`,
-      });
+      return res.status(403).json({ error: `Account role is '${dbRole}', not '${cleanRole}'.` });
     }
 
     const token = jwt.sign(
@@ -629,16 +750,17 @@ app.post("/api/staff/register-authority", authenticateToken, async (req, res) =>
 
     const actorRole = normStr(u.role);
     const { staff_code, full_name, department, college, password, role: targetRole } = req.body || {};
-    const desiredRole = normStr(targetRole);
+    const desiredRole = normStr(targetRole || "staff");
 
     if (!staff_code || !full_name || !password) {
       return res.status(400).json({ error: "Code, full name, and password are required." });
     }
-
+    if (!ALLOWED_STAFF_ROLES.has(desiredRole)) {
+      return res.status(400).json({ error: "Invalid authority role." });
+    }
     if (actorRole === "dean" && desiredRole !== "head") {
       return res.status(403).json({ error: "Dean is only allowed to register Department Heads." });
     }
-
     if (actorRole === "head") {
       if (desiredRole !== "teacher") {
         return res.status(403).json({ error: "Department Head can only register Teachers." });
@@ -647,7 +769,6 @@ app.post("/api/staff/register-authority", authenticateToken, async (req, res) =>
         return res.status(403).json({ error: "Cannot register teachers in another department." });
       }
     }
-
     if (!["admin", "dean", "head"].includes(actorRole)) {
       return res.status(403).json({ error: "You do not have permission to register staff." });
     }
@@ -712,7 +833,7 @@ app.put("/api/staff/authorities/:staffCode", authenticateToken, async (req, res)
 
     const actorRole = normStr(u.role);
     const targetCode = String(req.params.staffCode || "").trim();
-    const { full_name, department, college, password } = req.body || {};
+    const { full_name, department, college, password, role: nextRole } = req.body || {};
 
     const [rows] = await pool.query(
       "SELECT staff_id, staff_code, full_name, role, department, college, created_by_staff_code FROM staff_users WHERE LOWER(TRIM(staff_code)) = LOWER(TRIM(?)) LIMIT 1",
@@ -738,6 +859,10 @@ app.put("/api/staff/authorities/:staffCode", authenticateToken, async (req, res)
     const updates = [];
     const params = [];
 
+    if (actorRole === "admin" && nextRole && ALLOWED_STAFF_ROLES.has(normStr(nextRole))) {
+      updates.push("role = ?");
+      params.push(normStr(nextRole));
+    }
     if (full_name && String(full_name).trim()) {
       updates.push("full_name = ?");
       params.push(String(full_name).trim());
@@ -776,8 +901,38 @@ app.put("/api/staff/authorities/:staffCode", authenticateToken, async (req, res)
   }
 });
 
+app.delete("/api/staff/authorities/:staffCode", authenticateToken, async (req, res) => {
+  try {
+    const u = req.user || {};
+    if (u.actor_type !== "staff" || normStr(u.role) !== "admin") {
+      return res.status(403).json({ error: "Only Admin can remove staff/authority accounts." });
+    }
+
+    const targetCode = String(req.params.staffCode || "").trim();
+    if (normStr(targetCode) === normStr(u.staff_code)) {
+      return res.status(400).json({ error: "Admin cannot delete their own active account." });
+    }
+
+    const [rows] = await pool.query(
+      "SELECT staff_id, staff_code, full_name, role FROM staff_users WHERE LOWER(TRIM(staff_code)) = LOWER(TRIM(?)) LIMIT 1",
+      [targetCode]
+    );
+    const target = rows[0];
+    if (!target) return res.status(404).json({ error: "Authority record not found." });
+
+    await pool.query("DELETE FROM staff_users WHERE staff_id = ?", [target.staff_id]);
+    return res.json({
+      message: `Removed ${target.full_name} (${target.staff_code}) successfully.`,
+      staff_code: target.staff_code,
+    });
+  } catch (err) {
+    console.error("Delete authority error:", err);
+    return res.status(500).json({ error: "Failed to delete authority." });
+  }
+});
+
 // ==========================================
-// 4. COURSES, REGISTRATION & ASSIGNMENTS
+// 4. COURSES, STUDENTS & TEACHER ASSIGNMENTS
 // ==========================================
 app.get("/api/courses", authenticateToken, async (req, res) => {
   try {
@@ -799,15 +954,15 @@ app.get("/api/courses", authenticateToken, async (req, res) => {
 
       if (role === "teacher") {
         const [assignRows] = await pool.query(
-          "SELECT DISTINCT course_id FROM teacher_assignments WHERE (teacher_code IS NOT NULL AND LOWER(TRIM(teacher_code)) = ?) OR (teacher_full_name IS NOT NULL AND LOWER(TRIM(teacher_full_name)) = ?)",
+          "SELECT DISTINCT course_id, course_code FROM teacher_assignments WHERE (teacher_code IS NOT NULL AND LOWER(TRIM(teacher_code)) = ?) OR (teacher_full_name IS NOT NULL AND LOWER(TRIM(teacher_full_name)) = ?)",
           [myCode, myName]
         );
-        const allowedCourseIds = new Set(
-          assignRows.map((a) => Number(a.course_id)).filter(Boolean)
-        );
+        const allowedCourseIds = new Set(assignRows.map((a) => Number(a.course_id)).filter(Boolean));
+        const allowedCourseCodes = new Set(assignRows.map((a) => normStr(a.course_code)).filter(Boolean));
         const filteredCourses = courses.filter(
           (c) =>
             allowedCourseIds.has(Number(c.course_id)) ||
+            allowedCourseCodes.has(normStr(c.code)) ||
             (c.assigned_teacher_code && normStr(c.assigned_teacher_code) === myCode) ||
             (c.assigned_teacher_name && normStr(c.assigned_teacher_name) === myName)
         );
@@ -960,8 +1115,317 @@ app.get("/api/staff/students", authenticateToken, async (req, res) => {
   }
 });
 
+async function fetchTeacherAssignmentsForUser(u) {
+  const role = normStr(u.role);
+  const myCode = normStr(u.staff_code);
+  const myName = normStr(u.full_name);
+  const myDept = String(u.department || "").trim();
+
+  const [rows] = await pool.query(
+    `SELECT ta.*,
+            c.code AS course_code_join,
+            c.title AS course_title,
+            s.full_name AS student_full_name,
+            s.institution_student_id
+     FROM teacher_assignments ta
+     LEFT JOIN courses c ON ta.course_id = c.course_id
+     LEFT JOIN students s ON ta.student_id = s.student_id`
+  );
+
+  if (role === "teacher") {
+    return rows.filter(
+      (r) =>
+        (r.teacher_code && normStr(r.teacher_code) === myCode) ||
+        (r.teacher_full_name && normStr(r.teacher_full_name) === myName)
+    );
+  }
+  if (role === "head") {
+    return rows.filter(
+      (r) =>
+        normStr(r.assigned_by_code) === myCode ||
+        (r.department && sameDept(r.department, myDept))
+    );
+  }
+  return rows;
+}
+
+app.get("/api/head/teacher-assignments", authenticateToken, async (req, res) => {
+  try {
+    if (req.user?.actor_type !== "staff") return res.status(403).json({ error: "Unauthorized." });
+    const list = await fetchTeacherAssignmentsForUser(req.user);
+    return res.json(list);
+  } catch (err) {
+    console.error("Teacher assignments error:", err);
+    return res.status(500).json({ error: "Failed to load assignments." });
+  }
+});
+
+app.get("/api/teacher/assignments", authenticateToken, async (req, res) => {
+  try {
+    if (req.user?.actor_type !== "staff") return res.status(403).json({ error: "Unauthorized." });
+    const list = await fetchTeacherAssignmentsForUser(req.user);
+    return res.json(list);
+  } catch (err) {
+    console.error("Teacher assignments error:", err);
+    return res.status(500).json({ error: "Failed to load teacher assignments." });
+  }
+});
+
 // ==========================================
-// 5. STUDENT RESULTS & ONLINE EXAMS
+// 5. MATERIALS (PPT, PDF, ASSIGNMENT), EXAMS & GRADES
+// ==========================================
+app.get("/api/pdfs", authenticateToken, async (_req, res) => {
+  try {
+    const [rows] = await pool.query("SELECT * FROM documents ORDER BY created_at DESC, doc_id DESC");
+    return res.json(rows);
+  } catch (err) {
+    console.error("Fetch documents error:", err);
+    return res.status(500).json({ error: "Failed to load materials." });
+  }
+});
+
+app.post("/api/teacher/materials", authenticateToken, async (req, res) => {
+  try {
+    const u = req.user || {};
+    if (u.actor_type !== "staff" || !["teacher", "head", "admin"].includes(normStr(u.role))) {
+      return res.status(403).json({ error: "Only teachers or authorized staff can upload materials." });
+    }
+
+    const {
+      course_id,
+      course_code,
+      course_name,
+      exam_stage,
+      title,
+      doc_type,
+      file_name,
+      file_base64,
+      file_path,
+    } = req.body || {};
+
+    if (!String(title || "").trim()) {
+      return res.status(400).json({ error: "Material title is required." });
+    }
+
+    let savedPath = String(file_path || "/uploads/course-material.pdf").trim();
+    if (file_base64 && String(file_base64).includes(",")) {
+      const base64Data = String(file_base64).split(",")[1];
+      const safeName = `${Date.now()}-${String(file_name || "material").replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+      const fullDiskPath = path.join(uploadsDir, safeName);
+      fs.writeFileSync(fullDiskPath, Buffer.from(base64Data, "base64"));
+      savedPath = `/uploads/${safeName}`;
+    }
+
+    await pool.query(
+      `INSERT INTO documents
+       (course_id, course_code, course_name, exam_stage, title, doc_type, file_path, uploaded_by_code)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        course_id ? Number(course_id) : null,
+        course_code ? String(course_code).trim().toUpperCase() : null,
+        course_name ? String(course_name).trim() : null,
+        String(exam_stage || "GENERAL").trim().toUpperCase(),
+        String(title).trim(),
+        String(doc_type || "Material").trim(),
+        savedPath,
+        String(u.staff_code || ""),
+      ]
+    );
+
+    return res.status(201).json({
+      message: "Course material uploaded successfully!",
+      file_path: savedPath,
+    });
+  } catch (err) {
+    console.error("Upload material error:", err);
+    return res.status(500).json({ error: "Failed to upload material." });
+  }
+});
+
+app.post("/api/teacher/courses-with-questions", authenticateToken, async (req, res) => {
+  try {
+    const u = req.user || {};
+    if (u.actor_type !== "staff" || !["teacher", "head", "admin"].includes(normStr(u.role))) {
+      return res.status(403).json({ error: "Only teachers can prepare exam questions." });
+    }
+
+    const {
+      course_id,
+      course_code,
+      course_name,
+      verification_code,
+      verification_number,
+      duration_minutes,
+      start_at,
+      exam_stage,
+      questions = [],
+    } = req.body || {};
+
+    const cleanCode = String(course_code || "").trim().toUpperCase();
+    const cleanVer = String(verification_code || verification_number || "").trim();
+
+    let targetCourseId = course_id ? Number(course_id) : null;
+    if (!targetCourseId && cleanCode) {
+      const [cRows] = await pool.query(
+        "SELECT course_id FROM courses WHERE UPPER(TRIM(code)) = ? LIMIT 1",
+        [cleanCode]
+      );
+      if (cRows[0]) targetCourseId = Number(cRows[0].course_id);
+    }
+
+    if (!targetCourseId) {
+      return res.status(400).json({ error: "Valid assigned course is required." });
+    }
+
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + FIVE_MINUTES_MS);
+    const examTitle = `${cleanCode || "Course"} ${String(exam_stage || "Exam").trim()} (${course_name || ""})`.trim();
+
+    await pool.query(
+      `INSERT INTO exams
+       (course_id, course_code, title, duration_minutes, start_at, verification_code, code_generated_at, code_expires_at, created_by_code, department, questions_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        targetCourseId,
+        cleanCode || null,
+        examTitle,
+        Number(duration_minutes || 45),
+        start_at ? new Date(start_at) : null,
+        cleanVer || null,
+        now,
+        expiresAt,
+        String(u.staff_code || ""),
+        String(u.department || ""),
+        JSON.stringify(Array.isArray(questions) ? questions : []),
+      ]
+    );
+
+    return res.status(201).json({
+      message: "Exam questions, course code & verification number saved!",
+    });
+  } catch (err) {
+    console.error("Prepare exam error:", err);
+    return res.status(500).json({ error: "Failed to save exam questions." });
+  }
+});
+
+app.post("/api/teacher/grades/save", authenticateToken, async (req, res) => {
+  try {
+    const u = req.user || {};
+    if (u.actor_type !== "staff" || !["teacher", "head", "admin"].includes(normStr(u.role))) {
+      return res.status(403).json({ error: "Unauthorized." });
+    }
+
+    const {
+      grade_id,
+      student_id,
+      course_id,
+      mid_score = 0,
+      assignment_score = 0,
+      final_score = 0,
+    } = req.body || {};
+
+    const midNum = Number(mid_score || 0);
+    const asgNum = Number(assignment_score || 0);
+    const finNum = Number(final_score || 0);
+    const total = Number((midNum + asgNum + finNum).toFixed(2));
+    const letter = computeLetterGrade(total);
+
+    if (grade_id) {
+      await pool.query(
+        `UPDATE grades
+         SET mid_score = ?, assignment_score = ?, final_score = ?, score = ?, grade = ?, forwarded_to_head = 1
+         WHERE grade_id = ?`,
+        [midNum, asgNum, finNum, total, letter, Number(grade_id)]
+      );
+    } else {
+      if (!student_id || !course_id) {
+        return res.status(400).json({ error: "Student and course are required." });
+      }
+      const [existing] = await pool.query(
+        "SELECT grade_id FROM grades WHERE student_id = ? AND course_id = ? LIMIT 1",
+        [Number(student_id), Number(course_id)]
+      );
+      if (existing.length > 0) {
+        await pool.query(
+          `UPDATE grades
+           SET mid_score = ?, assignment_score = ?, final_score = ?, score = ?, grade = ?, forwarded_to_head = 1
+           WHERE grade_id = ?`,
+          [midNum, asgNum, finNum, total, letter, existing[0].grade_id]
+        );
+      } else {
+        await pool.query(
+          `INSERT INTO grades
+           (student_id, course_id, mid_score, assignment_score, final_score, score, grade, forwarded_to_head, forwarded_to_registrar, released_to_student)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, 0)`,
+          [Number(student_id), Number(course_id), midNum, asgNum, finNum, total, letter]
+        );
+      }
+    }
+
+    return res.json({ message: "Student Mid, Assignment & Final score saved!" });
+  } catch (err) {
+    console.error("Save grade error:", err);
+    return res.status(500).json({ error: "Failed to save grade." });
+  }
+});
+
+app.post("/api/teacher/grades/send-to-head", authenticateToken, async (req, res) => {
+  try {
+    const u = req.user || {};
+    if (u.actor_type !== "staff" || !["teacher", "head", "admin"].includes(normStr(u.role))) {
+      return res.status(403).json({ error: "Unauthorized." });
+    }
+    await pool.query("UPDATE grades SET forwarded_to_head = 1");
+    return res.json({ message: "All student grades sent to Department Head!" });
+  } catch (err) {
+    console.error("Send grades to head error:", err);
+    return res.status(500).json({ error: "Failed to send grades to Head." });
+  }
+});
+
+app.post("/api/teacher/grades/notify-results", authenticateToken, async (req, res) => {
+  try {
+    const u = req.user || {};
+    if (u.actor_type !== "staff" || !["teacher", "head", "admin"].includes(normStr(u.role))) {
+      return res.status(403).json({ error: "Unauthorized." });
+    }
+    const { forward_to_head = true } = req.body || {};
+    if (forward_to_head) {
+      await pool.query("UPDATE grades SET forwarded_to_head = 1, released_to_student = 1");
+    } else {
+      await pool.query("UPDATE grades SET released_to_student = 1");
+    }
+    return res.json({
+      message:
+        "All students' Mid, Assignment & Final results announced and grades forwarded to Department Head!",
+    });
+  } catch (err) {
+    console.error("Notify results error:", err);
+    return res.status(500).json({ error: "Failed to announce results." });
+  }
+});
+
+app.get("/api/staff/grades", authenticateToken, async (req, res) => {
+  try {
+    const u = req.user || {};
+    if (u.actor_type !== "staff") return res.status(403).json({ error: "Unauthorized." });
+
+    const [rows] = await pool.query(
+      `SELECT g.*, s.full_name, s.institution_student_id, s.department, c.code, c.title
+       FROM grades g
+       LEFT JOIN students s ON g.student_id = s.student_id
+       LEFT JOIN courses c ON g.course_id = c.course_id`
+    );
+    return res.json(rows);
+  } catch (err) {
+    console.error("Staff grades fetch error:", err);
+    return res.status(500).json({ error: "Failed to load grades." });
+  }
+});
+
+// ==========================================
+// 6. STUDENT RESULTS & ONLINE EXAMS
 // ==========================================
 app.get("/api/results", authenticateToken, async (req, res) => {
   try {
@@ -981,7 +1445,7 @@ app.get("/api/results", authenticateToken, async (req, res) => {
       return res.json({
         released: false,
         results: [],
-        message: "ውጤት ገና በሬጅስትራር/ዲፓርትመንት አልተለቀቀም።",
+        message: "ውጤት ገና በመምህር/ዲፓርትመንት/ሬጅስትራር አልተለቀቀም።",
       });
     }
     return res.json({ released: true, results: releasedRows });
@@ -996,17 +1460,73 @@ app.get("/api/exams", authenticateToken, async (req, res) => {
     const u = req.user || {};
     if (u.actor_type === "student") {
       const [rows] = await pool.query(
-        `SELECT e.exam_id, e.course_id, e.title, e.duration_minutes, e.department, c.code, c.title AS course_title
+        `SELECT e.exam_id, e.course_id, e.course_code, e.title, e.duration_minutes, e.start_at,
+                e.verification_code, e.code_generated_at, e.code_expires_at, e.department,
+                c.code, c.title AS course_title
          FROM exams e
          LEFT JOIN courses c ON e.course_id = c.course_id`
       );
-      return res.json(rows);
+      return res.json(rows.filter((ex) => isExamStarted(ex)));
     }
     const [rows] = await pool.query("SELECT * FROM exams");
     return res.json(rows);
   } catch (err) {
     console.error("Exams fetch error:", err);
     return res.status(500).json({ error: "Failed to load exams." });
+  }
+});
+
+app.post("/api/exams/verify-access", authenticateToken, async (req, res) => {
+  try {
+    const { verification_code, course_code, institution_student_id, full_name } = req.body || {};
+    const codeInput = normStr(verification_code);
+    const courseInput = normStr(course_code);
+
+    const [rows] = await pool.query(
+      `SELECT e.*, c.code AS join_code, c.title AS join_title
+       FROM exams e
+       LEFT JOIN courses c ON e.course_id = c.course_id`
+    );
+
+    const exam = rows.find((ex) => {
+      const exVer = normStr(ex.verification_code);
+      const exCode = normStr(ex.course_code || ex.join_code);
+      return exVer && exVer === codeInput && (!courseInput || exCode === courseInput);
+    });
+
+    if (!exam) {
+      return res.status(403).json({ error: "Invalid Verification Number or Course Code." });
+    }
+    if (!isExamStarted(exam)) {
+      return res.status(403).json({ error: "Exam time has not started yet." });
+    }
+    if (isVerificationCodeExpired(exam)) {
+      return res.status(403).json({ error: "Verification Code has expired (5-minute limit)." });
+    }
+
+    let questions = [];
+    try {
+      questions = JSON.parse(exam.questions_json || "[]");
+    } catch {
+      questions = [];
+    }
+
+    return res.json({
+      access_session: {
+        institution_student_id: String(institution_student_id || ""),
+        full_name: String(full_name || ""),
+      },
+      exam: {
+        exam_id: exam.exam_id,
+        title: exam.title,
+        course_code: exam.course_code || exam.join_code || "",
+        duration_minutes: exam.duration_minutes,
+      },
+      questions,
+    });
+  } catch (err) {
+    console.error("Verify access error:", err);
+    return res.status(500).json({ error: "Verification failed." });
   }
 });
 
@@ -1023,7 +1543,13 @@ app.post("/api/student/exams/:examId/start", authenticateToken, async (req, res)
     const exam = rows[0];
     if (!exam) return res.status(404).json({ error: "Exam not found." });
 
-    if (exam.verification_code && String(exam.verification_code).trim() !== codeInput) {
+    if (!isExamStarted(exam)) {
+      return res.status(403).json({ error: "Exam scheduled time has not arrived yet." });
+    }
+    if (isVerificationCodeExpired(exam)) {
+      return res.status(403).json({ error: "Verification code has expired (5-minute limit)." });
+    }
+    if (exam.verification_code && normStr(exam.verification_code) !== normStr(codeInput)) {
       return res.status(403).json({ error: "Invalid exam verification code." });
     }
 
@@ -1037,8 +1563,11 @@ app.post("/api/student/exams/:examId/start", authenticateToken, async (req, res)
     return res.json({
       exam: {
         exam_id: exam.exam_id,
+        course_code: exam.course_code || "",
         title: exam.title,
         duration_minutes: exam.duration_minutes,
+        start_at: exam.start_at,
+        code_expires_at: exam.code_expires_at,
         questions,
       },
     });
@@ -1072,7 +1601,11 @@ app.post("/api/student/exams/:examId/submit", authenticateToken, async (req, res
     questions.forEach((q, idx) => {
       const keyIdx = q.index ?? idx;
       const given = String(answers[keyIdx] ?? "").trim().toLowerCase();
-      const expected = String(q.correct_answer ?? q.answer ?? "").trim().toLowerCase();
+      const expected = String(
+        q.correct_option ?? q.correct_answer ?? q.answer ?? ""
+      )
+        .trim()
+        .toLowerCase();
       if (expected && given === expected) {
         score += Number(q.points || 1);
       }

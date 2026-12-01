@@ -168,7 +168,10 @@ export default function StudentDashboard({ user, onLogout }) {
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
         <div>
           <h2>የተማሪ አካዳሚክ ፖርታል (Student Dashboard)</h2>
-          <p>{user?.full_name} • {user?.institution_student_id} • {user?.department}</p>
+          <p>
+            {user?.full_name} • {user?.institution_student_id} • {user?.department} • Year{" "}
+            {user?.year_of_study || 1} / Sem {user?.semester || 1}
+          </p>
         </div>
         <button
           onClick={onLogout}
@@ -197,10 +200,19 @@ export default function StudentDashboard({ user, onLogout }) {
             return (
               <div
                 key={c.course_id}
-                style={{ background: "#1e293b", padding: 12, marginBottom: 8, borderRadius: 6, display: "flex", justifyContent: "space-between" }}
+                style={{
+                  background: "#1e293b",
+                  padding: 12,
+                  marginBottom: 8,
+                  borderRadius: 6,
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
               >
                 <div>
                   <strong>{c.code}</strong> - {c.title} ({c.credit_hours} Cr.Hr)
+                  {c.assigned_teacher_name ? ` • Instructor: ${c.assigned_teacher_name}` : ""}
                 </div>
                 {reg ? (
                   <span>ተመዝግቧል ({reg.status})</span>
@@ -269,7 +281,14 @@ export default function StudentDashboard({ user, onLogout }) {
                 exams.map((ex) => (
                   <div
                     key={ex.exam_id}
-                    style={{ background: "#1e293b", padding: 12, marginTop: 10, borderRadius: 6, display: "flex", justifyContent: "space-between" }}
+                    style={{
+                      background: "#1e293b",
+                      padding: 12,
+                      marginTop: 10,
+                      borderRadius: 6,
+                      display: "flex",
+                      justifyContent: "space-between",
+                    }}
                   >
                     <span>{ex.title} ({ex.duration_minutes} ደቂቃ)</span>
                     <button onClick={() => startExam(ex.exam_id)}>ፈተና ጀምር</button>

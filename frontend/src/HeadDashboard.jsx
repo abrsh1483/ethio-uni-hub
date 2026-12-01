@@ -6,6 +6,7 @@ const API_BASE = ENV_ORIGIN || "";
 function getStoredToken() {
   return (
     localStorage.getItem("ethio_uni_token") ||
+    localStorage.getItem("inu_token") ||
     localStorage.getItem("token") ||
     ""
   );
@@ -33,12 +34,18 @@ export default function HeadDashboard({
     return rec === mine || rec.includes(mine) || mine.includes(rec);
   };
 
-  // Current profile state (editable name & password)
+  const isCommonCourse = (c) => {
+    const title = String(c?.title || "").toLowerCase();
+    const code = String(c?.code || "").toLowerCase();
+    return Boolean(c?.is_common) || title.includes("common") || code.startsWith("cmn") || code.startsWith("fr");
+  };
+
+  // Profile state
   const [profileName, setProfileName] = useState(staffUser?.full_name || "");
   const [profilePassword, setProfilePassword] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
 
-  // Register Teachers state (Head -> Register Teachers in own department)
+  // Register Teachers state
   const [teacherCodeInput, setTeacherCodeInput] = useState("");
   const [teacherNameInput, setTeacherNameInput] = useState("");
   const [teacherDeptInput, setTeacherDeptInput] = useState(
@@ -47,14 +54,20 @@ export default function HeadDashboard({
   const [teacherPassInput, setTeacherPassInput] = useState("");
   const [registeringTeacher, setRegisteringTeacher] = useState(false);
 
-  // Course creation state
+  // Course creation state (1-to-1 course to teacher, excluding common courses)
   const [code, setCode] = useState("");
   const [title, setTitle] = useState("");
   const [creditHours, setCreditHours] = useState("3");
   const [yearOfStudy, setYearOfStudy] = useState("1");
+  const [courseSemester, setCourseSemester] = useState("1");
+  const [courseTeacherCode, setCourseTeacherCode] = useState("");
   const [addingCourse, setAddingCourse] = useState(false);
 
-  // Cost Sharing & Freshman Direct Registration Form State
+  // 1-to-1 reassign state for existing non-common course
+  const [reassignCourseId, setReassignCourseId] = useState("");
+  const [reassignTeacherCode, setReassignTeacherCode] = useState("");
+
+  // Freshman & Cost Sharing state
   const [freshId, setFreshId] = useState("");
   const [freshName, setFreshName] = useState("");
   const [freshSex, setFreshSex] = useState("Male");
@@ -81,23 +94,22 @@ export default function HeadDashboard({
   const [freshFoodCost, setFreshFoodCost] = useState("7980.00");
   const [freshBoardingCost, setFreshBoardingCost] = useState("300.00");
   const [freshMedicalCost, setFreshMedicalCost] = useState("50.00");
-  const [freshScore, setFreshScore] = useState("");
   const [registeredFreshmenList, setRegisteredFreshmenList] = useState([]);
 
-  // All students under Head's scope
+  // Students & Semester Batch assignment
   const [students, setStudents] = useState([]);
   const [headYearFilter, setHeadYearFilter] = useState("ALL");
+  const [headSemFilter, setHeadSemFilter] = useState("ALL");
 
-  // Assign students to chosen Teacher by full name & batch
   const [authorities, setAuthorities] = useState([]);
   const [teacherFullName, setTeacherFullName] = useState("");
   const [teacherCode, setTeacherCode] = useState("");
-  const [batchCode, setBatchCode] = useState("BATCH-1");
+  const [batchCode, setBatchCode] = useState("SEM1-BATCH-1");
   const [assignCourseId, setAssignCourseId] = useState("");
   const [selectedStudentIds, setSelectedStudentIds] = useState([]);
   const [assignments, setAssignments] = useState([]);
 
-  // Grades sent by teachers to Head -> forward to Registrar (Staff)
+  // Grades from teachers -> submit each student's all course grades at a time to Registrar
   const [headGrades, setHeadGrades] = useState([]);
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState("info");
@@ -117,12 +129,7 @@ export default function HeadDashboard({
 
   async function loadHeadExtras() {
     const activeToken = getStoredToken();
-    if (!activeToken) {
-      setNoticeType("warning");
-      setNotice("Session token not found. Please login again.");
-      return;
-    }
-
+    if (!activeToken) return;
     const headers = {
       "Content-Type": "application/json",
       Authorization: `Bearer ${activeToken}`,
@@ -135,12 +142,6 @@ export default function HeadDashboard({
         fetch(`${API_BASE}/api/head/teacher-assignments`, { headers }),
         fetch(`${API_BASE}/api/staff/grades`, { headers }),
       ]);
-
-      if (stRes.status === 401 || auRes.status === 401) {
-        setNoticeType("danger");
-        setNotice("Session expired. Please logout and login again.");
-        return;
-      }
 
       if (stRes.ok) {
         const stList = await stRes.json();
@@ -177,14 +178,20 @@ export default function HeadDashboard({
       }
     } catch (err) {
       console.error(err);
-      setNoticeType("danger");
-      setNotice("Cannot connect to backend server.");
     }
   }
 
   useEffect(() => {
     loadHeadExtras();
   }, [token, registrations.length]);
+
+  const teachers = authorities.filter((a) => String(a.role).toLowerCase() === "teacher");
+  const deptCourses = courses.filter(
+    (c) => !isCommonCourse(c) && (!c.department || isSameDepartment(c.department))
+  );
+  const assignedTeacherCodesForCourses = new Set(
+    deptCourses.map((c) => String(c.assigned_teacher_code || "").trim().toLowerCase()).filter(Boolean)
+  );
 
   const totalCostSharing = (
     Number(freshTuitionCost || 0) +
@@ -195,9 +202,7 @@ export default function HeadDashboard({
 
   const handleRegisterTeacher = async (e) => {
     e.preventDefault();
-    if (!teacherCodeInput.trim() || !teacherNameInput.trim() || !teacherPassInput.trim()) {
-      return;
-    }
+    if (!teacherCodeInput.trim() || !teacherNameInput.trim() || !teacherPassInput.trim()) return;
     setRegisteringTeacher(true);
     setNotice("");
     try {
@@ -218,19 +223,13 @@ export default function HeadDashboard({
         setNotice(data.error || "Failed to register teacher.");
         return;
       }
-
-      const newlyRegisteredName = teacherNameInput.trim();
-      const newlyRegisteredCode = teacherCodeInput.trim();
-
+      setTeacherFullName(teacherNameInput.trim());
+      setTeacherCode(teacherCodeInput.trim());
       setTeacherCodeInput("");
       setTeacherNameInput("");
       setTeacherPassInput("");
-      setTeacherFullName(newlyRegisteredName);
-      setTeacherCode(newlyRegisteredCode);
       setNoticeType("success");
-      setNotice(
-        data.message || `Teacher "${newlyRegisteredName}" (${newlyRegisteredCode}) registered!`
-      );
+      setNotice(data.message || "Teacher registered!");
       await loadHeadExtras();
       if (onRefresh) await onRefresh();
     } catch {
@@ -261,7 +260,6 @@ export default function HeadDashboard({
         setNotice(data.error || "Failed to update profile.");
         return;
       }
-
       const updatedStaff = {
         ...(staffUser || {}),
         full_name: data.staff?.full_name || profileName.trim(),
@@ -269,7 +267,7 @@ export default function HeadDashboard({
       localStorage.setItem("ethio_uni_staff", JSON.stringify(updatedStaff));
       setProfilePassword("");
       setNoticeType("success");
-      setNotice(data.message || "Profile updated successfully!");
+      setNotice(data.message || "Profile updated!");
       if (onRefresh) await onRefresh();
     } catch {
       setNoticeType("danger");
@@ -279,9 +277,33 @@ export default function HeadDashboard({
     }
   };
 
+  // Add department course with strict 1-to-1 teacher assignment (common courses excluded)
   const handleAddCourse = async (e) => {
     e.preventDefault();
     if (!code.trim() || !title.trim()) return;
+    if (!courseTeacherCode) {
+      setNoticeType("danger");
+      setNotice(
+        isAm
+          ? "እባክዎ ለዚህ ኮርስ አንድ መምህር (1-to-1) ይምረጡ።"
+          : "Please select one teacher (1-to-1) for this course."
+      );
+      return;
+    }
+    if (assignedTeacherCodesForCourses.has(courseTeacherCode.toLowerCase())) {
+      setNoticeType("danger");
+      setNotice(
+        isAm
+          ? "ይህ መምህር ቀድሞ ሌላ 1-to-1 ኮርስ ተመድቦለታል። እያንዳንዱ መምህር አንድ ኮርስ ብቻ ይይዛል።"
+          : "This teacher already has a 1-to-1 course assigned (strictly 1 course per teacher)."
+      );
+      return;
+    }
+
+    const chosenTeacher = teachers.find(
+      (t) => String(t.staff_code).toLowerCase() === courseTeacherCode.toLowerCase()
+    );
+
     setAddingCourse(true);
     setNotice("");
     try {
@@ -290,24 +312,13 @@ export default function HeadDashboard({
         title: title.trim(),
         credit_hours: Number(creditHours || 3),
         year_of_study: Number(yearOfStudy || 1),
+        semester: Number(courseSemester || 1),
         department: headDept || "Information Technology",
         modality: "regular",
+        is_common: 0,
+        assigned_teacher_code: chosenTeacher?.staff_code || courseTeacherCode,
+        assigned_teacher_name: chosenTeacher?.full_name || "",
       };
-
-      if (onCreateCourse) {
-        const ok = await onCreateCourse(payload);
-        if (ok) {
-          setCode("");
-          setTitle("");
-          setNoticeType("success");
-          setNotice(`Course "${payload.code} - ${payload.title}" added successfully!`);
-          await loadHeadExtras();
-        } else {
-          setNoticeType("danger");
-          setNotice("Could not add course. Check backend or token.");
-        }
-        return;
-      }
 
       const res = await fetch(`${API_BASE}/api/staff/courses`, {
         method: "POST",
@@ -322,8 +333,9 @@ export default function HeadDashboard({
       }
       setCode("");
       setTitle("");
+      setCourseTeacherCode("");
       setNoticeType("success");
-      setNotice(data.message || "Course added successfully!");
+      setNotice(data.message || `Course ${payload.code} assigned 1-to-1 to ${chosenTeacher?.full_name}!`);
       await loadHeadExtras();
       if (onRefresh) await onRefresh();
     } catch {
@@ -334,11 +346,53 @@ export default function HeadDashboard({
     }
   };
 
+  async function handleReassignCourseOneToOne(e) {
+    e.preventDefault();
+    if (!reassignCourseId || !reassignTeacherCode) return;
+    const targetCourse = deptCourses.find((c) => String(c.course_id) === String(reassignCourseId));
+    const chosenTeacher = teachers.find(
+      (t) => String(t.staff_code).toLowerCase() === reassignTeacherCode.toLowerCase()
+    );
+    if (!targetCourse || !chosenTeacher) return;
+
+    const alreadyUsedByOther = deptCourses.some(
+      (c) =>
+        String(c.course_id) !== String(reassignCourseId) &&
+        String(c.assigned_teacher_code || "").toLowerCase() === reassignTeacherCode.toLowerCase()
+    );
+    if (alreadyUsedByOther) {
+      setNoticeType("danger");
+      setNotice(
+        isAm
+          ? "ይህ መምህር ሌላ 1-to-1 ኮርስ አለው። 1-to-1 ህግ አንድ ኮርስ ለአንድ መምህር ብቻ ይፈቅዳል።"
+          : "Selected teacher already holds another 1-to-1 course."
+      );
+      return;
+    }
+
+    const res = await fetch(`${API_BASE}/api/staff/courses/${reassignCourseId}/assign-teacher`, {
+      method: "PUT",
+      headers: authHeaders,
+      body: JSON.stringify({
+        assigned_teacher_code: chosenTeacher.staff_code,
+        assigned_teacher_name: chosenTeacher.full_name,
+      }),
+    });
+    const data = await res.json();
+    setNoticeType(res.ok ? "success" : "danger");
+    setNotice(data.message || data.error || "Updated 1-to-1 course assignment.");
+    if (res.ok) {
+      setReassignCourseId("");
+      setReassignTeacherCode("");
+      await loadHeadExtras();
+      if (onRefresh) await onRefresh();
+    }
+  }
+
   const handleAddFresh = async (e) => {
     e.preventDefault();
     if (!freshName.trim()) return;
     setNotice("");
-
     const costSharingAgreement = {
       sex: freshSex,
       nationality: freshNationality,
@@ -398,46 +452,21 @@ export default function HeadDashboard({
             ...prev,
           ]);
           setNoticeType("success");
-          setNotice(data.message || "Freshman & Cost Sharing agreement registered!");
+          setNotice(data.message || "Freshman registered!");
           setFreshId("");
           setFreshName("");
-          setFreshScore("");
           await loadHeadExtras();
           if (onRefresh) await onRefresh();
           return;
-        } else {
-          setNoticeType("danger");
-          setNotice(data.error || "Failed to register freshman.");
-          return;
         }
       }
-
       if (onAddFreshman) {
-        const ok = await onAddFreshman({
+        await onAddFreshman({
           institution_student_id: freshId.trim() || undefined,
           full_name: freshName.trim(),
           department: headDept || freshDept.trim(),
-          cumulative_score: Number(freshScore || 0),
           cost_sharing: costSharingAgreement,
         });
-        if (ok) {
-          setRegisteredFreshmenList((prev) => [
-            {
-              institution_student_id: freshId.trim() || "FRESH-ID",
-              full_name: freshName.trim(),
-              department: headDept || freshDept.trim(),
-              year: freshYear,
-              semester: freshSemester,
-              total_birr: totalCostSharing,
-            },
-            ...prev,
-          ]);
-          setFreshId("");
-          setFreshName("");
-          setFreshScore("");
-          setNoticeType("success");
-          setNotice("Freshman registered successfully!");
-        }
       }
     } catch {
       setNoticeType("danger");
@@ -447,7 +476,6 @@ export default function HeadDashboard({
 
   const handleForwardRegistrationsToStaffDean = async () => {
     if (!token) return;
-    setNotice("");
     const res = await fetch(`${API_BASE}/api/head/forward-registrations`, {
       method: "POST",
       headers: authHeaders,
@@ -459,11 +487,13 @@ export default function HeadDashboard({
     if (onRefresh) await onRefresh();
   };
 
-  const filteredHeadStudents =
-    headYearFilter === "ALL"
-      ? students
-      : students.filter((s) => String(s.year_of_study || 3) === String(headYearFilter));
+  const filteredHeadStudents = students.filter((s) => {
+    const matchYear = headYearFilter === "ALL" || String(s.year_of_study || 3) === String(headYearFilter);
+    const matchSem = headSemFilter === "ALL" || String(s.semester || 1) === String(headSemFilter);
+    return matchYear && matchSem;
+  });
 
+  // Assign/send each semester's students (batch) to each teacher separately
   const handleSendStudentsToTeacher = async (e) => {
     e.preventDefault();
     if (!token || !teacherFullName.trim()) return;
@@ -480,7 +510,8 @@ export default function HeadDashboard({
       body: JSON.stringify({
         teacher_full_name: teacherFullName.trim(),
         teacher_code: teacherCode.trim(),
-        batch_code: batchCode.trim() || "BATCH-1",
+        batch_code: batchCode.trim() || "SEM1-BATCH-1",
+        semester: headSemFilter === "ALL" ? 1 : Number(headSemFilter),
         course_id: assignCourseId || null,
         student_ids: idsToSend,
         department: headDept,
@@ -489,28 +520,56 @@ export default function HeadDashboard({
     const data = await res.json();
     if (!res.ok) {
       setNoticeType("danger");
-      setNotice(data.error || "Failed to send students to teacher");
+      setNotice(data.error || "Failed to send semester batch to teacher.");
       return;
     }
     setNoticeType("success");
-    setNotice(data.message || "Students sent to teacher.");
+    setNotice(data.message || "Semester batch sent separately to teacher.");
     setSelectedStudentIds([]);
     await loadHeadExtras();
   };
 
-  const handleForwardGradesToRegistrar = async () => {
+  // Submit each student's all course grades at a time to Registrar
+  const handleSubmitAllGradesAtOnceToRegistrar = async (targetStudentId = null) => {
     if (!token) return;
     setNotice("");
     const res = await fetch(`${API_BASE}/api/head/forward-grades-to-registrar`, {
       method: "POST",
       headers: authHeaders,
-      body: JSON.stringify({ release_to_students: true, department: headDept }),
+      body: JSON.stringify({
+        release_to_students: true,
+        submit_all_courses_at_once: true,
+        student_id: targetStudentId,
+        department: headDept,
+      }),
     });
     const data = await res.json();
     setNoticeType(res.ok ? "success" : "danger");
-    setNotice(data.message || data.error || "Done");
+    setNotice(
+      data.message ||
+        data.error ||
+        (isAm
+          ? "የተማሪዎች ሁሉም የኮርስ ውጤቶች በአንድ ጊዜ ወደ Registrar ተልከዋል።"
+          : "Submitted each student's all course grades at once to Registrar.")
+    );
     await loadHeadExtras();
   };
+
+  // Group grades per student so Head sees all courses of each student together
+  const gradesByStudentMap = new Map();
+  headGrades.forEach((g) => {
+    const key = String(g.student_id || g.institution_student_id || g.full_name);
+    if (!gradesByStudentMap.has(key)) {
+      gradesByStudentMap.set(key, {
+        student_id: g.student_id,
+        full_name: g.full_name,
+        institution_student_id: g.institution_student_id,
+        courses: [],
+      });
+    }
+    gradesByStudentMap.get(key).courses.push(g);
+  });
+  const groupedStudentGrades = Array.from(gradesByStudentMap.values());
 
   const toggleStudentSelection = (id) => {
     setSelectedStudentIds((prev) =>
@@ -529,7 +588,6 @@ export default function HeadDashboard({
     }
   };
 
-  const teachers = authorities.filter((a) => String(a.role).toLowerCase() === "teacher");
   const deptRegistrations = registrations.filter(
     (r) => !r.department || isSameDepartment(r.department)
   );
@@ -547,8 +605,8 @@ export default function HeadDashboard({
               {isAm ? "የዲፓርትመንት ኃላፊ ዳሽቦርድ" : "Department Head Dashboard"}
             </h3>
             <small className="text-muted">
-              {profileName || staffUser?.full_name} ({staffUser?.staff_code}) •{" "}
-              {headDept} • Total Students: {students.length} • Teachers: {teachers.length}
+              {profileName || staffUser?.full_name} ({staffUser?.staff_code}) • {headDept} •
+              1-to-1 Courses: {deptCourses.length} • Teachers: {teachers.length}
             </small>
           </div>
           <div className="d-flex gap-2 flex-wrap">
@@ -574,24 +632,26 @@ export default function HeadDashboard({
           </div>
         </div>
 
+        <div className="alert alert-info mt-3 mb-0 py-2 small">
+          {isAm
+            ? "መምህራን (Teachers) ማየት የሚችሉት የትላከላቸውን ተማሪ (Batch) እና የተመደበላቸውን ኮርስ ብቻ ነው። የጋራ (Common) ኮርሶች በሬጅስትራር ያለ 1-to-1 ገደብ ይመደባሉ።"
+            : "Teachers can only view the students and courses sent/assigned to them. Common courses are assigned by Registrar without 1-to-1 restriction."}
+        </div>
+
         {notice && (
           <div className={`alert alert-${noticeType} mt-3 mb-0 py-2 small`} role="alert">
             {notice}
           </div>
         )}
 
-        <form
-          onSubmit={handleUpdateProfile}
-          className="row g-2 mt-3 pt-3 border-top align-items-end"
-        >
+        <form onSubmit={handleUpdateProfile} className="row g-2 mt-3 pt-3 border-top align-items-end">
           <div className="col-md-5">
             <label className="form-label small fw-semibold mb-1">
-              {isAm ? "የኃላፊ ሙሉ ስም ቀይር (Edit Name)" : "Edit Full Name"}
+              {isAm ? "የኃላፊ ሙሉ ስም ቀይር" : "Edit Full Name"}
             </label>
             <input
               type="text"
               className="form-control form-control-sm"
-              placeholder="Full Name"
               value={profileName}
               onChange={(e) => setProfileName(e.target.value)}
               required
@@ -599,246 +659,75 @@ export default function HeadDashboard({
           </div>
           <div className="col-md-4">
             <label className="form-label small fw-semibold mb-1">
-              {isAm ? "አዲስ የይለፍ ቃል (New Password - Optional)" : "New Password (Optional)"}
+              {isAm ? "አዲስ የይለፍ ቃል" : "New Password (Optional)"}
             </label>
             <input
               type="password"
               className="form-control form-control-sm"
-              placeholder="Leave blank to keep current password"
               value={profilePassword}
               onChange={(e) => setProfilePassword(e.target.value)}
             />
           </div>
           <div className="col-md-3">
-            <button
-              type="submit"
-              className="btn btn-sm btn-dark fw-bold w-100"
-              disabled={savingProfile}
-            >
-              {savingProfile
-                ? isAm
-                  ? "በማስቀመጥ ላይ..."
-                  : "Saving..."
-                : isAm
-                ? "ፕሮፋይል አድስ (Save)"
-                : "Update Profile"}
+            <button type="submit" className="btn btn-sm btn-dark fw-bold w-100" disabled={savingProfile}>
+              {savingProfile ? "Saving..." : isAm ? "ፕሮፋይል አድስ" : "Update Profile"}
             </button>
           </div>
         </form>
       </div>
 
-      {/* Cost Sharing & Direct Freshman Registration Form */}
+      {/* Add Course (1-to-1 Teacher Assignment, Excluding Common Courses) */}
       <div className="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
-        <div className="mb-3">
-          <span className="badge bg-dark text-warning mb-1">
-            HIGHER EDUCATION COST SHARING REGULATION • BENEFICIARIES AGREEMENT FORM
-          </span>
-          <h5 className="fw-bold mb-0">
-            {isAm
-              ? "Freshman (1ኛ ዓመት 1ኛ ሴሚስተር) እና የወጪ መጋራት (Cost Sharing) ስምምነት ቅጽ"
-              : "Direct Freshman & Cost Sharing Beneficiaries Agreement Form"}
-          </h5>
-          <small className="text-muted">
-            Freshman Year 1 Sem 1 students have no website/Telegram access; Head registers them directly using the Cost Sharing Agreement Form.
-          </small>
-        </div>
+        <h5 className="fw-bold mb-1">
+          {isAm
+            ? "ኮርስ ጨምር እና ለአንድ መምህር ብቻ (1-to-1) መድብ"
+            : "Add Course & Assign 1-to-1 to a Teacher (Non-Common)"}
+        </h5>
+        <small className="text-muted d-block mb-3">
+          Each department course is assigned 1-to-1 to a single teacher. Common courses are assigned by Registrar without 1-to-1.
+        </small>
 
-        <form onSubmit={handleAddFresh} className="row g-2">
-          <div className="col-md-4">
-            <label className="form-label small fw-semibold mb-1">
-              1. Full Name (including grandfather&apos;s name) *
-            </label>
+        <form onSubmit={handleAddCourse} className="row g-2 align-items-end mb-3">
+          <div className="col-md-2">
+            <label className="form-label small fw-semibold mb-1">Course Code *</label>
             <input
               type="text"
               className="form-control form-control-sm"
-              placeholder="e.g. Abrham Minale Belete"
-              value={freshName}
-              onChange={(e) => setFreshName(e.target.value)}
+              placeholder="e.g. IT301"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
               required
             />
           </div>
           <div className="col-md-3">
-            <label className="form-label small fw-semibold mb-1">
-              Identity No. / Student ID *
-            </label>
+            <label className="form-label small fw-semibold mb-1">Course Title *</label>
             <input
               type="text"
               className="form-control form-control-sm"
-              placeholder="e.g. 1600702 or INU1800101"
-              value={freshId}
-              onChange={(e) => setFreshId(e.target.value)}
+              placeholder="e.g. Distributed Systems"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
               required
             />
           </div>
-          <div className="col-md-2">
-            <label className="form-label small fw-semibold mb-1">2. Sex</label>
-            <select
-              className="form-select form-select-sm"
-              value={freshSex}
-              onChange={(e) => setFreshSex(e.target.value)}
-            >
-              <option value="Male">Male</option>
-              <option value="Female">Female</option>
-            </select>
-          </div>
-          <div className="col-md-3">
-            <label className="form-label small fw-semibold mb-1">Nationality</label>
+          <div className="col-md-1">
+            <label className="form-label small fw-semibold mb-1">Cr.Hr</label>
             <input
-              type="text"
+              type="number"
+              min="1"
+              max="10"
               className="form-control form-control-sm"
-              value={freshNationality}
-              onChange={(e) => setFreshNationality(e.target.value)}
-            />
-          </div>
-
-          <div className="col-md-3">
-            <label className="form-label small fw-semibold mb-1">3. Date of Birth</label>
-            <input
-              type="text"
-              className="form-control form-control-sm"
-              placeholder="e.g. 14 / 02 / 1993 E.C"
-              value={freshDob}
-              onChange={(e) => setFreshDob(e.target.value)}
-            />
-          </div>
-          <div className="col-md-4">
-            <label className="form-label small fw-semibold mb-1">
-              4. Mother&apos;s / Adopter&apos;s Full Name
-            </label>
-            <input
-              type="text"
-              className="form-control form-control-sm"
-              placeholder="Mother / Adopter full name"
-              value={freshMotherName}
-              onChange={(e) => setFreshMotherName(e.target.value)}
+              value={creditHours}
+              onChange={(e) => setCreditHours(e.target.value)}
             />
           </div>
           <div className="col-md-2">
-            <label className="form-label small fw-semibold mb-1">Region</label>
-            <input
-              type="text"
-              className="form-control form-control-sm"
-              value={freshRegion}
-              onChange={(e) => setFreshRegion(e.target.value)}
-            />
-          </div>
-          <div className="col-md-3">
-            <label className="form-label small fw-semibold mb-1">Zone / Wereda</label>
+            <label className="form-label small fw-semibold mb-1">Year / Sem</label>
             <div className="d-flex gap-1">
-              <input
-                type="text"
-                className="form-control form-control-sm"
-                placeholder="Zone"
-                value={freshZone}
-                onChange={(e) => setFreshZone(e.target.value)}
-              />
-              <input
-                type="text"
-                className="form-control form-control-sm"
-                placeholder="Wereda"
-                value={freshWereda}
-                onChange={(e) => setFreshWereda(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className="col-md-2">
-            <label className="form-label small fw-semibold mb-1">Kebele</label>
-            <input
-              type="text"
-              className="form-control form-control-sm"
-              placeholder="Kebele"
-              value={freshKebele}
-              onChange={(e) => setFreshKebele(e.target.value)}
-            />
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small fw-semibold mb-1">City / Town</label>
-            <input
-              type="text"
-              className="form-control form-control-sm"
-              placeholder="City/Town"
-              value={freshCity}
-              onChange={(e) => setFreshCity(e.target.value)}
-            />
-          </div>
-          <div className="col-md-3">
-            <label className="form-label small fw-semibold mb-1">Phone No.</label>
-            <input
-              type="text"
-              className="form-control form-control-sm"
-              placeholder="09..."
-              value={freshPhone}
-              onChange={(e) => setFreshPhone(e.target.value)}
-            />
-          </div>
-          <div className="col-md-5">
-            <label className="form-label small fw-semibold mb-1">
-              5. Preparatory School & Date Completed
-            </label>
-            <div className="d-flex gap-1">
-              <input
-                type="text"
-                className="form-control form-control-sm"
-                placeholder="Preparatory School"
-                value={freshPrepSchool}
-                onChange={(e) => setFreshPrepSchool(e.target.value)}
-              />
-              <input
-                type="text"
-                className="form-control form-control-sm"
-                placeholder="Date Completed (e.g. 2015)"
-                value={freshPrepDateCompleted}
-                onChange={(e) => setFreshPrepDateCompleted(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className="col-md-3">
-            <label className="form-label small fw-semibold mb-1">6. University / College</label>
-            <input
-              type="text"
-              className="form-control form-control-sm"
-              value={freshUniversity}
-              onChange={(e) => setFreshUniversity(e.target.value)}
-            />
-          </div>
-          <div className="col-md-3">
-            <label className="form-label small fw-semibold mb-1">Faculty / College</label>
-            <input
-              type="text"
-              className="form-control form-control-sm"
-              value={freshCollege}
-              onChange={(e) => setFreshCollege(e.target.value)}
-            />
-          </div>
-          <div className="col-md-3">
-            <label className="form-label small fw-semibold mb-1">Department *</label>
-            <input
-              type="text"
-              className="form-control form-control-sm"
-              value={headDept || freshDept}
-              readOnly={Boolean(headDept)}
-              onChange={(e) => setFreshDept(e.target.value)}
-              required
-            />
-          </div>
-          <div className="col-md-3">
-            <label className="form-label small fw-semibold mb-1">
-              Entrance Yr / Year / Sem
-            </label>
-            <div className="d-flex gap-1">
-              <input
-                type="text"
-                className="form-control form-control-sm"
-                placeholder="Yr Ent"
-                value={freshEntranceYear}
-                onChange={(e) => setFreshEntranceYear(e.target.value)}
-              />
               <select
                 className="form-select form-select-sm"
-                value={freshYear}
-                onChange={(e) => setFreshYear(e.target.value)}
+                value={yearOfStudy}
+                onChange={(e) => setYearOfStudy(e.target.value)}
               >
                 <option value="1">Y1</option>
                 <option value="2">Y2</option>
@@ -848,108 +737,126 @@ export default function HeadDashboard({
               </select>
               <select
                 className="form-select form-select-sm"
-                value={freshSemester}
-                onChange={(e) => setFreshSemester(e.target.value)}
+                value={courseSemester}
+                onChange={(e) => setCourseSemester(e.target.value)}
               >
                 <option value="1">S1</option>
                 <option value="2">S2</option>
               </select>
             </div>
           </div>
-
-          <div className="col-md-3">
-            <label className="form-label small fw-semibold mb-1">
-              9. Cost Sharing Mode & Service
-            </label>
-            <div className="d-flex gap-1">
-              <select
-                className="form-select form-select-sm"
-                value={freshServiceMode}
-                onChange={(e) => setFreshServiceMode(e.target.value)}
-              >
-                <option value="In kind">In kind</option>
-                <option value="In cash">In cash</option>
-              </select>
-              <select
-                className="form-select form-select-sm"
-                value={freshServiceType}
-                onChange={(e) => setFreshServiceType(e.target.value)}
-              >
-                <option value="Food and Boarding">Food & Boarding</option>
-                <option value="Food only">Food only</option>
-                <option value="Boarding only">Boarding only</option>
-              </select>
-            </div>
-          </div>
-
           <div className="col-md-2">
-            <label className="form-label small fw-semibold mb-1">10. 15% Tuition (Birr)</label>
-            <input
-              type="number"
-              step="0.01"
-              className="form-control form-control-sm"
-              value={freshTuitionCost}
-              onChange={(e) => setFreshTuitionCost(e.target.value)}
-            />
+            <label className="form-label small fw-semibold mb-1">Teacher (1-to-1) *</label>
+            <select
+              className="form-select form-select-sm"
+              value={courseTeacherCode}
+              onChange={(e) => setCourseTeacherCode(e.target.value)}
+              required
+            >
+              <option value="">-- Select Teacher --</option>
+              {teachers.map((t) => {
+                const busy = assignedTeacherCodesForCourses.has(
+                  String(t.staff_code).toLowerCase()
+                );
+                return (
+                  <option key={t.staff_code} value={t.staff_code} disabled={busy}>
+                    {t.full_name} {busy ? "(Already 1-to-1)" : ""}
+                  </option>
+                );
+              })}
+            </select>
           </div>
           <div className="col-md-2">
-            <label className="form-label small fw-semibold mb-1">Food Expense (Birr)</label>
-            <input
-              type="number"
-              step="0.01"
-              className="form-control form-control-sm"
-              value={freshFoodCost}
-              onChange={(e) => setFreshFoodCost(e.target.value)}
-            />
-          </div>
-          <div className="col-md-2">
-            <label className="form-label small fw-semibold mb-1">
-              Boarding / Medical (Birr)
-            </label>
-            <div className="d-flex gap-1">
-              <input
-                type="number"
-                step="0.01"
-                className="form-control form-control-sm"
-                placeholder="Board"
-                value={freshBoardingCost}
-                onChange={(e) => setFreshBoardingCost(e.target.value)}
-              />
-              <input
-                type="number"
-                step="0.01"
-                className="form-control form-control-sm"
-                placeholder="Med"
-                value={freshMedicalCost}
-                onChange={(e) => setFreshMedicalCost(e.target.value)}
-              />
-            </div>
-          </div>
-          <div className="col-md-3 d-flex align-items-end gap-2">
-            <div className="small fw-bold text-primary">Total: {totalCostSharing} Birr</div>
-            <button type="submit" className="btn btn-dark btn-sm fw-bold ms-auto">
-              Register Freshman
+            <button type="submit" className="btn btn-warning btn-sm fw-bold w-100" disabled={addingCourse}>
+              {addingCourse ? "Adding..." : isAm ? "ኮርስ ጨምር & መድብ" : "Add & Assign 1-to-1"}
             </button>
           </div>
         </form>
 
-        <div className="small text-muted mt-3">
-          Freshmen list: {allFreshmenRows.length}
+        <form onSubmit={handleReassignCourseOneToOne} className="row g-2 align-items-end mb-3 p-2 bg-light rounded-3">
+          <div className="col-md-5">
+            <label className="form-label small fw-semibold mb-1">
+              Reassign Existing Course (1-to-1)
+            </label>
+            <select
+              className="form-select form-select-sm"
+              value={reassignCourseId}
+              onChange={(e) => setReassignCourseId(e.target.value)}
+            >
+              <option value="">-- Choose Course --</option>
+              {deptCourses.map((c) => (
+                <option key={c.course_id} value={c.course_id}>
+                  {c.code} - {c.title} (Current: {c.assigned_teacher_name || c.assigned_teacher_code || "None"})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="col-md-5">
+            <label className="form-label small fw-semibold mb-1">New Teacher (1-to-1)</label>
+            <select
+              className="form-select form-select-sm"
+              value={reassignTeacherCode}
+              onChange={(e) => setReassignTeacherCode(e.target.value)}
+            >
+              <option value="">-- Choose Teacher --</option>
+              {teachers.map((t) => (
+                <option key={t.staff_code} value={t.staff_code}>
+                  {t.full_name} ({t.staff_code})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="col-md-2">
+            <button type="submit" className="btn btn-dark btn-sm fw-bold w-100">
+              Update 1-to-1
+            </button>
+          </div>
+        </form>
+
+        <div className="table-responsive">
+          <table className="table table-bordered table-sm align-middle small mb-0">
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Title</th>
+                <th>Year / Sem</th>
+                <th>Assigned Teacher (1-to-1)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {deptCourses.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="text-center text-muted py-2">
+                    No department courses added yet.
+                  </td>
+                </tr>
+              ) : (
+                deptCourses.map((c) => (
+                  <tr key={c.course_id}>
+                    <td>{c.code}</td>
+                    <td>{c.title}</td>
+                    <td>
+                      Y{c.year_of_study || 1} / S{c.semester || 1}
+                    </td>
+                    <td>
+                      <span className="badge bg-success">
+                        {c.assigned_teacher_name || c.assigned_teacher_code || "Unassigned"}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
 
-      {/* Head Registers All Teachers in Own Department */}
+      {/* Register Teachers in Own Department */}
       <div className="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
         <h5 className="fw-bold mb-1">
-          {isAm
-            ? "የትምህርት ክፍሉን መምህራን መመዝገብ (Head -> Register Teachers)"
-            : "Register Department Teachers (Department Head)"}
+          {isAm ? "የትምህርት ክፍሉን መምህራን መመዝገብ" : "Register Department Teachers"}
         </h5>
-        <small className="text-muted d-block mb-3">
-          Register teachers in {headDept} with Code/ID, Full Name, and Password.
-        </small>
-
-        <form onSubmit={handleRegisterTeacher} className="row g-2 align-items-end mb-3">
+        <form onSubmit={handleRegisterTeacher} className="row g-2 align-items-end">
           <div className="col-md-2">
             <label className="form-label small fw-semibold mb-1">Code / ID *</label>
             <input
@@ -988,74 +895,30 @@ export default function HeadDashboard({
             <input
               type="password"
               className="form-control form-control-sm"
-              placeholder="Password"
               value={teacherPassInput}
               onChange={(e) => setTeacherPassInput(e.target.value)}
               required
             />
           </div>
           <div className="col-md-2">
-            <button
-              type="submit"
-              className="btn btn-sm btn-primary fw-bold w-100"
-              disabled={registeringTeacher}
-            >
-              {registeringTeacher
-                ? isAm
-                  ? "በመመዝገብ ላይ..."
-                  : "Saving..."
-                : isAm
-                ? "መምህር መዝግብ"
-                : "Register Teacher"}
+            <button type="submit" className="btn btn-sm btn-primary fw-bold w-100" disabled={registeringTeacher}>
+              {registeringTeacher ? "Saving..." : isAm ? "መምህር መዝግብ" : "Register Teacher"}
             </button>
           </div>
         </form>
-
-        <div className="table-responsive" style={{ maxHeight: 210, overflowY: "auto" }}>
-          <table className="table table-bordered table-sm align-middle small mb-0">
-            <thead className="table-light">
-              <tr>
-                <th>Code</th>
-                <th>Full Name</th>
-                <th>Department</th>
-                <th>Role</th>
-              </tr>
-            </thead>
-            <tbody>
-              {teachers.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="text-center text-muted py-2">
-                    No teachers registered in {headDept} yet.
-                  </td>
-                </tr>
-              ) : (
-                teachers.map((t, idx) => (
-                  <tr key={t.staff_id || `${t.staff_code}-${idx}`}>
-                    <td>{t.staff_code}</td>
-                    <td>{t.full_name}</td>
-                    <td>{t.department}</td>
-                    <td>
-                      <span className="badge bg-info text-dark">TEACHER</span>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
       </div>
 
-      {/* All Students Under Head + Send to Chosen Teacher by Full Name & Batch */}
+      {/* Send Each Semester's Students (Batch) to Each Teacher Separately */}
       <div className="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
         <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
           <div>
             <h5 className="fw-bold mb-0">
               {isAm
-                ? "በስር ያሉ ሁሉም ተማሪዎች እና ለሚፈልጉት አስተማሪ በሙሉ ስም / በባጅ መላክ"
-                : "All Students Under Head & Send to Chosen Teacher (By Full Name & Batch)"}
+                ? "የእያንዳንዱን ሴሚስተር ተማሪ (Batch) ለእያንዳንዱ መምህር በተናጠል መላክ"
+                : "Send Each Semester's Students (Batch) to Each Teacher Separately"}
             </h5>
             <small className="text-muted">
-              View all students in {headDept}. Select students below (or leave unchecked to send all shown students in the batch) and send to your chosen Teacher.
+              Select semester & batch, then send students separately to a specific teacher. Teachers only see students sent to them.
             </small>
           </div>
           <div className="d-flex gap-1 flex-wrap">
@@ -1064,29 +927,41 @@ export default function HeadDashboard({
               className={`btn btn-sm ${headYearFilter === "ALL" ? "btn-dark" : "btn-outline-dark"}`}
               onClick={() => setHeadYearFilter("ALL")}
             >
-              All ({students.length})
+              All Years ({students.length})
             </button>
-            {[1, 2, 3, 4, 5].map((yr) => {
-              const cnt = students.filter((s) => Number(s.year_of_study || 3) === yr).length;
-              return (
-                <button
-                  key={yr}
-                  type="button"
-                  className={`btn btn-sm ${
-                    String(headYearFilter) === String(yr) ? "btn-primary" : "btn-outline-primary"
-                  }`}
-                  onClick={() => setHeadYearFilter(String(yr))}
-                >
-                  Year {yr} ({cnt})
-                </button>
-              );
-            })}
+            {[1, 2, 3, 4, 5].map((yr) => (
+              <button
+                key={yr}
+                type="button"
+                className={`btn btn-sm ${
+                  String(headYearFilter) === String(yr) ? "btn-primary" : "btn-outline-primary"
+                }`}
+                onClick={() => setHeadYearFilter(String(yr))}
+              >
+                Year {yr}
+              </button>
+            ))}
+            {["ALL", "1", "2"].map((sem) => (
+              <button
+                key={`sem-${sem}`}
+                type="button"
+                className={`btn btn-sm ${
+                  String(headSemFilter) === sem ? "btn-info text-dark" : "btn-outline-info"
+                }`}
+                onClick={() => {
+                  setHeadSemFilter(sem);
+                  if (sem !== "ALL") setBatchCode(`SEM${sem}-BATCH-1`);
+                }}
+              >
+                {sem === "ALL" ? "All Sem" : `Sem ${sem}`}
+              </button>
+            ))}
           </div>
         </div>
 
         <form onSubmit={handleSendStudentsToTeacher} className="row g-2 mb-3 p-3 bg-light rounded-3">
-          <div className="col-md-4">
-            <label className="form-label small fw-semibold mb-1">Teacher Full Name</label>
+          <div className="col-md-3">
+            <label className="form-label small fw-semibold mb-1">Teacher (Separately)</label>
             {teachers.length > 0 ? (
               <select
                 className="form-select form-select-sm"
@@ -1100,7 +975,7 @@ export default function HeadDashboard({
                 required
               >
                 {teachers.map((t) => (
-                  <option key={t.staff_id} value={t.full_name}>
+                  <option key={t.staff_id || t.staff_code} value={t.full_name}>
                     {t.full_name} ({t.staff_code})
                   </option>
                 ))}
@@ -1117,25 +992,25 @@ export default function HeadDashboard({
             )}
           </div>
           <div className="col-md-3">
-            <label className="form-label small fw-semibold mb-1">Batch Code</label>
+            <label className="form-label small fw-semibold mb-1">Semester Batch Code</label>
             <input
               type="text"
               className="form-control form-control-sm"
-              placeholder="e.g., BATCH-1"
+              placeholder="e.g. SEM1-BATCH-1"
               value={batchCode}
               onChange={(e) => setBatchCode(e.target.value)}
               required
             />
           </div>
-          <div className="col-md-3">
-            <label className="form-label small fw-semibold mb-1">Course (Optional)</label>
+          <div className="col-md-4">
+            <label className="form-label small fw-semibold mb-1">Course</label>
             <select
               className="form-select form-select-sm"
               value={assignCourseId}
               onChange={(e) => setAssignCourseId(e.target.value)}
             >
-              <option value="">-- Any / All Courses --</option>
-              {courses.map((c) => (
+              <option value="">-- Select Assigned Course --</option>
+              {deptCourses.map((c) => (
                 <option key={c.course_id} value={c.course_id}>
                   {c.code} - {c.title}
                 </option>
@@ -1144,12 +1019,12 @@ export default function HeadDashboard({
           </div>
           <div className="col-md-2 d-flex align-items-end">
             <button type="submit" className="btn btn-success btn-sm fw-bold w-100">
-              {isAm ? "ለአስተማሪ ላክ" : "Send to Teacher"}
+              {isAm ? "Batch ለመምህር ላክ" : "Send Batch"}
             </button>
           </div>
         </form>
 
-        <div className="table-responsive" style={{ maxHeight: 300, overflowY: "auto" }}>
+        <div className="table-responsive" style={{ maxHeight: 260, overflowY: "auto" }}>
           <table className="table table-bordered table-sm align-middle small mb-0">
             <thead>
               <tr>
@@ -1165,15 +1040,14 @@ export default function HeadDashboard({
                 </th>
                 <th>Student ID</th>
                 <th>Full Name</th>
-                <th>Department</th>
                 <th>Year / Sem</th>
               </tr>
             </thead>
             <tbody>
               {filteredHeadStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="text-center text-muted py-3">
-                    No students found in {headDept}.
+                  <td colSpan={4} className="text-center text-muted py-3">
+                    No students found for selected filter.
                   </td>
                 </tr>
               ) : (
@@ -1188,9 +1062,8 @@ export default function HeadDashboard({
                     </td>
                     <td>{s.institution_student_id}</td>
                     <td>{s.full_name}</td>
-                    <td>{s.department}</td>
                     <td>
-                      Year {s.year_of_study || 3} / Sem {s.semester || 2}
+                      Year {s.year_of_study || 3} / Sem {s.semester || 1}
                     </td>
                   </tr>
                 ))
@@ -1199,91 +1072,101 @@ export default function HeadDashboard({
           </table>
         </div>
         <div className="small text-muted mt-2">
-          Selected: {selectedStudentIds.length} • Sent teacher assignments: {assignments.length}
+          Selected: {selectedStudentIds.length} • Sent semester batches: {assignments.length}
         </div>
       </div>
 
-      <div className="row g-4">
-        <div className="col-lg-6">
-          <div className="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
-            <h5 className="fw-bold mb-3">
-              {isAm ? "አዲስ ኮርስ ጨምር" : "Add Department Course"}
+      {/* Submit Each Student's All Course Grades at a Time to Registrar */}
+      <div className="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
+        <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <div>
+            <h5 className="fw-bold mb-0">
+              {isAm
+                ? "የእያንዳንዱን ተማሪ ሁሉንም የኮርስ ውጤቶች በአንድ ጊዜ ወደ Registrar መላክ"
+                : "Submit Each Student's All Course Grades at a Time to Registrar"}
             </h5>
-            <form onSubmit={handleAddCourse} className="row g-2">
-              <div className="col-md-3">
-                <input
-                  type="text"
-                  className="form-control"
-                  placeholder="Code (e.g. IT301)"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="col-md-4">
-                <input
-                  type="text"
-                  className="form-control"
-                  placeholder="Title (e.g. Distributed Systems)"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="col-md-2">
-                <select
-                  className="form-select"
-                  value={yearOfStudy}
-                  onChange={(e) => setYearOfStudy(e.target.value)}
-                >
-                  <option value="1">Yr 1</option>
-                  <option value="2">Yr 2</option>
-                  <option value="3">Yr 3</option>
-                  <option value="4">Yr 4</option>
-                  <option value="5">Yr 5</option>
-                </select>
-              </div>
-              <div className="col-md-3">
-                <button
-                  type="submit"
-                  className="btn btn-warning fw-bold w-100"
-                  disabled={addingCourse}
-                >
-                  {addingCourse ? "Adding..." : "Add"}
-                </button>
-              </div>
-              <div className="col-md-4">
-                <input
-                  type="number"
-                  min="1"
-                  max="10"
-                  className="form-control form-control-sm"
-                  placeholder="Credit Hrs"
-                  value={creditHours}
-                  onChange={(e) => setCreditHours(e.target.value)}
-                />
-              </div>
-            </form>
-            <div className="small text-muted mt-2">Courses: {courses.length}</div>
+            <small className="text-muted">
+              All course grades for each student are grouped and submitted together to Registrar.
+            </small>
           </div>
+          <button
+            type="button"
+            className="btn btn-sm btn-dark fw-bold"
+            onClick={() => handleSubmitAllGradesAtOnceToRegistrar(null)}
+          >
+            {isAm
+              ? "የሁሉንም ተማሪዎች ሁሉንም ኮርስ ውጤት በአንድ ጊዜ ላክ"
+              : "Submit All Students' All Courses to Registrar"}
+          </button>
         </div>
 
+        <div className="table-responsive">
+          <table className="table table-bordered align-middle small mb-0">
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>All Courses & Scores</th>
+                <th>Registrar Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {groupedStudentGrades.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="text-center text-muted py-3">
+                    No grades submitted by teachers yet.
+                  </td>
+                </tr>
+              ) : (
+                groupedStudentGrades.map((st) => {
+                  const allForwarded = st.courses.every((c) => Number(c.forwarded_to_registrar) === 1);
+                  return (
+                    <tr key={st.student_id || st.full_name}>
+                      <td>
+                        <strong>{st.full_name}</strong>
+                        <div className="text-muted">{st.institution_student_id}</div>
+                      </td>
+                      <td>
+                        {st.courses.map((c, idx) => (
+                          <div key={c.grade_id || idx}>
+                            {c.code}: <strong>{c.score}</strong> ({c.grade})
+                          </div>
+                        ))}
+                      </td>
+                      <td>
+                        {allForwarded ? (
+                          <span className="badge bg-success">Sent to Registrar</span>
+                        ) : (
+                          <span className="badge bg-warning text-dark">Ready to Send</span>
+                        )}
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-primary"
+                          onClick={() => handleSubmitAllGradesAtOnceToRegistrar(st.student_id)}
+                        >
+                          {isAm ? "ሁሉንም ውጤት ላክ" : "Send All Courses"}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Registrations & Cost Sharing */}
+      <div className="row g-4">
         <div className="col-lg-6">
-          <div className="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
-            <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-              <h5 className="fw-bold mb-0">
-                {isAm ? "የኮርስ ምዝገባ ማጽደቂያ" : "Course Registrations & Staff/Dean Forwarding"}
-              </h5>
-              <button
-                type="button"
-                className="btn btn-sm btn-primary"
-                onClick={handleForwardRegistrationsToStaffDean}
-              >
-                Send List to Staff & Dean
-              </button>
-            </div>
+          <div className="card border-0 shadow-sm rounded-4 p-4 bg-white">
+            <h5 className="fw-bold mb-3">
+              {isAm ? "የኮርስ ምዝገባ ማጽደቂያ" : "Course Registrations"}
+            </h5>
             <div className="table-responsive">
-              <table className="table table-bordered align-middle small">
+              <table className="table table-bordered align-middle small mb-0">
                 <thead>
                   <tr>
                     <th>Student</th>
@@ -1297,12 +1180,7 @@ export default function HeadDashboard({
                     <tr key={r.registration_id}>
                       <td>{r.student_name || r.full_name}</td>
                       <td>{r.course_code || r.department}</td>
-                      <td>
-                        {r.status}
-                        {r.forwarded_to_staff && r.forwarded_to_dean
-                          ? " (Sent to Staff & Dean)"
-                          : ""}
-                      </td>
+                      <td>{r.status}</td>
                       <td className="d-flex gap-1">
                         <button
                           className="btn btn-sm btn-success"
@@ -1323,52 +1201,72 @@ export default function HeadDashboard({
               </table>
             </div>
           </div>
+        </div>
 
+        <div className="col-lg-6">
           <div className="card border-0 shadow-sm rounded-4 p-4 bg-white">
-            <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-              <h5 className="fw-bold mb-0">
-                {isAm
-                  ? "ከአስተማሪ የተላኩ ውጤቶች -> ወደ Registrar/Staff"
-                  : "Grades from Teachers -> Forward to Registrar / Staff"}
-              </h5>
-              <button
-                type="button"
-                className="btn btn-sm btn-dark"
-                onClick={handleForwardGradesToRegistrar}
-              >
-                Forward Grades to Registrar (Staff)
-              </button>
-            </div>
-            <div className="table-responsive">
-              <table className="table table-bordered align-middle small">
-                <thead>
-                  <tr>
-                    <th>Student</th>
-                    <th>Course</th>
-                    <th>Mid / Asg / Final</th>
-                    <th>Total</th>
-                    <th>Registrar Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {headGrades.map((g) => (
-                    <tr key={g.grade_id}>
-                      <td>{g.full_name}</td>
-                      <td>{g.code}</td>
-                      <td>
-                        {g.mid_score ?? 0} / {g.assignment_score ?? 0} / {g.final_score ?? 0}
-                      </td>
-                      <td>
-                        <strong>{g.score}</strong> ({g.grade})
-                      </td>
-                      <td>
-                        {g.forwarded_to_registrar ? "Forwarded to Registrar" : "Pending Head"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <h5 className="fw-bold mb-2">
+              {isAm ? "Freshman & Cost Sharing ምዝገባ" : "Freshman & Cost Sharing Registration"}
+            </h5>
+            <form onSubmit={handleAddFresh} className="row g-2">
+              <div className="col-md-6">
+                <input
+                  type="text"
+                  className="form-control form-control-sm"
+                  placeholder="Student ID (e.g. INU1800101)"
+                  value={freshId}
+                  onChange={(e) => setFreshId(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="col-md-6">
+                <input
+                  type="text"
+                  className="form-control form-control-sm"
+                  placeholder="Full Name *"
+                  value={freshName}
+                  onChange={(e) => setFreshName(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="col-md-4">
+                <input
+                  type="text"
+                  className="form-control form-control-sm"
+                  value={headDept || freshDept}
+                  readOnly={Boolean(headDept)}
+                  onChange={(e) => setFreshDept(e.target.value)}
+                />
+              </div>
+              <div className="col-md-4">
+                <select
+                  className="form-select form-select-sm"
+                  value={freshYear}
+                  onChange={(e) => setFreshYear(e.target.value)}
+                >
+                  <option value="1">Year 1</option>
+                  <option value="2">Year 2</option>
+                  <option value="3">Year 3</option>
+                </select>
+              </div>
+              <div className="col-md-4">
+                <select
+                  className="form-select form-select-sm"
+                  value={freshSemester}
+                  onChange={(e) => setFreshSemester(e.target.value)}
+                >
+                  <option value="1">Sem 1</option>
+                  <option value="2">Sem 2</option>
+                </select>
+              </div>
+              <div className="col-12 d-flex justify-content-between align-items-center mt-2">
+                <span className="small fw-bold text-primary">Total: {totalCostSharing} Birr</span>
+                <button type="submit" className="btn btn-dark btn-sm fw-bold">
+                  Register Freshman
+                </button>
+              </div>
+            </form>
+            <div className="small text-muted mt-2">Freshmen list: {allFreshmenRows.length}</div>
           </div>
         </div>
       </div>
