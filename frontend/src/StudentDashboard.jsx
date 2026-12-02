@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { apiFetch } from "../api";
+import { apiFetch } from "./api";
 
 function countFGrades(results = []) {
   if (!Array.isArray(results)) return 0;
