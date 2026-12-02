@@ -787,6 +787,14 @@ export default function App() {
       {/* PAGE 1: HOME */}
       {activePage === "home" && (
         <main style={{ maxWidth: 1080, margin: "0 auto", padding: "32px 20px" }}>
+          <section style={{ ...cardStyle, marginBottom: 24, display: "flex", flexWrap: "wrap", gap: 22, alignItems: "center", background: "linear-gradient(135deg, rgba(7,25,48,0.96), rgba(15,39,71,0.92))", border: "1px solid rgba(56,189,248,0.28)" }}>
+            <img src="/injibara-logo.jpg" alt="Injibara University Logo" style={{ width: 112, height: 112, borderRadius: 18, objectFit: "contain", background: "#fff", padding: 6, flexShrink: 0 }} />
+            <div style={{ flex: "1 1 320px", minWidth: 0 }}>
+              <div style={{ fontSize: "clamp(20px, 3vw, 30px)", fontWeight: 900, color: "#fff", lineHeight: 1.2, letterSpacing: "0.02em" }}>INJIBARA UNIVERSITY</div>
+              <div style={{ fontSize: "clamp(17px, 2.4vw, 24px)", fontWeight: 800, color: "#facc15", marginTop: 4 }}>እንጅባራ ዩኒቨርሲቲ</div>
+              <p style={{ color: "#e2e8f0", fontSize: "clamp(14px, 1.8vw, 16px)", marginTop: 8, marginBottom: 0, lineHeight: 1.6 }}>Explore Your Creative Potentials! • አቅምዎን ይፈትሹ!</p>
+            </div>
+          </section>
           <section
             style={{
               background: "linear-gradient(135deg, #0b2442 0%, #103561 100%)",
