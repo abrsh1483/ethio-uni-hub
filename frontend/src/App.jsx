@@ -681,7 +681,7 @@ export default function App() {
         >
           {!logoError ? (
             <img
-              src={LOGO_SRC}
+              src="/injibara-logo.jpg"
               alt="Injibara University Logo"
               onError={() => setLogoError(true)}
               style={{
