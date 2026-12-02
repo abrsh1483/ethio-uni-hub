@@ -138,7 +138,7 @@ async function callGeminiWithSearch(promptText, contextBlock) {
   const apiKey = String(process.env.GEMINI_API_KEY || "").trim();
   if (!apiKey) return null;
 
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
   const makePayload = (useSearch) => ({ contents: [{ role: "user", parts: [{ text: `You are an up-to-date AI assistant for Injibara University (${INU_WEBSITE}). Use the campus and free map/location data below to answer accurately in the user's language (Amharic or English). Include map links or sources when available.\n\n${INU_CAMPUS_KNOWLEDGE}\n${contextBlock}\n\nQuestion: ${promptText}` }] }], ...(useSearch ? { tools: [{ google_search: {} }] } : {}) });
