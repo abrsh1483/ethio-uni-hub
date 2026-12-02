@@ -89,3 +89,12 @@ code {
   background: var(--code-bg);
   border: 1px solid var(--border);
 }
+
+/* Responsive dashboard layout */
+[style*="overflow-x: auto"] { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table { max-width: 100%; border-collapse: collapse; }
+@media (max-width: 768px) {
+  main { padding: 18px 12px !important; }
+  h2 { font-size: 22px !important; }
+  button, input, select, textarea { max-width: 100%; }
+}

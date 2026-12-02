@@ -985,6 +985,14 @@ export default function App() {
           <p style={{ color: "#cbd5e1", marginBottom: 24 }}>
             ጠቅላላ መረጃ፣ የተማሪዎች ህግ እና መመሪያዎች እንዲሁም የግቢው ህንጻዎች አቀማመጥ።
           </p>
+          <section style={{ ...cardStyle, marginBottom: 24, display: "flex", flexWrap: "wrap", gap: 20, alignItems: "center" }}>
+            <img src="/injibara-logo.jpg" alt="Injibara University Logo" style={{ width: 108, height: 108, objectFit: "contain", borderRadius: 16, background: "#fff", padding: 6, flexShrink: 0 }} />
+            <div style={{ flex: "1 1 280px" }}>
+              <div style={{ fontSize: 18, fontWeight: 800, color: "#fff", marginBottom: 6 }}>Injibara University (INU) - Campus Overview & Services</div>
+              <p style={{ color: "#cbd5e1", fontSize: 14, lineHeight: 1.65, marginBottom: 8 }}>Located in Injibara town, Awi Nationality Zone, Amhara Region, Ethiopia. Supports students with academic programs, library, student cafeteria, campus clinic/health services, dormitories, and digital portal access.</p>
+              <a href="https://www.inu.edu.et" target="_blank" rel="noreferrer" style={{ color: "#38bdf8", fontSize: 13, fontWeight: 700, textDecoration: "none" }}>Official Website: https://www.inu.edu.et</a>
+            </div>
+          </section>
 
           <section style={{ ...cardStyle, marginBottom: 24 }}>
             <h3 style={cardTitleStyle}>1. ጠቅላላ መረጃ (General Information)</h3>
