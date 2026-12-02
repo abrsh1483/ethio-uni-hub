@@ -14,7 +14,7 @@ const API_BASE = ENV_ORIGIN
     : `${ENV_ORIGIN}/api`
   : "/api";
 
-const LOGO_SRC = String(import.meta.env.VITE_INU_LOGO_URL || "/injibara-logo.png");
+const LOGO_SRC = String(import.meta.env.VITE_INU_LOGO_URL || "/injibara-logo.jpg");
 
 const COLLEGES = [
   "የግብርና፣ ምግብ፣ የአየር ንብረት እና ሳይንስ ኮሌጅ (College of Agriculture, Food, Climate and Science)",
