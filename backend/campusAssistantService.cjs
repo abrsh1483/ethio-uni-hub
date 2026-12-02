@@ -141,9 +141,9 @@ async function callGeminiWithSearch(promptText, contextBlock) {
   const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
-  const buildPayload = (useSearch) => ({ contents: [{ role: "user", parts: [{ text: `You are an up-to-date AI assistant for Injibara University (${INU_WEBSITE}). Use the campus and free map/location data below to answer accurately in the user's language (Amharic or English). Include map links or sources when available.\n\n${INU_CAMPUS_KNOWLEDGE}\n${contextBlock}\n\nQuestion: ${promptText}` }] }], ...(useSearch ? { tools: [{ google_search: {} }] } : {}) });
+  const makePayload = (useSearch) => ({ contents: [{ role: "user", parts: [{ text: `You are an up-to-date AI assistant for Injibara University (${INU_WEBSITE}). Use the campus and free map/location data below to answer accurately in the user's language (Amharic or English). Include map links or sources when available.\n\n${INU_CAMPUS_KNOWLEDGE}\n${contextBlock}\n\nQuestion: ${promptText}` }] }], ...(useSearch ? { tools: [{ google_search: {} }] } : {}) });
 
-  const attempts = [ ...[true, false].flatMap((useSearch) => [
+  const attempts = [true, false].flatMap((useSearch) => [
     {
       url: `${endpoint}?key=${encodeURIComponent(apiKey)}`,
       headers: {
@@ -158,7 +158,7 @@ async function callGeminiWithSearch(promptText, contextBlock) {
         Authorization: `Bearer ${apiKey}`,
       },
     },
-  ];
+  ].map((a) => ({ ...a, bodyPayload: makePayload(useSearch) })));
 
   for (const attempt of attempts) {
     try {
@@ -172,7 +172,8 @@ async function callGeminiWithSearch(promptText, contextBlock) {
       const data = await res.json().catch(() => ({}));
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
 
-      if (!res.ok || !text) { console.error("Gemini attempt non-OK or empty:", res.status, data?.error?.message || JSON.stringify(data).slice(0, 200)); }\n      if (res.ok && text) {
+      if (!res.ok || !text) { console.error("Gemini attempt failed:", res.status, data?.error?.message || JSON.stringify(data).slice(0, 200)); }
+      if (res.ok && text) {
         const chunks = data?.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
         const webLinks = chunks
           .map((c) => c?.web?.uri)
@@ -203,7 +204,10 @@ async function answerCampusQuery({
   const cleanPrompt = String(prompt || "").trim();
   const isAm = forcedLang === "am" || /[\u1200-\u137F]/.test(cleanPrompt);
 
-  if (!cleanPrompt) {\n    return isAm ? `እንኳን ደህና መጡ! ስለ እንጅባራ ዩኒቨርሲቲ፣ ቦታዎች ወይም ወቅታዊ መረጃ ይጠይቁ። (${INU_WEBSITE})` : `Welcome! Ask about Injibara University, locations, or up-to-date info. (${INU_WEBSITE})`;
+  if (!cleanPrompt) {
+    return isAm
+      ? `እንኳን ደህና መጡ! ስለ እንጅባራ ዩኒቨርሲቲ፣ ቦታዎች ወይም ወቅታዊ መረጃ ይጠይቁ። (${INU_WEBSITE})`
+      : `Welcome! Ask about Injibara University, locations, or up-to-date info. (${INU_WEBSITE})`;
   }
 
   const qLower = cleanPrompt.toLowerCase();
