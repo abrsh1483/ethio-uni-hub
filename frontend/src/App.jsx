@@ -843,38 +843,8 @@ export default function App() {
             </p>
 
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 22 }}>
-              <button
-                type="button"
-                onClick={() => openLoginPage("student")}
-                style={{
-                  background: "#0284c7",
-                  color: "#fff",
-                  border: "none",
-                  padding: "12px 20px",
-                  borderRadius: 10,
-                  fontWeight: 700,
-                  fontSize: 15,
-                  cursor: "pointer",
-                }}
-              >
-                የተማሪ መግቢያ (Student Login)
-              </button>
-              <button
-                type="button"
-                onClick={() => openLoginPage("staff")}
-                style={{
-                  background: "#eab308",
-                  color: "#051324",
-                  border: "none",
-                  padding: "12px 20px",
-                  borderRadius: 10,
-                  fontWeight: 700,
-                  fontSize: 15,
-                  cursor: "pointer",
-                }}
-              >
-                አመራር / ሰራተኛ መግቢያ (Staff / Authority Login)
-              </button>
+              
+              
               <button
                 type="button"
                 onClick={() => setActivePage("about")}
