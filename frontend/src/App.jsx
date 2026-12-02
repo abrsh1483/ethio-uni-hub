@@ -787,6 +787,17 @@ export default function App() {
       {/* PAGE 1: HOME */}
       {activePage === "home" && (
         <main style={{ maxWidth: 1080, margin: "0 auto", padding: "32px 20px" }}>
+          <section style={{ ...cardStyle, marginBottom: 24, display: "flex", flexDirection: "column", gap: 16 }}>
+            <div style={{ fontSize: "clamp(17px, 2.2vw, 22px)", fontWeight: 800, color: "#fff" }}>Injibara University Campus & Environment</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+              <figure style={{ margin: 0, width: "100%" }}>
+                <img src="/hero.png" alt="Injibara University Campus" style={{ width: "100%", maxHeight: 420, objectFit: "cover", borderRadius: 14, display: "block" }} />
+              </figure>
+              <figure style={{ margin: 0, width: "100%" }}>
+                <img src="/photo_2026-11-24_21-13-43.jpg" alt="Injibara University View" style={{ width: "100%", maxHeight: 420, objectFit: "cover", borderRadius: 14, display: "block" }} />
+              </figure>
+            </div>
+          </section>
           <section style={{ ...cardStyle, marginBottom: 24, display: "flex", flexWrap: "wrap", gap: 22, alignItems: "center", background: "linear-gradient(135deg, rgba(7,25,48,0.96), rgba(15,39,71,0.92))", border: "1px solid rgba(56,189,248,0.28)" }}>
             <img src="/injibara-logo.jpg" alt="Injibara University Logo" style={{ width: 112, height: 112, borderRadius: 18, objectFit: "contain", background: "#fff", padding: 6, flexShrink: 0 }} />
             <div style={{ flex: "1 1 320px", minWidth: 0 }}>
