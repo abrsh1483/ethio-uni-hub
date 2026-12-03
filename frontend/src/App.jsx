@@ -1,3 +1,19 @@
+import React from "react";
+class InuErrorBoundary extends React.Component {
+  constructor(props) { super(props); this.state = { hasError: false, errMsg: "" }; }
+  static getDerivedStateFromError(error) { return { hasError: true, errMsg: (error && error.message) || "Render error" }; }
+  componentDidCatch(error, info) { console.warn("INU ErrorBoundary caught:", error, info); }
+  render() {
+    if (this.state.hasError) {
+      return React.createElement("div", { style: { padding: "24px", color: "#fff", background: "#0b192c", minHeight: "100vh", fontFamily: "sans-serif" } },
+        React.createElement("h2", null, "Dashboard Loading Issue"),
+        React.createElement("p", null, this.state.errMsg),
+        React.createElement("button", { onClick: () => { this.setState({ hasError: false, errMsg: "" }); window.location.reload(); }, style: { padding: "10px 16px", background: "#2563eb", color: "#fff", border: "none", borderRadius: "6px", cursor: "pointer" } }, "Reload Page")
+      );
+    }
+    return this.props.children;
+  }
+}
 if (typeof window !== "undefined") {
   window.addEventListener("error", function (e) { console.warn("Runtime error caught:", e && e.message); });
   window.addEventListener("unhandledrejection", function (e) { console.warn("Unhandled promise rejection:", e && e.reason); });
