@@ -634,8 +634,62 @@ body.inu-has-fixed-header {
       studentUser?.institution_student_id || staffUser?.staff_code || "";
     const displayDept = studentUser?.department || staffUser?.department || "";
 
-    return (
-      <div
+    
+useEffect(() => {
+  if (typeof document === "undefined") return;
+  const styleId = "inu-force-fixed-header-style";
+  if (!document.getElementById(styleId)) {
+    const st = document.createElement("style");
+    st.id = styleId;
+    st.textContent = `
+      header, nav, [role="navigation"], .inu-fixed-header, .inu-header, .inu-nav {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        width: 100% !important;
+        z-index: 2000 !important;
+        background: rgba(11, 23, 38, 0.96) !important;
+        backdrop-filter: blur(10px);
+      }
+      body {
+        padding-top: 76px !important;
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  const fixTopBar = () => {
+    const candidates = document.querySelectorAll("header, nav, div");
+    for (const el of candidates) {
+      if (el.closest(".inu-login-shell")) continue;
+      const rect = el.getBoundingClientRect();
+      const txt = (el.innerText || "").trim();
+      if (
+        rect.height > 28 &&
+        rect.height < 130 &&
+        rect.width > 300 &&
+        rect.top < 140 &&
+        (txt.includes("English") || txt.includes("????") || txt.includes("????") || txt.includes("Login") || txt.includes("???") || txt.includes("Home"))
+      ) {
+        el.style.position = "fixed";
+        el.style.top = "0px";
+        el.style.left = "0px";
+        el.style.right = "0px";
+        el.style.width = "100%";
+        el.style.zIndex = "2000";
+        el.style.background = el.style.background || "rgba(11, 23, 38, 0.96)";
+      }
+    }
+  };
+
+  fixTopBar();
+  window.addEventListener("scroll", fixTopBar, { passive: true });
+  return () => window.removeEventListener("scroll", fixTopBar);
+}, []);
+
+  return (
+    <div
         style={{
           maxWidth: 1160,
           margin: "18px auto 0",
