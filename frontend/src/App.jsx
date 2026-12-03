@@ -714,6 +714,80 @@ img {
   return () => window.removeEventListener("scroll", fixTopBar);
 }, []);
 
+  
+useEffect(() => {
+  if (typeof document === "undefined" || typeof window === "undefined") return;
+
+  const styleId = "inu-master-live-fix-style";
+  let styleEl = document.getElementById(styleId);
+  if (!styleEl) {
+    styleEl = document.createElement("style");
+    styleEl.id = styleId;
+  }
+  styleEl.textContent = `
+    header, nav, [role="navigation"], .inu-fixed-header, .inu-header, .inu-nav {
+      position: fixed !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      width: 100% !important;
+      z-index: 4000 !important;
+      overflow: visible !important;
+    }
+    body {
+      padding-top: 72px !important;
+    }
+    img {
+      filter: none !important;
+      -webkit-filter: none !important;
+      opacity: 1 !important;
+      max-width: 100% !important;
+    }
+  `;
+  if (!styleEl.parentNode) document.head.appendChild(styleEl);
+
+  const syncPageState = () => {
+    const path = (window.location.pathname || "").toLowerCase();
+    const isStaff = path === "/staff" || path.startsWith("/staff/") || path.includes("/authority");
+
+    // Fix Student ID input placeholder and clear sample ID value if set to INU1600702 or INU1600000
+    document.querySelectorAll("input").forEach((inp) => {
+      const ph = (inp.getAttribute("placeholder") || "").toLowerCase();
+      const lbl = (inp.closest("div")?.innerText || "").toLowerCase();
+      if (ph.includes("inu") || ph.includes("1600") || ph.includes("id") || lbl.includes("???") || lbl.includes("student")) {
+        inp.setAttribute("placeholder", "INU1600000");
+        if (inp.value === "INU1600702" || inp.value === "INU1600000") {
+          const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
+          if (nativeSetter) {
+            nativeSetter.call(inp, "");
+            inp.dispatchEvent(new Event("input", { bubbles: true }));
+          } else {
+            inp.value = "";
+          }
+        }
+      }
+    });
+
+    // Keep /student and /staff login shells cleanly separated
+    document.querySelectorAll(".inu-login-shell").forEach((shell) => {
+      const txt = (shell.innerText || "").toLowerCase();
+      const isStaffCard = txt.includes("staff") || txt.includes("????") || txt.includes("????") || txt.includes("authority");
+      shell.style.display = isStaff ? (isStaffCard ? "" : "none") : (isStaffCard ? "none" : "");
+    });
+  };
+
+  syncPageState();
+  const timer = setTimeout(syncPageState, 250);
+  window.addEventListener("popstate", syncPageState);
+  window.addEventListener("scroll", syncPageState, { passive: true });
+
+  return () => {
+    clearTimeout(timer);
+    window.removeEventListener("popstate", syncPageState);
+    window.removeEventListener("scroll", syncPageState);
+  };
+}, []);
+
   return (
     <div
         style={{
