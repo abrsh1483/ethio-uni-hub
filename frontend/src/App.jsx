@@ -1,3 +1,5 @@
+<style>
+</style>
 import { useCallback, useEffect, useState } from "react";
 import "./index.css";
 import AdminDashboard from "./AdminDashboard";
@@ -176,6 +178,71 @@ function safeRemoveStorage(key) {
 }
 
 export default function App() {
+if (typeof document !== "undefined" && !document.getElementById("inu-login-ring-style")) {
+  const st = document.createElement("style");
+  st.id = "inu-login-ring-style";
+  st.textContent = `
+    @keyframes inuRingPulse {
+      0%, 100% { box-shadow: 0 0 26px rgba(52, 211, 153, 0.45), inset 0 0 18px rgba(16, 185, 129, 0.25); }
+      50% { box-shadow: 0 0 42px rgba(56, 189, 248, 0.55), inset 0 0 28px rgba(52, 211, 153, 0.4); }
+    }
+    .inu-login-shell {
+      width: 100%;
+      max-width: 540px;
+      margin: 14px auto;
+      padding: clamp(20px, 4vw, 32px);
+      border-radius: 26px;
+      background: linear-gradient(180deg, rgba(6, 78, 59, 0.9) 0%, rgba(2, 44, 34, 0.96) 100%);
+      border: 1px solid rgba(110, 231, 183, 0.32);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .inu-login-ring {
+      width: 215px;
+      height: 215px;
+      margin: 0 auto;
+      border-radius: 999px;
+      padding: 16px;
+      background: radial-gradient(circle at center, rgba(6, 95, 70, 0.65) 0%, rgba(2, 44, 34, 0.9) 75%);
+      border: 3px solid rgba(52, 211, 153, 0.85);
+      animation: inuRingPulse 3.4s ease-in-out infinite;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+    }
+    .inu-login-pill {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 5px;
+      border-radius: 999px;
+      background: rgba(2, 44, 34, 0.88);
+      border: 1px solid rgba(110, 231, 183, 0.28);
+    }
+    .inu-login-input {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(110, 231, 183, 0.34);
+      background: rgba(2, 44, 34, 0.78);
+      color: #ecfdf5;
+      font-size: 14.5px;
+      outline: none;
+      box-sizing: border-box;
+    }
+    .inu-login-input:focus {
+      border-color: #34d399;
+      box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.22);
+    }
+  `;
+  document.head.appendChild(st);
+}
+
   const [activePage, setActivePage] = useState("home");
   const [loginTab, setLoginTab] = useState("student");
   const [lang, setLang] = useState("am");
@@ -1097,7 +1164,54 @@ export default function App() {
                   </div>
                 )}
 
-                <form
+                <div className="inu-login-shell">
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+      <div style={{ fontSize: "clamp(14px, 2vw, 16.5px)", fontWeight: 800, color: "#ecfdf5" }}>
+        \u12a5\u1295\u124b\u1295 \u12c8\u12f0 \u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u1260\u12f0\u1205\u1293 \u1218\u1321
+      </div>
+      <span style={{ padding: "6px 13px", borderRadius: 999, border: "1px solid rgba(110, 231, 183, 0.45)", background: "rgba(4, 120, 87, 0.55)", color: "#fde047", fontWeight: 800, fontSize: 12.5 }}>
+        English / \u12a0\u121b\u122d\u129b
+      </span>
+    </div>
+
+    <div className="inu-login-ring">
+      <img
+        src="/injibara-logo.jpg"
+        alt="Injibara University Logo"
+        onError={(e) => {
+          if (!e.currentTarget.dataset.fb) {
+            e.currentTarget.dataset.fb = "1";
+            e.currentTarget.src = "/injibara-logo.png.jpg";
+          }
+        }}
+        style={{
+          width: 78,
+          height: 78,
+          borderRadius: "50%",
+          objectFit: "contain",
+          background: "#ffffff",
+          padding: 4,
+          boxShadow: "0 4px 14px rgba(0,0,0,0.3)"
+        }}
+      />
+      <div style={{ fontSize: 18, fontWeight: 900, letterSpacing: "0.08em", color: "#ffffff", lineHeight: 1.15 }}>
+        WELCOME
+      </div>
+      <div style={{ fontSize: 13, fontWeight: 800, color: "#fde047", lineHeight: 1.25 }}>
+        \u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272
+      </div>
+    </div>
+
+    <div className="inu-login-pill">
+      <div style={{ padding: "10px 12px", borderRadius: 999, textAlign: "center", fontWeight: 800, fontSize: 13.5, color: "#ffffff", background: "linear-gradient(90deg, #059669 0%, #10b981 100%)" }}>
+        \u12e8\u1270\u121b\u122a \u1218\u130d\u1262\u12eb
+      </div>
+      <div style={{ padding: "10px 12px", borderRadius: 999, textAlign: "center", fontWeight: 800, fontSize: 13.5, color: "#a7f3d0" }}>
+        \u12a0\u1218\u122b\u122d / \u1230\u122b\u1270\u129b
+      </div>
+    </div>
+
+    <form
                   onSubmit={handleStudentLogin}
                   style={{ display: "grid", gap: 14 }}
                 >
@@ -1166,6 +1280,7 @@ export default function App() {
                       : "Login as Student"}
                   </button>
                 </form>
+  </div>
               </div>
             )}
 
