@@ -762,13 +762,13 @@ useEffect(() => {
     const path = (window.location.pathname || "").toLowerCase();
     const isStaff = path === "/staff" || path.startsWith("/staff/") || path.includes("/authority");
 
-    // Fix Student ID input placeholder and clear sample ID value if set to INU1600702 or INU1600000
+    // Fix Student ID input placeholder and clear sample ID value if set to INU1600000 or INU1600000
     document.querySelectorAll("input").forEach((inp) => {
       const ph = (inp.getAttribute("placeholder") || "").toLowerCase();
       const lbl = (inp.closest("div")?.innerText || "").toLowerCase();
       if (ph.includes("inu") || ph.includes("1600") || ph.includes("id") || lbl.includes("???") || lbl.includes("student")) {
         inp.setAttribute("placeholder", "INU1600000");
-        if (inp.value === "INU1600702" || inp.value === "INU1600000") {
+        if (inp.value === "INU1600000" || inp.value === "INU1600000") {
           const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
           if (nativeSetter) {
             nativeSetter.call(inp, "");
@@ -919,6 +919,66 @@ useEffect(() => {
     clearInterval(id);
     window.removeEventListener("scroll", lockHeader);
     window.removeEventListener("resize", lockHeader);
+  };
+}, []);
+
+  
+useEffect(() => {
+  if (typeof document === "undefined" || typeof window === "undefined") return;
+  const target = "\u12a5\u1295\u1240\u1263\u1295 \u12c8\u12f0 \u12a5\u1295\u1305\u1263\u122b \u12e2\u1292\u1268\u122d\u1232\u1272 \u1260\u12f0\u1205\u1293 \u1218\u1321";
+  const keys = ["\u1218\u1290\u123b", "Home", "\u1235\u1208 \u12e2\u1292\u1268\u122d\u1232\u1272\u12cd", "About", "\u1218\u130d\u1262\u12eb", "Login", "English", "\u12a0\u121b\u122d\u129b"];
+
+  const syncUi = () => {
+    const nodes = Array.from(document.querySelectorAll("header, nav, div"));
+    for (const el of nodes) {
+      if (el === document.body || el === document.documentElement || el.id === "root") continue;
+      if (el.closest(".inu-login-shell")) continue;
+      const r = el.getBoundingClientRect();
+      const txt = el.innerText || "";
+      if (keys.some((k) => txt.includes(k)) && r.width >= 300 && r.height >= 36 && r.height <= 170 && r.top <= 240) {
+        el.style.setProperty("position", "fixed", "important");
+        el.style.setProperty("top", "0px", "important");
+        el.style.setProperty("left", "0px", "important");
+        el.style.setProperty("right", "0px", "important");
+        el.style.setProperty("width", "100%", "important");
+        el.style.setProperty("z-index", "999999", "important");
+        el.style.setProperty("background", "#081426", "important");
+        let p = el.parentElement;
+        while (p && p !== document.body && p !== document.documentElement) {
+          p.style.setProperty("transform", "none", "important");
+          p.style.setProperty("overflow", "visible", "important");
+          p = p.parentElement;
+        }
+        const h = Math.ceil(el.getBoundingClientRect().height) || 72;
+        document.body.style.setProperty("padding-top", (h + 10) + "px", "important");
+        break;
+      }
+    }
+
+    document.querySelectorAll("body *").forEach((el) => {
+      if (el.tagName === "SCRIPT" || el.tagName === "STYLE") return;
+      if (el.children.length === 0 && (el.textContent || "").includes(target)) {
+        el.textContent = (el.textContent || "").split(target).join("").trim();
+      }
+    });
+
+    document.querySelectorAll("input").forEach((inp) => {
+      const ph = (inp.getAttribute("placeholder") || "").toLowerCase();
+      if (ph.includes("inu") || ph.includes("1600") || ph.includes("id")) {
+        inp.setAttribute("placeholder", "INU1600000");
+        if (inp.value === "INU1600702") inp.value = "";
+      }
+    });
+  };
+
+  syncUi();
+  const iv = setInterval(syncUi, 400);
+  window.addEventListener("scroll", syncUi, { passive: true });
+  window.addEventListener("resize", syncUi);
+  return () => {
+    clearInterval(iv);
+    window.removeEventListener("scroll", syncUi);
+    window.removeEventListener("resize", syncUi);
   };
 }, []);
 
