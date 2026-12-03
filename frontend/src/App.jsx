@@ -177,6 +177,21 @@ function safeRemoveStorage(key) {
   }
 }
 
+
+function getInitialRoleFromPath() {
+  if (typeof window === "undefined") return "student";
+  const p = (window.location.pathname || "").toLowerCase();
+  if (p.includes("/staff") || p.includes("/authority") || p.includes("/admin")) return "staff";
+  return "student";
+}
+function getInitialPageFromPath() {
+  if (typeof window === "undefined") return "home";
+  const p = (window.location.pathname || "").toLowerCase();
+  if (p.includes("/staff") || p.includes("/authority") || p.includes("/admin") || p.includes("/student") || p.includes("/login")) return "login";
+  if (p.includes("/about")) return "about";
+  return "home";
+}
+
 export default function App() {
 if (typeof document !== "undefined" && !document.getElementById("inu-login-ring-style")) {
   const st = document.createElement("style");
@@ -283,7 +298,17 @@ if (typeof document !== "undefined" && !document.getElementById("inu-login-ring-
   const [studentErr, setStudentErr] = useState("");
 
   // Staff / Authorities login form
-  const [staffRoleInput, setStaffRoleInput] = useState("head");
+  const [staffRoleInput, setStaffRoleInput] = useState(getInitialRoleFromPath);
+
+  useEffect(() => {
+    const onPop = () => {
+      if (getInitialRoleFromPath() === "staff") setStaffRoleInput("staff");
+      else setStaffRoleInput("student");
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  
   const [staffCodeInput, setStaffCodeInput] = useState("");
   const [staffPassInput, setStaffPassInput] = useState("");
   const [staffLoading, setStaffLoading] = useState(false);
