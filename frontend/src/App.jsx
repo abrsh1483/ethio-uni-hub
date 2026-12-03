@@ -32,8 +32,6 @@ if (typeof window !== "undefined") {
   window.addEventListener("error", function (e) { console.warn("Runtime error caught:", e && e.message); });
   window.addEventListener("unhandledrejection", function (e) { console.warn("Unhandled promise rejection:", e && e.reason); });
 }
-<style>
-</style>
 import { useCallback, useEffect, useState } from "react";
 import "./index.css";
 import AdminDashboard from "./AdminDashboard";
