@@ -1,4 +1,15 @@
 
+const __safeList = (v) => {
+  if (Array.isArray(v)) return v;
+  if (v && Array.isArray(v.data)) return v.data;
+  if (v && Array.isArray(v.items)) return v.items;
+  if (v && Array.isArray(v.courses)) return v.courses;
+  if (v && Array.isArray(v.students)) return v.students;
+  return [];
+};
+const __safeText = (v, fallback = '') => (v === null || v === undefined ? fallback : String(v));
+
+
 const safeArr = (v) => (Array.isArray(v) ? v : Array.isArray(v?.data) ? v.data : Array.isArray(v?.items) ? v.items : []);
 const safeStr = (v) => (v === null || v === undefined ? '' : String(v));
 
