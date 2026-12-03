@@ -1061,7 +1061,7 @@ img {
   function renderRoleDashboard() {
     if (studentUser) {
       return (
-        <StudentDashboard
+        <StudentDashboardSafe
           user={studentUser}
           student={studentUser}
           studentUser={studentUser}
