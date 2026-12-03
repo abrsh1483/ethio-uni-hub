@@ -1167,10 +1167,10 @@ if (typeof document !== "undefined" && !document.getElementById("inu-login-ring-
                 <div className="inu-login-shell">
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
       <div style={{ fontSize: "clamp(14px, 2vw, 16.5px)", fontWeight: 800, color: "#ecfdf5" }}>
-        \u12a5\u1295\u124b\u1295 \u12c8\u12f0 \u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u1260\u12f0\u1205\u1293 \u1218\u1321
+        እንቋን ወደ እንጅባራ ዩኒቨርሲቲ በደህና መጡ
       </div>
       <span style={{ padding: "6px 13px", borderRadius: 999, border: "1px solid rgba(110, 231, 183, 0.45)", background: "rgba(4, 120, 87, 0.55)", color: "#fde047", fontWeight: 800, fontSize: 12.5 }}>
-        English / \u12a0\u121b\u122d\u129b
+        English / አማርኛ
       </span>
     </div>
 
@@ -1198,16 +1198,16 @@ if (typeof document !== "undefined" && !document.getElementById("inu-login-ring-
         WELCOME
       </div>
       <div style={{ fontSize: 13, fontWeight: 800, color: "#fde047", lineHeight: 1.25 }}>
-        \u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272
+        እንጅባራ ዩኒቨርሲቲ
       </div>
     </div>
 
     <div className="inu-login-pill">
       <div style={{ padding: "10px 12px", borderRadius: 999, textAlign: "center", fontWeight: 800, fontSize: 13.5, color: "#ffffff", background: "linear-gradient(90deg, #059669 0%, #10b981 100%)" }}>
-        \u12e8\u1270\u121b\u122a \u1218\u130d\u1262\u12eb
+        የተማሪ መግቢያ
       </div>
       <div style={{ padding: "10px 12px", borderRadius: 999, textAlign: "center", fontWeight: 800, fontSize: 13.5, color: "#a7f3d0" }}>
-        \u12a0\u1218\u122b\u122d / \u1230\u122b\u1270\u129b
+        አመራር / ሰራተኛ
       </div>
     </div>
 
