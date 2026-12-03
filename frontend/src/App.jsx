@@ -1,3 +1,16 @@
+
+if (typeof window !== 'undefined' && !window.__ETHIO_UNI_HUB_ERR_HOOK__) {
+  window.__ETHIO_UNI_HUB_ERR_HOOK__ = true;
+  window.addEventListener('error', (ev) => {
+    const rootEl = document.getElementById('root');
+    if (rootEl && rootEl.childElementCount === 0) {
+      rootEl.innerHTML = '<div style="padding:24px;color:#f8fafc;background:#071929;min-height:100vh;font-family:sans-serif"><h3 style="color:#38bdf8;margin-top:0">??? ???? ?????</h3><pre style="white-space:pre-wrap;color:#fca5a5">' +
+        String((ev && ev.message) || 'Runtime error') +
+        '</pre></div>';
+    }
+  });
+}
+
 import React from 'react';
 /* INU_SAFE_LOGIN_GUARD_V2 */
 if (typeof window !== "undefined") {
