@@ -352,8 +352,7 @@ body.inu-has-fixed-header {
 
     try {
       (async () => {
-      (async () => {
-      const [coursesRes, accRes, studentsRes] = await Promise.all([
+const [coursesRes, accRes, studentsRes] = await Promise.all([
         fetch(`${API_BASE}/courses`, { headers }).catch(() => null),
         fetch(`${API_BASE}/staff/authorities`, { headers }).catch(() => null),
         fetch(`${API_BASE}/staff/students`, { headers }).catch(() => null),
@@ -375,7 +374,7 @@ body.inu-has-fixed-header {
 
       if (studentsRes?.ok) {
         const sData = await studentsRes.json().catch(() => ({}));
-      })();
+
       })();
         setFreshmen(
           Array.isArray(sData.students) ? sData.students : Array.isArray(sData) ? sData : []
