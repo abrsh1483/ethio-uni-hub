@@ -1,3 +1,71 @@
+
+class InuErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+  static getDerivedStateFromError(err) {
+    return { hasError: true, message: (err && err.message) || 'Render error' };
+  }
+  componentDidCatch(err, info) {
+    console.error('INU ErrorBoundary caught:', err, info);
+  }
+  render() {
+    if (this.state.hasError) {
+      return React.createElement(
+        'div',
+        { style: { padding: '24px', color: '#fff', background: '#071929', minHeight: '100vh', fontFamily: 'sans-serif' } },
+        React.createElement('h2', null, 'የገጽ መጫን ስህተት ተከስቷል'),
+        React.createElement('p', { style: { color: '#cbd5e1' } }, this.state.message),
+        React.createElement(
+          'button',
+          {
+            type: 'button',
+            onClick: () => { this.setState({ hasError: false, message: '' }); window.location.reload(); },
+            style: { padding: '10px 18px', background: '#0284c7', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }
+          },
+          'ገጹን እንደገና አድስ'
+        )
+      );
+    }
+    return this.props.children;
+  }
+}
+
+
+class InuErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+  static getDerivedStateFromError(err) {
+    return { hasError: true, message: (err && err.message) || 'Render error' };
+  }
+  componentDidCatch(err, info) {
+    console.error('INU ErrorBoundary caught:', err, info);
+  }
+  render() {
+    if (this.state.hasError) {
+      return React.createElement(
+        'div',
+        { style: { padding: '24px', color: '#fff', background: '#071929', minHeight: '100vh', fontFamily: 'sans-serif' } },
+        React.createElement('h2', null, 'የገጽ መጫን ስህተት ተከስቷል'),
+        React.createElement('p', { style: { color: '#cbd5e1' } }, this.state.message),
+        React.createElement(
+          'button',
+          {
+            type: 'button',
+            onClick: () => { this.setState({ hasError: false, message: '' }); window.location.reload(); },
+            style: { padding: '10px 18px', background: '#0284c7', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }
+          },
+          'ገጹን እንደገና አድስ'
+        )
+      );
+    }
+    return this.props.children;
+  }
+}
+
 import React from "react";
 class InuErrorBoundary extends React.Component {
   constructor(props) { super(props); this.state = { hasError: false, errMsg: "" }; }
@@ -181,7 +249,7 @@ function safeGetStorage(key) {
   }
 }
 
-function safeSetStorage(key, val) {
+async function safeSetStorage(key, val) {
   try {
     window.localStorage.setItem(key, val);
   } catch {
@@ -189,7 +257,7 @@ function safeSetStorage(key, val) {
   }
 }
 
-function safeRemoveStorage(key) {
+async function safeRemoveStorage(key) {
   try {
     window.localStorage.removeItem(key);
   } catch {
@@ -198,13 +266,13 @@ function safeRemoveStorage(key) {
 }
 
 
-function getInitialRoleFromPath() {
+async function getInitialRoleFromPath() {
   if (typeof window === "undefined") return "student";
   const p = (window.location.pathname || "").toLowerCase();
   if (p.includes("/staff") || p.includes("/authority") || p.includes("/admin")) return "staff";
   return "student";
 }
-function getInitialPageFromPath() {
+async function getInitialPageFromPath() {
   if (typeof window === "undefined") return "home";
   const p = (window.location.pathname || "").toLowerCase();
   if (p.includes("/staff") || p.includes("/authority") || p.includes("/admin") || p.includes("/student") || p.includes("/login")) return "login";
@@ -213,12 +281,12 @@ function getInitialPageFromPath() {
 }
 
 
-function getRouteRole() {
+async function getRouteRole() {
   if (typeof window === "undefined") return "student";
   const path = (window.location.pathname || "").toLowerCase();
   return path.startsWith("/staff") || path.includes("/staff") || path.includes("/authority") ? "staff" : "student";
 }
-function navigateToRole(role) {
+async function navigateToRole(role) {
   if (typeof window === "undefined") return;
   const target = role === "staff" ? "/staff" : "/student";
   if (window.location.pathname !== target) {
@@ -228,13 +296,13 @@ function navigateToRole(role) {
 }
 
 
-function resolvePathRole() {
+async function resolvePathRole() {
   if (typeof window === "undefined") return "student";
   const p = (window.location.pathname || "").toLowerCase();
   return (p === "/staff" || p.startsWith("/staff/") || p.includes("/authority")) ? "staff" : "student";
 }
 
-export default function App() {
+export default async function App() {
 if (typeof document !== "undefined" && !document.getElementById("inu-login-ring-style")) {
   const st = document.createElement("style");
   st.id = "inu-login-ring-style";
@@ -327,28 +395,15 @@ body.inu-has-fixed-header {
   `;
   document.head.appendChild(st);
 }
-
-  const [activePage, setActivePage] = useState("home");
-  const [activeRoleView, setActiveRoleView] = useState(() => getRouteRole());
-  useEffect(() => {
     const syncRole = () => setActiveRoleView(getRouteRole());
     window.addEventListener("popstate", syncRole);
     return () => window.removeEventListener("popstate", syncRole);
-  }, []);
-  const [loginTab, setLoginTab] = useState("student");
-  const [lang, setLang] = useState("am");
-  const [logoError, setLogoError] = useState(false);
-
-  const [studentUser, setStudentUser] = useState(() => {
     try {
       const parsed = JSON.parse(safeGetStorage("ethio_uni_student") || "null");
       return parsed ? { ...parsed, role: "student" } : null;
     } catch {
       return null;
     }
-  });
-
-  const [staffUser, setStaffUser] = useState(() => {
     try {
       const parsed = JSON.parse(safeGetStorage("ethio_uni_staff") || "null");
       if (!parsed) return null;
@@ -357,46 +412,21 @@ body.inu-has-fixed-header {
     } catch {
       return null;
     }
-  });
-
-  const [dashboardData, setDashboardData] = useState({});
-  const [governance, setGovernance] = useState({ results_visible: 0, id_prefix: "IU2026" });
-  const [freshmen, setFreshmen] = useState([]);
-  const [integrityLogs] = useState([]);
-  const [courses, setCourses] = useState([]);
-  const [accounts, setAccounts] = useState([]);
 
   // Student login form
-  const [studentIdInput, setStudentIdInput] = useState("");
-  const [studentNameInput, setStudentNameInput] = useState("");
-  const [studentPassInput, setStudentPassInput] = useState("");
-  const [studentLoading, setStudentLoading] = useState(false);
-  const [studentErr, setStudentErr] = useState("");
 
   // Staff / Authorities login form
-  const [staffRoleInput, setStaffRoleInput] = useState(getInitialRoleFromPath);
-
-  useEffect(() => {
-    const onPop = () => {
+    const onPop = async () => {
       if (getInitialRoleFromPath() === "staff") setStaffRoleInput("staff");
       else setStaffRoleInput("student");
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, []);
-  
-  const [staffCodeInput, setStaffCodeInput] = useState("");
-  const [staffPassInput, setStaffPassInput] = useState("");
-  const [staffLoading, setStaffLoading] = useState(false);
-  const [staffErr, setStaffErr] = useState("");
-
   const getAuthToken = () =>
     safeGetStorage("ethio_uni_token") ||
     safeGetStorage("inu_token") ||
     safeGetStorage("token") ||
     "";
-
-  const refreshAllData = useCallback(async () => {
     const token = getAuthToken();
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
@@ -430,16 +460,10 @@ body.inu-has-fixed-header {
     } catch {
       // ignore partial fetch issues
     }
-  }, []);
-
-  useEffect(() => {
     if (studentUser || staffUser) {
       setActivePage("dashboard");
       refreshAllData();
     }
-  }, [studentUser, staffUser, refreshAllData]);
-
-  useEffect(() => {
     setDashboardData((prev) => ({
       ...prev,
       metrics: {
@@ -448,8 +472,6 @@ body.inu-has-fixed-header {
         total_courses: courses.length,
       },
     }));
-  }, [freshmen.length, courses.length]);
-
   async function handleCreateAccount(payload) {
     try {
       const res = await fetch(`${API_BASE}/staff/register-authority`, {
@@ -665,9 +687,6 @@ body.inu-has-fixed-header {
     const displayCode =
       studentUser?.institution_student_id || staffUser?.staff_code || "";
     const displayDept = studentUser?.department || staffUser?.department || "";
-
-    
-useEffect(() => {
   if (typeof document === "undefined") return;
   const styleId = "inu-force-fixed-header-style";
   if (!document.getElementById(styleId)) {
@@ -744,10 +763,6 @@ img {
   fixTopBar();
   window.addEventListener("scroll", fixTopBar, { passive: true });
   return () => window.removeEventListener("scroll", fixTopBar);
-}, []);
-
-  
-useEffect(() => {
   if (typeof document === "undefined" || typeof window === "undefined") return;
 
   const styleId = "inu-master-live-fix-style";
@@ -818,10 +833,6 @@ useEffect(() => {
     window.removeEventListener("popstate", syncPageState);
     window.removeEventListener("scroll", syncPageState);
   };
-}, []);
-
-  
-useEffect(() => {
   if (typeof document === "undefined" || typeof window === "undefined") return;
 
   const pinTopHeader = () => {
@@ -886,10 +897,6 @@ useEffect(() => {
     window.removeEventListener("scroll", pinTopHeader);
     window.removeEventListener("resize", pinTopHeader);
   };
-}, []);
-
-  
-useEffect(() => {
   if (typeof document === "undefined" || typeof window === "undefined") return;
 
   const lockHeader = () => {
@@ -940,10 +947,6 @@ useEffect(() => {
     window.removeEventListener("scroll", lockHeader);
     window.removeEventListener("resize", lockHeader);
   };
-}, []);
-
-  
-useEffect(() => {
   if (typeof document === "undefined" || typeof window === "undefined") return;
   const target = "\u12a5\u1295\u1240\u1263\u1295 \u12c8\u12f0 \u12a5\u1295\u1305\u1263\u122b \u12e2\u1292\u1268\u122d\u1232\u1272 \u1260\u12f0\u1205\u1293 \u1218\u1321";
   const keys = ["\u1218\u1290\u123b", "Home", "\u1235\u1208 \u12e2\u1292\u1268\u122d\u1232\u1272\u12cd", "About", "\u1218\u130d\u1262\u12eb", "Login", "English", "\u12a0\u121b\u122d\u129b"];
@@ -1000,8 +1003,6 @@ useEffect(() => {
     window.removeEventListener("scroll", syncUi);
     window.removeEventListener("resize", syncUi);
   };
-}, []);
-
   return (
     <div
         style={{
