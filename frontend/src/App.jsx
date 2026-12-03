@@ -1,4 +1,8 @@
 
+const safeArr = (v) => (Array.isArray(v) ? v : Array.isArray(v?.data) ? v.data : Array.isArray(v?.items) ? v.items : []);
+const safeStr = (v) => (v === null || v === undefined ? '' : String(v));
+
+
 if (typeof window !== 'undefined' && !window.__ETHIO_UNI_HUB_ERR_HOOK__) {
   window.__ETHIO_UNI_HUB_ERR_HOOK__ = true;
   window.addEventListener('error', (ev) => {
@@ -993,8 +997,11 @@ img {
     window.removeEventListener("scroll", syncUi);
     window.removeEventListener("resize", syncUi);
   };
-  return (
-    <div
+  /* __POST_LOGIN_RENDER_GUARD__ */
+  let __uiOutput = null;
+  try {
+    __uiOutput = (
+      <div
         style={{
           maxWidth: 1160,
           margin: "18px auto 0",
