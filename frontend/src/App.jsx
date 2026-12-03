@@ -192,6 +192,21 @@ function getInitialPageFromPath() {
   return "home";
 }
 
+
+function getRouteRole() {
+  if (typeof window === "undefined") return "student";
+  const path = (window.location.pathname || "").toLowerCase();
+  return path.startsWith("/staff") || path.includes("/staff") || path.includes("/authority") ? "staff" : "student";
+}
+function navigateToRole(role) {
+  if (typeof window === "undefined") return;
+  const target = role === "staff" ? "/staff" : "/student";
+  if (window.location.pathname !== target) {
+    window.history.pushState({}, "", target);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }
+}
+
 export default function App() {
 if (typeof document !== "undefined" && !document.getElementById("inu-login-ring-style")) {
   const st = document.createElement("style");
@@ -259,6 +274,12 @@ if (typeof document !== "undefined" && !document.getElementById("inu-login-ring-
 }
 
   const [activePage, setActivePage] = useState("home");
+  const [activeRoleView, setActiveRoleView] = useState(() => getRouteRole());
+  useEffect(() => {
+    const syncRole = () => setActiveRoleView(getRouteRole());
+    window.addEventListener("popstate", syncRole);
+    return () => window.removeEventListener("popstate", syncRole);
+  }, []);
   const [loginTab, setLoginTab] = useState("student");
   const [lang, setLang] = useState("am");
   const [logoError, setLogoError] = useState(false);
@@ -1194,9 +1215,7 @@ if (typeof document !== "undefined" && !document.getElementById("inu-login-ring-
       <div style={{ fontSize: "clamp(14px, 2vw, 16.5px)", fontWeight: 800, color: "#ecfdf5" }}>
         እንቋን ወደ እንጅባራ ዩኒቨርሲቲ በደህና መጡ
       </div>
-      <span style={{ padding: "6px 13px", borderRadius: 999, border: "1px solid rgba(110, 231, 183, 0.45)", background: "rgba(4, 120, 87, 0.55)", color: "#fde047", fontWeight: 800, fontSize: 12.5 }}>
-        English / አማርኛ
-      </span>
+      
     </div>
 
     <div className="inu-login-ring">
