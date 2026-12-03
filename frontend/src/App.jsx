@@ -681,7 +681,7 @@ export default function App() {
         >
           {!logoError ? (
             <img
-              src="/injibara-logo.jpg"
+              src="/injibara-logo.jpg" onError={(e)=>{if(!e.currentTarget.dataset.fb){e.currentTarget.dataset.fb="1";e.currentTarget.src="/injibara-logo.png.jpg";}}}
               alt="Injibara University Logo"
               onError={() => setLogoError(true)}
               style={{
@@ -799,7 +799,7 @@ export default function App() {
             </div>
           </section>
           <section style={{ ...cardStyle, marginBottom: 24, display: "flex", flexWrap: "wrap", gap: 22, alignItems: "center", background: "linear-gradient(135deg, rgba(7,25,48,0.96), rgba(15,39,71,0.92))", border: "1px solid rgba(56,189,248,0.28)" }}>
-            <img src="/injibara-logo.jpg" alt="Injibara University Logo" style={{ width: 112, height: 112, borderRadius: 18, objectFit: "contain", background: "#fff", padding: 6, flexShrink: 0 }} />
+            <img src="/injibara-logo.jpg" onError={(e)=>{if(!e.currentTarget.dataset.fb){e.currentTarget.dataset.fb="1";e.currentTarget.src="/injibara-logo.png.jpg";}}} alt="Injibara University Logo" style={{ width: 112, height: 112, borderRadius: 18, objectFit: "contain", background: "#fff", padding: 6, flexShrink: 0 }} />
             <div style={{ flex: "1 1 320px", minWidth: 0 }}>
               <div style={{ fontSize: "clamp(20px, 3vw, 30px)", fontWeight: 900, color: "#fff", lineHeight: 1.2, letterSpacing: "0.02em" }}>INJIBARA UNIVERSITY</div>
               <div style={{ fontSize: "clamp(17px, 2.4vw, 24px)", fontWeight: 800, color: "#facc15", marginTop: 4 }}>እንጅባራ ዩኒቨርሲቲ</div>
@@ -975,7 +975,7 @@ export default function App() {
             ጠቅላላ መረጃ፣ የተማሪዎች ህግ እና መመሪያዎች እንዲሁም የግቢው ህንጻዎች አቀማመጥ።
           </p>
           <section style={{ ...cardStyle, marginBottom: 24, display: "flex", flexWrap: "wrap", gap: 20, alignItems: "center" }}>
-            <img src="/injibara-logo.jpg" alt="Injibara University Logo" style={{ width: 108, height: 108, objectFit: "contain", borderRadius: 16, background: "#fff", padding: 6, flexShrink: 0 }} />
+            <img src="/injibara-logo.jpg" onError={(e)=>{if(!e.currentTarget.dataset.fb){e.currentTarget.dataset.fb="1";e.currentTarget.src="/injibara-logo.png.jpg";}}} alt="Injibara University Logo" style={{ width: 108, height: 108, objectFit: "contain", borderRadius: 16, background: "#fff", padding: 6, flexShrink: 0 }} />
             <div style={{ flex: "1 1 280px" }}>
               <div style={{ fontSize: 18, fontWeight: 800, color: "#fff", marginBottom: 6 }}>Injibara University (INU) - Campus Overview & Services</div>
               <p style={{ color: "#cbd5e1", fontSize: 14, lineHeight: 1.65, marginBottom: 8 }}>Located in Injibara town, Awi Nationality Zone, Amhara Region, Ethiopia. Supports students with academic programs, library, student cafeteria, campus clinic/health services, dormitories, and digital portal access.</p>
