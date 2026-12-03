@@ -276,6 +276,22 @@ if (typeof document !== "undefined" && !document.getElementById("inu-login-ring-
       border-color: #34d399;
       box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.22);
     }
+
+.inu-fixed-header,
+header.inu-header,
+nav.inu-nav {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  z-index: 1200 !important;
+  backdrop-filter: blur(10px);
+}
+body.inu-has-fixed-header {
+  padding-top: 84px !important;
+}
+
   `;
   document.head.appendChild(st);
 }
@@ -1272,7 +1288,7 @@ if (typeof document !== "undefined" && !document.getElementById("inu-login-ring-
                     </label>
                     <input
                       type="text"
-                      placeholder="INU1600702"
+                      placeholder="INU1600000"
                       value={studentIdInput}
                       onChange={(e) => setStudentIdInput(e.target.value)}
                       style={glowInputStyle}
