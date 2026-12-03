@@ -788,6 +788,74 @@ useEffect(() => {
   };
 }, []);
 
+  
+useEffect(() => {
+  if (typeof document === "undefined" || typeof window === "undefined") return;
+
+  const pinTopHeader = () => {
+    const all = Array.from(document.querySelectorAll("header, nav, div"));
+    let topBar = null;
+
+    for (const el of all) {
+      if (el === document.body || el === document.documentElement) continue;
+      if (el.closest(".inu-login-shell")) continue;
+      const r = el.getBoundingClientRect();
+      const txt = (el.innerText || "");
+      const hasTopNavWords =
+        txt.includes("???") ||
+        txt.includes("Home") ||
+        txt.includes("?? ???????") ||
+        txt.includes("About") ||
+        txt.includes("????") ||
+        txt.includes("Login") ||
+        txt.includes("English") ||
+        txt.includes("????");
+
+      if (hasTopNavWords && r.width >= 320 && r.height >= 36 && r.height <= 140 && r.top >= -20 && r.top <= 180) {
+        topBar = el;
+        break;
+      }
+    }
+
+    if (topBar) {
+      topBar.style.setProperty("position", "fixed", "important");
+      topBar.style.setProperty("top", "0px", "important");
+      topBar.style.setProperty("left", "0px", "important");
+      topBar.style.setProperty("right", "0px", "important");
+      topBar.style.setProperty("width", "100%", "important");
+      topBar.style.setProperty("z-index", "9999", "important");
+      topBar.style.setProperty("background", "#081426", "important");
+      topBar.style.setProperty("box-shadow", "0 4px 16px rgba(0, 0, 0, 0.45)", "important");
+
+      // Clear transform/overflow on ancestors that might trap position: fixed
+      let parent = topBar.parentElement;
+      while (parent && parent !== document.body && parent !== document.documentElement) {
+        parent.style.setProperty("transform", "none", "important");
+        if (getComputedStyle(parent).overflowX === "hidden" || getComputedStyle(parent).overflowY === "hidden") {
+          parent.style.setProperty("overflow", "visible", "important");
+        }
+        parent = parent.parentElement;
+      }
+
+      const h = Math.ceil(topBar.getBoundingClientRect().height) || 72;
+      document.body.style.setProperty("padding-top", (h + 12) + "px", "important");
+    }
+  };
+
+  pinTopHeader();
+  const t1 = setTimeout(pinTopHeader, 200);
+  const t2 = setTimeout(pinTopHeader, 800);
+  window.addEventListener("scroll", pinTopHeader, { passive: true });
+  window.addEventListener("resize", pinTopHeader);
+
+  return () => {
+    clearTimeout(t1);
+    clearTimeout(t2);
+    window.removeEventListener("scroll", pinTopHeader);
+    window.removeEventListener("resize", pinTopHeader);
+  };
+}, []);
+
   return (
     <div
         style={{
