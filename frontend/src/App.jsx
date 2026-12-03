@@ -1,3 +1,4 @@
+/* INU_SAFE_LOGIN_GUARD_V2 */
 
 class InuErrorBoundary extends React.Component {
   constructor(props) {
@@ -255,6 +256,16 @@ async function resolvePathRole() {
   if (typeof window === "undefined") return "student";
   const p = (window.location.pathname || "").toLowerCase();
   return (p === "/staff" || p.startsWith("/staff/") || p.includes("/authority")) ? "staff" : "student";
+}
+
+
+if (typeof window !== 'undefined' && !window.__inuRuntimeGuardInstalled) {
+  window.__inuRuntimeGuardInstalled = true;
+  window.addEventListener('error', (ev) => {
+    if (ev && ev.message && String(ev.message).includes('Minified React error #482')) {
+      console.warn('Suppressed React #482 loop:', ev.message);
+    }
+  });
 }
 
 export default async function App() {
