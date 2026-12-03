@@ -997,10 +997,7 @@ img {
     window.removeEventListener("scroll", syncUi);
     window.removeEventListener("resize", syncUi);
   };
-  /* __POST_LOGIN_RENDER_GUARD__ */
-  let __uiOutput = null;
-  try {
-    __uiOutput = (
+  return (
       <div
         style={{
           maxWidth: 1160,
