@@ -236,6 +236,18 @@ if (typeof document !== "undefined" && !document.getElementById("inu-login-ring-
       flex-direction: column;
       gap: 20px;
     }
+
+.inu-top-navbar-fixed {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  z-index: 99999 !important;
+  background: #081426 !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45) !important;
+}
+
     .inu-login-ring {
       width: 215px;
       height: 215px;
@@ -853,6 +865,60 @@ useEffect(() => {
     clearTimeout(t2);
     window.removeEventListener("scroll", pinTopHeader);
     window.removeEventListener("resize", pinTopHeader);
+  };
+}, []);
+
+  
+useEffect(() => {
+  if (typeof document === "undefined" || typeof window === "undefined") return;
+
+  const lockHeader = () => {
+    const candidates = Array.from(document.querySelectorAll("header, nav, div"));
+    for (const el of candidates) {
+      if (el === document.body || el === document.documentElement) continue;
+      if (el.closest(".inu-login-shell")) continue;
+      const r = el.getBoundingClientRect();
+      const txt = el.innerText || "";
+      const isTopNav =
+        (txt.includes("???") || txt.includes("Home") || txt.includes("?? ???????") || txt.includes("About") || txt.includes("????") || txt.includes("Login") || txt.includes("English") || txt.includes("????")) &&
+        r.width >= 300 &&
+        r.height >= 36 &&
+        r.height <= 150 &&
+        r.top <= 200;
+
+      if (isTopNav) {
+        el.classList.add("inu-top-navbar-fixed");
+        el.style.setProperty("position", "fixed", "important");
+        el.style.setProperty("top", "0px", "important");
+        el.style.setProperty("left", "0px", "important");
+        el.style.setProperty("right", "0px", "important");
+        el.style.setProperty("width", "100%", "important");
+        el.style.setProperty("z-index", "99999", "important");
+        el.style.setProperty("background", "#081426", "important");
+
+        let p = el.parentElement;
+        while (p && p !== document.body && p !== document.documentElement) {
+          p.style.setProperty("transform", "none", "important");
+          p.style.setProperty("overflow", "visible", "important");
+          p = p.parentElement;
+        }
+
+        const h = Math.ceil(el.getBoundingClientRect().height) || 72;
+        document.body.style.setProperty("padding-top", (h + 12) + "px", "important");
+        break;
+      }
+    }
+  };
+
+  lockHeader();
+  const id = setInterval(lockHeader, 500);
+  window.addEventListener("scroll", lockHeader, { passive: true });
+  window.addEventListener("resize", lockHeader);
+
+  return () => {
+    clearInterval(id);
+    window.removeEventListener("scroll", lockHeader);
+    window.removeEventListener("resize", lockHeader);
   };
 }, []);
 
