@@ -786,180 +786,30 @@ export default function App() {
 
       {/* PAGE 1: HOME */}
       {activePage === "home" && (
-        <main style={{ maxWidth: 1080, margin: "0 auto", padding: "32px 20px" }}>
-          
-          <section style={{ ...cardStyle, marginBottom: 24, display: "flex", flexWrap: "wrap", gap: 22, alignItems: "center", background: "linear-gradient(135deg, rgba(7,25,48,0.96), rgba(15,39,71,0.92))", border: "1px solid rgba(56,189,248,0.28)" }}>
-            <img src="/injibara-logo.jpg" onError={(e)=>{if(!e.currentTarget.dataset.fb){e.currentTarget.dataset.fb="1";e.currentTarget.src="/injibara-logo.png.jpg";}}} alt="Injibara University Logo" style={{ width: 112, height: 112, borderRadius: 18, objectFit: "contain", background: "#fff", padding: 6, flexShrink: 0 }} />
-            <div style={{ flex: "1 1 320px", minWidth: 0 }}>
-              <div style={{ fontSize: "clamp(20px, 3vw, 30px)", fontWeight: 900, color: "#fff", lineHeight: 1.2, letterSpacing: "0.02em" }}>INJIBARA UNIVERSITY</div>
-              <div style={{ fontSize: "clamp(17px, 2.4vw, 24px)", fontWeight: 800, color: "#facc15", marginTop: 4 }}>እንጅባራ ዩኒቨርሲቲ</div>
-              <p style={{ color: "#e2e8f0", fontSize: "clamp(14px, 1.8vw, 16px)", marginTop: 8, marginBottom: 0, lineHeight: 1.6 }}>Explore Your Creative Potentials! • አቅምዎን ይፈትሹ!</p>
+        <div style={{ display: "flex", flexDirection: "column", gap: 20, width: "100%", maxWidth: 960, margin: "0 auto" }}>
+          <section style={{ ...cardStyle, display: "flex", flexDirection: "column", gap: 14, background: "linear-gradient(135deg, rgba(7,25,48,0.96), rgba(15,39,71,0.92))", border: "1px solid rgba(56,189,248,0.28)" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 18, alignItems: "center" }}>
+              <img src="/injibara-logo.jpg" alt="Injibara University Logo" onError={(e)=>{if(!e.currentTarget.dataset.fb){e.currentTarget.dataset.fb="1";e.currentTarget.src="/injibara-logo.png.jpg";}}} style={{ width: 92, height: 92, borderRadius: 16, objectFit: "contain", background: "#fff", padding: 5, flexShrink: 0 }} />
+              <div style={{ flex: "1 1 260px", minWidth: 0 }}>
+                <div style={{ fontSize: "clamp(19px, 2.8vw, 28px)", fontWeight: 900, color: "#fff", lineHeight: 1.2 }}>INJIBARA UNIVERSITY</div>
+                <div style={{ fontSize: "clamp(16px, 2.2vw, 22px)", fontWeight: 800, color: "#facc15", marginTop: 4 }}>እንጅባራ ዩኒቨርሲቲ</div>
+                <div style={{ color: "#e2e8f0", fontSize: "clamp(13px, 1.6vw, 15px)", marginTop: 6 }}>Explore Your Creative Potentials! • አቅምዎን ይፈትሹ!</div>
+              </div>
             </div>
+            <p style={{ color: "#cbd5e1", fontSize: "clamp(13px, 1.6vw, 15px)", margin: 0, lineHeight: 1.55 }}>እንኳን ወደ እንጅባራ ዩኒቨርሲቲ ዲጂታል ፖርታል በደህና መጡ — በ2007 ዓ.ም የተመሰረተ ከፍተኛ የትምህርት ተቋም።</p>
           </section>
-          <section
-            style={{
-              background: "linear-gradient(135deg, #0b2442 0%, #103561 100%)",
-              border: "1px solid #1e40af",
-              borderRadius: 16,
-              padding: "36px 28px",
-              marginBottom: 28,
-            }}
-          >
-            <span
-              style={{
-                background: "#eab308",
-                color: "#051324",
-                fontWeight: 700,
-                padding: "4px 12px",
-                borderRadius: 20,
-                fontSize: 13,
-              }}
-            >
-              4ኛ ትውልድ ዩኒቨርሲቲ • በ2007 ዓ.ም የተመሰረተ
-            </span>
-            <h1
-              style={{
-                fontSize: 34,
-                fontWeight: 800,
-                color: "#fff",
-                margin: "14px 0 10px",
-              }}
-            >
-              እንኳን ወደ እንጅባራ ዩኒቨርሲቲ ዲጂታል ፖርታል በደህና መጡ
-            </h1>
-            <p
-              style={{
-                color: "#e2e8f0",
-                fontSize: 16,
-                lineHeight: 1.7,
-                maxWidth: 820,
-              }}
-            >
-              እንጅባራ ዩኒቨርሲቲ (Injibara University) በአማራ ብሔራዊ ክልላዊ መንግሥት፣ በአዊ
-              ብሔረሰብ አስተዳደር ዞን ዋና ከተማ በሆነችው እንጅባራ የሚገኝ ከፍተኛ የትምህርት ተቋም
-              ነው።
-              <br />
-              <strong>መሪ ቃል (Motto)፦</strong> &quot;Explore Your Potential!&quot;
-              (አቅምዎን ይፈትሹ / ይጠቀሙ!)
-            </p>
-
-            <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 22 }}>
-              
-              
-              <button
-                type="button"
-                onClick={() => setActivePage("about")}
-                style={{
-                  background: "transparent",
-                  color: "#fff",
-                  border: "1px solid #94a3b8",
-                  padding: "12px 20px",
-                  borderRadius: 10,
-                  fontWeight: 600,
-                  fontSize: 15,
-                  cursor: "pointer",
-                }}
-              >
-                ስለ ዩኒቨርሲቲው እና ህጎች ዝርዝር (About &amp; Rules)
-              </button>
-            </div>
+          <section style={{ ...cardStyle, display: "flex", flexDirection: "column", gap: 18 }}>
+            <div style={{ fontSize: "clamp(16px, 2vw, 20px)", fontWeight: 800, color: "#fff" }}>Injibara University Campus & Highlights</div>
+            <img src="/download.jpg" alt="Injibara University Campus" style={{ width: "100%", height: "auto", maxHeight: 460, objectFit: "cover", borderRadius: 14, display: "block" }} />
+            <img src="/hero.png" alt="Injibara University Gate" style={{ width: "100%", height: "auto", maxHeight: 460, objectFit: "cover", borderRadius: 14, display: "block" }} />
+            <img src="/photo_2026-11-24_21-13-43.jpg" alt="Injibara University View" style={{ width: "100%", height: "auto", maxHeight: 460, objectFit: "cover", borderRadius: 14, display: "block" }} />
+            <img src="/photo_2.jpg" alt="Injibara University Collaboration" style={{ width: "100%", height: "auto", maxHeight: 460, objectFit: "contain", background: "#0f172a", borderRadius: 14, display: "block" }} />
+            <img src="/photo_2026-05-17_19-49-05.jpg" alt="INU International Conference" style={{ width: "100%", height: "auto", maxHeight: 460, objectFit: "contain", background: "#0f172a", borderRadius: 14, display: "block" }} />
+            <img src="/cb12.jpg" alt="Injibara University Event" style={{ width: "100%", height: "auto", maxHeight: 460, objectFit: "cover", borderRadius: 14, display: "block" }} />
           </section>
-          <section style={{ ...cardStyle, marginBottom: 24, display: "flex", flexDirection: "column", gap: 16 }}>
-            <div style={{ fontSize: "clamp(17px, 2.2vw, 22px)", fontWeight: 800, color: "#fff" }}>Injibara University Campus & Environment</div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-              <figure style={{ margin: 0, width: "100%" }}>
-                <img src="/hero.png" alt="Injibara University Campus" style={{ width: "100%", height: "auto", maxHeight: 460, objectFit: "cover", borderRadius: 14, display: "block" }} />
-              </figure>
-              <figure style={{ margin: 0, width: "100%" }}>
-                <img src="/photo_2026-11-24_21-13-43.jpg" alt="Injibara University View" style={{ width: "100%", height: "auto", maxHeight: 460, objectFit: "cover", borderRadius: 14, display: "block" }} />
-              </figure>
-            </div>
-          </section>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-              gap: 18,
-              marginBottom: 28,
-            }}
-          >
-            <div style={cardStyle}>
-              <h3 style={cardTitleStyle}>የትኩረት መስክ እና ራዕይ</h3>
-              <p style={{ color: "#cbd5e1", fontSize: 14, lineHeight: 1.65 }}>
-                ዩኒቨርሲቲው የአካባቢውን ሥነ-ምህዳር እና ሀብት መሠረት በማድረግ በ
-                <strong>ግብርና</strong>፣ በ<strong>ደን ልማት</strong>፣ በ
-                <strong>ቱሪዝም</strong> እና በ<strong>ተፈጥሮ ሀብት አያያዝ</strong> ዘርፎች
-                የልህቀት ማዕከል የመሆን ራዕይ አለው።
-              </p>
-            </div>
-
-            <div style={cardStyle}>
-              <h3 style={cardTitleStyle}>መገኛ አድራሻ</h3>
-              <p style={{ color: "#cbd5e1", fontSize: 14, lineHeight: 1.65 }}>
-                በአዲስ አበባ - ባህር ዳር ዋናው አስፋልት መንገድ ዳር (ከእንጅባራ ከተማ መሀል
-                በስተደቡብ አቅጣጫ በግምት 2-3 ኪሎ ሜትር ርቀት ላይ) ይገኛል።
-              </p>
-            </div>
-
-            <div style={cardStyle}>
-              <h3 style={cardTitleStyle}>የመገናኛ አድራሻዎች</h3>
-              <ul
-                style={{
-                  color: "#cbd5e1",
-                  fontSize: 14,
-                  lineHeight: 1.7,
-                  paddingLeft: 18,
-                  margin: 0,
-                }}
-              >
-                <li>ፖስታ ሳጥን ቁጥር (P.O. Box): 40, እንጅባራ, ኢትዮጵያ</li>
-                <li>
-                  ድረ-ገጽ (Website):{" "}
-                  <a
-                    href="https://www.inu.edu.et"
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{ color: "#38bdf8" }}
-                  >
-                    www.inu.edu.et
-                  </a>
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          <section style={cardStyle}>
-            <h3 style={cardTitleStyle}>ኮሌጆች እና ትምህርት ቤቶች (Colleges &amp; Schools)</h3>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))",
-                gap: 10,
-                marginTop: 12,
-              }}
-            >
-              {COLLEGES.map((col, i) => (
-                <div
-                  key={i}
-                  style={{
-                    background: "#051324",
-                    border: "1px solid #17355c",
-                    borderRadius: 10,
-                    padding: "12px 14px",
-                    fontSize: 14,
-                    color: "#e2e8f0",
-                  }}
-                >
-                  • {col}
-                </div>
-              ))}
-            </div>
-          </section>
-        </main>
+        </div>
       )}
 
-      {/* PAGE 2: ABOUT INU */}
       {activePage === "about" && (
         <main style={{ maxWidth: 1080, margin: "0 auto", padding: "32px 20px" }}>
           <h2
