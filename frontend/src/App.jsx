@@ -222,7 +222,7 @@ async function resolvePathRole() {
 
 
 
-export default async function App() {
+export default function App() {
 if (typeof document !== "undefined" && !document.getElementById("inu-login-ring-style")) {
   const st = document.createElement("style");
   st.id = "inu-login-ring-style";
@@ -351,6 +351,8 @@ body.inu-has-fixed-header {
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
     try {
+      (async () => {
+      (async () => {
       const [coursesRes, accRes, studentsRes] = await Promise.all([
         fetch(`${API_BASE}/courses`, { headers }).catch(() => null),
         fetch(`${API_BASE}/staff/authorities`, { headers }).catch(() => null),
@@ -373,6 +375,8 @@ body.inu-has-fixed-header {
 
       if (studentsRes?.ok) {
         const sData = await studentsRes.json().catch(() => ({}));
+      })();
+      })();
         setFreshmen(
           Array.isArray(sData.students) ? sData.students : Array.isArray(sData) ? sData : []
         );
