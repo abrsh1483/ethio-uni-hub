@@ -1,43 +1,5 @@
+import React from 'react';
 /* INU_SAFE_LOGIN_GUARD_V2 */
-
-class InuErrorBoundary extends React.Component {
-  constructor(props) {
-    super(props);
-    this.state = { hasError: false, errText: '' };
-  }
-  static getDerivedStateFromError(error) {
-    return { hasError: true, errText: (error && (error.message || String(error))) || 'Runtime error' };
-  }
-  componentDidCatch(error, info) {
-    console.warn('Caught by InuErrorBoundary:', error, info);
-  }
-  render() {
-    if (this.state.hasError) {
-      return React.createElement(
-        'div',
-        { style: { padding: '24px', color: '#f8fafc', background: '#071929', minHeight: '100vh', fontFamily: 'sans-serif' } },
-        React.createElement('h2', { style: { marginTop: 0 } }, 'የዳሽቦርድ መጫን ስህተት'),
-        React.createElement('p', { style: { color: '#cbd5e1' } }, this.state.errText),
-        React.createElement(
-          'button',
-          {
-            type: 'button',
-            onClick: () => {
-              try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}
-              window.location.href = '/';
-            },
-            style: { padding: '10px 18px', background: '#0284c7', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }
-          },
-          'ወደ መነሻ ገጽ ተመለስ'
-        )
-      );
-    }
-    return this.props.children;
-  }
-}
-
-
-import React from "react";
 if (typeof window !== "undefined") {
   window.addEventListener("error", function (e) { console.warn("Runtime error caught:", e && e.message); });
   window.addEventListener("unhandledrejection", function (e) { console.warn("Unhandled promise rejection:", e && e.reason); });
@@ -259,14 +221,6 @@ async function resolvePathRole() {
 }
 
 
-if (typeof window !== 'undefined' && !window.__inuRuntimeGuardInstalled) {
-  window.__inuRuntimeGuardInstalled = true;
-  window.addEventListener('error', (ev) => {
-    if (ev && ev.message && String(ev.message).includes('Minified React error #482')) {
-      console.warn('Suppressed React #482 loop:', ev.message);
-    }
-  });
-}
 
 export default async function App() {
 if (typeof document !== "undefined" && !document.getElementById("inu-login-ring-style")) {
