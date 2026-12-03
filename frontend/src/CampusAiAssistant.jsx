@@ -218,7 +218,7 @@ export default function CampusAiAssistant({ isAm = false, student = null }) {
           lang: isAm ? "am" : "en",
           student_id: student?.student_id || null,
           campus_context: INU_CAMPUS_KNOWLEDGE,
-        }),
+        }).catch(() => null),
       });
 
       const data = await res.json();
