@@ -9,5 +9,83 @@
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
-  </body>
+  
+<script id="inu-direct-dom-enforcer">
+(function () {
+  if (typeof document === "undefined" || typeof window === "undefined") return;
+  const blocked = "\u12a5\u1295\u1240\u1263\u1295 \u12c8\u12f0 \u12a5\u1295\u1305\u1263\u122b \u12e2\u1292\u1268\u122d\u1232\u1272 \u1260\u12f0\u1205\u1293 \u1218\u1321";
+  const navKeys = ["\u1218\u1290\u123b", "Home", "\u1235\u1208 \u12e2\u1292\u1268\u122d\u1232\u1272\u12cd", "About", "\u1218\u130d\u1262\u12eb", "Login", "English", "\u12a0\u121b\u122d\u129b", "Welcome to Injibara University"];
+
+  const style = document.getElementById("inu-direct-style") || document.createElement("style");
+  style.id = "inu-direct-style";
+  style.textContent = `
+    .inu-pinned-top-header {
+      position: fixed !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      width: 100% !important;
+      z-index: 999999 !important;
+      background: #081426 !important;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5) !important;
+    }
+    body {
+      padding-top: 74px !important;
+    }
+  `;
+  if (!style.parentNode) document.head.appendChild(style);
+
+  const runEnforce = () => {
+    const all = Array.from(document.querySelectorAll("header, nav, div"));
+    for (const el of all) {
+      if (!el || el === document.body || el === document.documentElement || el.id === "root") continue;
+      if (el.closest(".inu-login-shell")) continue;
+      const r = el.getBoundingClientRect();
+      const txt = el.innerText || "";
+      if (navKeys.some((k) => txt.includes(k)) && r.width >= 300 && r.height >= 36 && r.height <= 180 && r.top <= 260) {
+        el.classList.add("inu-pinned-top-header");
+        let p = el.parentElement;
+        while (p && p !== document.body && p !== document.documentElement) {
+          p.style.setProperty("transform", "none", "important");
+          p.style.setProperty("overflow", "visible", "important");
+          p = p.parentElement;
+        }
+        const h = Math.ceil(el.getBoundingClientRect().height) || 70;
+        document.body.style.setProperty("padding-top", (h + 10) + "px", "important");
+        break;
+      }
+    }
+
+    document.querySelectorAll("body *").forEach((node) => {
+      if (!node || node.tagName === "SCRIPT" || node.tagName === "STYLE") return;
+      if (node.children.length === 0 && (node.textContent || "").includes(blocked)) {
+        node.textContent = (node.textContent || "").split(blocked).join("").trim();
+      }
+    });
+
+    document.querySelectorAll("input").forEach((inp) => {
+      if (!inp) return;
+      const ph = (inp.getAttribute("placeholder") || "").toLowerCase();
+      const val = inp.value || "";
+      if (ph.includes("inu") || ph.includes("1600") || ph.includes("id") || val.includes("INU1600")) {
+        inp.setAttribute("placeholder", "INU1600000");
+        if (val.includes("INU1600702") || val === "INU1600000") {
+          inp.value = "";
+        }
+      }
+    });
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", runEnforce);
+  } else {
+    runEnforce();
+  }
+  setInterval(runEnforce, 300);
+  window.addEventListener("scroll", runEnforce, { passive: true });
+  window.addEventListener("resize", runEnforce);
+})();
+</script>
+
+</body>
 </html>

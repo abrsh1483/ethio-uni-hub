@@ -966,7 +966,7 @@ useEffect(() => {
       const ph = (inp.getAttribute("placeholder") || "").toLowerCase();
       if (ph.includes("inu") || ph.includes("1600") || ph.includes("id")) {
         inp.setAttribute("placeholder", "INU1600000");
-        if (inp.value === "INU1600702") inp.value = "";
+        if (inp.value === "INU1600000") inp.value = "";
       }
     });
   };
