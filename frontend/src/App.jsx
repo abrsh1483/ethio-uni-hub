@@ -207,6 +207,13 @@ function navigateToRole(role) {
   }
 }
 
+
+function resolvePathRole() {
+  if (typeof window === "undefined") return "student";
+  const p = (window.location.pathname || "").toLowerCase();
+  return (p === "/staff" || p.startsWith("/staff/") || p.includes("/authority")) ? "staff" : "student";
+}
+
 export default function App() {
 if (typeof document !== "undefined" && !document.getElementById("inu-login-ring-style")) {
   const st = document.createElement("style");
@@ -1210,7 +1217,7 @@ if (typeof document !== "undefined" && !document.getElementById("inu-login-ring-
                   </div>
                 )}
 
-                <div className="inu-login-shell">
+                {resolvePathRole() === "student" && (<div className="inu-login-shell">
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
       <div style={{ fontSize: "clamp(14px, 2vw, 16.5px)", fontWeight: 800, color: "#ecfdf5" }}>
         እንቋን ወደ እንጅባራ ዩኒቨርሲቲ በደህና መጡ
@@ -1324,7 +1331,7 @@ if (typeof document !== "undefined" && !document.getElementById("inu-login-ring-
                       : "Login as Student"}
                   </button>
                 </form>
-  </div>
+  </div>)}
               </div>
             )}
 
