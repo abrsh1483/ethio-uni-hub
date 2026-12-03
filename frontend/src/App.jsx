@@ -349,40 +349,94 @@ body.inu-has-fixed-header {
     "";
     const token = getAuthToken();
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
+void (async () => {
 
-    try {
-      (async () => {
-const [coursesRes, accRes, studentsRes] = await Promise.all([
-        fetch(`${API_BASE}/courses`, { headers }).catch(() => null),
-        fetch(`${API_BASE}/staff/authorities`, { headers }).catch(() => null),
-        fetch(`${API_BASE}/staff/students`, { headers }).catch(() => null),
-      ]);
 
-      if (coursesRes?.ok) {
-        const cData = await coursesRes.json().catch(() => ({}));
-        setCourses(
-          Array.isArray(cData.courses) ? cData.courses : Array.isArray(cData) ? cData : []
-        );
+      try {
+
+
+        const [coursesRes, accRes, studentsRes] = await Promise.all([
+
+
+          fetch(`${API_BASE}/courses`, { headers }).catch(() => null),
+
+
+          fetch(`${API_BASE}/staff/authorities`, { headers }).catch(() => null),
+
+
+          fetch(`${API_BASE}/staff/students`, { headers }).catch(() => null),
+
+
+        ]);
+
+
+
+        if (coursesRes?.ok) {
+
+
+          const cData = await coursesRes.json().catch(() => ({}));
+
+
+          setCourses(
+
+
+            Array.isArray(cData.courses) ? cData.courses : Array.isArray(cData) ? cData : []
+
+
+          );
+
+
+        }
+
+
+
+        if (accRes?.ok) {
+
+
+          const aData = await accRes.json().catch(() => ({}));
+
+
+          setAccounts(
+
+
+            Array.isArray(aData.accounts) ? aData.accounts : Array.isArray(aData) ? aData : []
+
+
+          );
+
+
+        }
+
+
+
+        if (studentsRes?.ok) {
+
+
+          const sData = await studentsRes.json().catch(() => ({}));
+
+
+          setFreshmen(
+
+
+            Array.isArray(sData.students) ? sData.students : Array.isArray(sData) ? sData : []
+
+
+          );
+
+
+        }
+
+
+      } catch {
+
+
+        // ignore partial fetch issues
+
+
       }
 
-      if (accRes?.ok) {
-        const aData = await accRes.json().catch(() => ({}));
-        setAccounts(
-          Array.isArray(aData.accounts) ? aData.accounts : Array.isArray(aData) ? aData : []
-        );
-      }
 
-      if (studentsRes?.ok) {
-        const sData = await studentsRes.json().catch(() => ({}));
-
-      })();
-        setFreshmen(
-          Array.isArray(sData.students) ? sData.students : Array.isArray(sData) ? sData : []
-        );
-      }
-    } catch {
-      // ignore partial fetch issues
-    }
+    })();
     if (studentUser || staffUser) {
       setActivePage("dashboard");
       refreshAllData();
