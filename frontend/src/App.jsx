@@ -812,6 +812,29 @@ export default function App() {
 
       {activePage === "about" && (
         <main style={{ maxWidth: 1080, margin: "0 auto", padding: "32px 20px" }}>
+          <section style={{ ...cardStyle, marginBottom: 22, display: "flex", flexDirection: "column", gap: 14 }}>
+            <div style={{ fontSize: "clamp(18px, 2.4vw, 24px)", fontWeight: 900, color: "#fff" }}>እንጅባራ ዩኒቨርሲቲ — አጠቃላይ መረጃ (About Injibara University)</div>
+            <p style={{ color: "#e2e8f0", margin: 0, lineHeight: 1.65, fontSize: "clamp(13.5px, 1.7vw, 15.5px)" }}>እንጅባራ ዩኒቨርሲቲ (Injibara University) በአማራ ብሔራዊ ክልላዊ መንግሥት፣ በአዊ ብሔረሰብ አስተዳደር ዞን ዋና ከተማ በሆነችው እንጅባራ የሚገኝ ከፍተኛ የትምህርት ተቋም ነው። (4ኛ ትውልድ ዩኒቨርሲቲ • በ2007 ዓ.ም የተመሰረተ)</p>
+            <p style={{ color: "#facc15", margin: 0, fontWeight: 700, fontSize: "clamp(13.5px, 1.7vw, 15.5px)" }}>መሪ ቃል (Motto)፦ "Explore Your Potential!" (አቅምዎን ይፈትሹ / ይጠቀሙ!)</p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 4 }}>
+              <div style={{ padding: 14, borderRadius: 12, background: "rgba(15,23,42,0.65)", border: "1px solid rgba(148,163,184,0.2)" }}>
+                <div style={{ fontWeight: 800, color: "#38bdf8", marginBottom: 6 }}>የትኩረት መስክ እና ራዕይ</div>
+                <p style={{ color: "#cbd5e1", margin: 0, lineHeight: 1.6, fontSize: 14 }}>ዩኒቨርሲቲው የአካባቢውን ሥነ-ምህዳር እና ሀብት መሠረት በማድረግ በግብርና፣ በደን ልማት፣ በቱሪዝም እና በተፈጥሮ ሀብት አያያዝ ዘርፎች የልህቀት ማዕከል የመሆን ራዕይ አለው።</p>
+              </div>
+              <div style={{ padding: 14, borderRadius: 12, background: "rgba(15,23,42,0.65)", border: "1px solid rgba(148,163,184,0.2)" }}>
+                <div style={{ fontWeight: 800, color: "#38bdf8", marginBottom: 6 }}>መገኛ አድራሻ</div>
+                <p style={{ color: "#cbd5e1", margin: 0, lineHeight: 1.6, fontSize: 14 }}>በአዲስ አበባ - ባህር ዳር ዋናው አስፋልት መንገድ ዳር (ከእንጅባራ ከተማ መሀል በስተደቡብ አቅጣጫ በግምት 2-3 ኪሎ ሜትር ርቀት ላይ) ይገኛል።</p>
+              </div>
+              <div style={{ padding: 14, borderRadius: 12, background: "rgba(15,23,42,0.65)", border: "1px solid rgba(148,163,184,0.2)" }}>
+                <div style={{ fontWeight: 800, color: "#38bdf8", marginBottom: 6 }}>የመገናኛ አድራሻዎች</div>
+                <p style={{ color: "#cbd5e1", margin: 0, lineHeight: 1.65, fontSize: 14 }}>• ፖስታ ሳጥን ቁጥር (P.O. Box): 40, እንጅባራ, ኢትዮጵያ<br />• ድረ-ገጽ (Website): www.inu.edu.et</p>
+              </div>
+              <div style={{ padding: 14, borderRadius: 12, background: "rgba(15,23,42,0.65)", border: "1px solid rgba(148,163,184,0.2)" }}>
+                <div style={{ fontWeight: 800, color: "#38bdf8", marginBottom: 6 }}>ኮሌጆች እና ትምህርት ቤቶች (Colleges & Schools)</div>
+                <p style={{ color: "#cbd5e1", margin: 0, lineHeight: 1.7, fontSize: 14 }}>• የግብርና፣ ምግብ፣ የአየር ንብረት እና ሳይንስ ኮሌጅ (College of Agriculture, Food, Climate and Science)<br />• የኢንጂነሪንግ እና ቴክኖሎጂ ኮሌጅ (College of Engineering and Technology - ኮምፒውተር ሳይንስ እና ኢንፎርሜሽን ቴክኖሎጂን ጨምሮ)<br />• የቢዝነስ እና ኢኮኖሚክስ ኮሌጅ (College of Business and Economics)<br />• የተፈጥሮ እና ቀመር ሳይንስ ኮሌጅ (College of Natural and Computational Sciences)<br />• የማህበራዊ ሳይንስ እና ስነ-ሰብ ኮሌጅ (College of Social Sciences and Humanities)<br />• የትምህርት እና ባህሪ ጥናት ኮሌጅ (College of Education and Behavioral Studies)<br />• የህግ ትምህርት ቤት (School of Law) እና የጤና ሳይንስ ኮሌጅ</p>
+              </div>
+            </div>
+          </section>
           <h2
             style={{
               fontSize: 28,
