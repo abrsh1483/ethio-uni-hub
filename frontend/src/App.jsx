@@ -109,33 +109,33 @@ const STUDENT_RULES = [
 
 const ROLE_META = {
   student: {
-    label: "STUDENT ( • )",
-    desc: " •   •  ?  •   •   •   •   •   •   •   • ",
+    label: "STUDENT (???)",
+    desc: "???? ????? ? ????? ?????? ??? ????? ??? ?? ?????? ???",
     accent: "#0284c7",
   },
   teacher: {
-    label: "TEACHER ( • )",
-    desc: " •   •  ?  •   •   •   •   •   •   •   • ",
+    label: "TEACHER (????)",
+    desc: "????? ????? ? ????? ????? ?????? ??? ????? ?? ??? ?????",
     accent: "#16a34a",
   },
   head: {
-    label: "DEPARTMENT HEAD ( •   • )",
-    desc: " •   •   •  ?  •   •   •   •   •   •   • ",
+    label: "DEPARTMENT HEAD (???????? ???)",
+    desc: "???????? ??? ????? ? ???????? ??????? ????? ??? ?? ????? ????",
     accent: "#9333ea",
   },
   dean: {
-    label: "DEAN ( •   • )",
-    desc: " •   •   •  ?  • / •   •   •   •   •   • ",
+    label: "DEAN (???? ??)",
+    desc: "???? ?? ????? ? ????/???? ?????? ??????? ?? ????? ???",
     accent: "#d97706",
   },
   staff: {
-    label: "STAFF / REGISTRAR ( •  /  • )",
-    desc: " •   •  ?  •   •   •   •   •   •   • ",
+    label: "STAFF / REGISTRAR (?????? / ????)",
+    desc: "??????? ????? ? ???? ?????? ????? ??? ??? ?? ?????",
     accent: "#0d9488",
   },
   admin: {
-    label: "ADMIN ( •   • )",
-    desc: " •   •   •  ?  •   •   •   •   •   • ",
+    label: "ADMIN (???? ??????)",
+    desc: "????? ?????? ????? ? ????? ?????? ??? ?? ????? ?????",
     accent: "#dc2626",
   },
 };
@@ -1179,8 +1179,11 @@ function App() {
       {activePage === "dashboard" && (studentUser || staffUser) && (
         <main>
           {renderRoleBanner()}
-          <div style={{ maxWidth: 1160, margin: "12px auto 0", padding: "0 16px" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, background: "#091e38", border: "1px solid #1e3a5f", borderRadius: 12, padding: "10px 14px" }}>
+                <div style={{ maxWidth: 1160, margin: "12px auto 0", padding: "0 16px" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "#091e38", border: "1px solid #1e3a5f", borderRadius: 12, padding: "10px 14px" }}>
+          <span style={{ fontWeight: 800, fontSize: 13, color: "#38bdf8" }}>
+            {WEBSITE_MENU_ITEMS.find((m) => m.key === selectedWebMenu)?.label || "Menu"}
+          </span>
           <button
             type="button"
             aria-label={mobileMenuOpen ? "Close Menu" : "Open Menu"}
@@ -1190,47 +1193,19 @@ function App() {
               color: "#fff",
               border: "none",
               borderRadius: 8,
-              padding: "6px 12px",
+              padding: "6px 13px",
               fontWeight: 900,
               fontSize: 18,
-              lineHeight: 1.2,
+              lineHeight: 1.1,
               cursor: "pointer",
             }}
           >
             {mobileMenuOpen ? "\u00d7" : "\u2261"}
           </button>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-            {WEBSITE_MENU_ITEMS.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => {
-                  setSelectedWebMenu(item.key);
-                  setMobileMenuOpen(false);
-                  if (item.key === "home") setActivePage("home");
-                  if (item.key === "inu_web_site") {
-                    window.open("https://www.inu.edu.et", "_blank", "noopener,noreferrer");
-                  }
-                }}
-                style={{
-                  background: selectedWebMenu === item.key ? "#0284c7" : "#051324",
-                  color: "#f8fafc",
-                  border: "1px solid #1e3a5f",
-                  borderRadius: 7,
-                  padding: "6px 10px",
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: "pointer",
-                }}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
         </div>
 
         {mobileMenuOpen && (
-          <div style={{ marginTop: 8, background: "#061529", border: "1px solid #0284c7", borderRadius: 12, padding: 12, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 8 }}>
+          <div style={{ marginTop: 8, background: "#061529", border: "1px solid #0284c7", borderRadius: 12, padding: 12, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(155px, 1fr))", gap: 8 }}>
             {WEBSITE_MENU_ITEMS.map((item) => (
               <button
                 key={item.key}
@@ -1248,7 +1223,7 @@ function App() {
                   color: "#fff",
                   border: "1px solid #1e3a5f",
                   borderRadius: 8,
-                  padding: "8px 10px",
+                  padding: "9px 10px",
                   fontSize: 13,
                   fontWeight: 700,
                   cursor: "pointer",
