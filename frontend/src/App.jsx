@@ -197,6 +197,35 @@ function getInitialStaff() {
   }
 }
 
+
+const WEBSITE_MENU_ITEMS = [
+  { key: "home", label: "Home" },
+  { key: "ai_chat", label: "AI chat" },
+  { key: "my_course", label: "My Course" },
+  { key: "my_status", label: "My Status" },
+  { key: "my_grade", label: "My Grade" },
+  { key: "my_dormitory", label: "My Dormitory" },
+  { key: "graduated_students", label: "Graduated Students" },
+  { key: "online_exam", label: "ONLINE exam" },
+  { key: "course_registration", label: "course registration" },
+  { key: "selection_result_smry", label: "Selection Result Smry" },
+  { key: "priority_summary", label: "Priority Summary" },
+  { key: "inu_web_site", label: "INU Web Site" },
+  { key: "profile_password", label: "Change Password" },
+];
+
+const TELEGRAM_MAIN_MENU = [
+  "Home",
+  "My Course",
+  "My Status",
+  "My Grade",
+  "My Dormitory",
+  "Graduated Students",
+  "Selection Result Smry",
+  "Priority Summary",
+  "INU Web Site",
+];
+
 function App() {
   const [studentUser, setStudentUser] = useState(getInitialStudent);
   const [staffUser, setStaffUser] = useState(getInitialStaff);
@@ -206,6 +235,12 @@ function App() {
   const [lang, setLang] = useState("am");
   const [loginTab, setLoginTab] = useState("student");
   const [logoError, setLogoError] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [selectedWebMenu, setSelectedWebMenu] = useState("home");
+  const [courseCodeQuery, setCourseCodeQuery] = useState("");
+  const [currentPasswordInput, setCurrentPasswordInput] = useState("");
+  const [newPasswordInput, setNewPasswordInput] = useState("");
+  const [passwordStatusMsg, setPasswordStatusMsg] = useState("");
 
   const [studentIdInput, setStudentIdInput] = useState("");
   const [studentNameInput, setStudentNameInput] = useState("");
@@ -1144,6 +1179,163 @@ function App() {
       {activePage === "dashboard" && (studentUser || staffUser) && (
         <main>
           {renderRoleBanner()}
+          <div style={{ maxWidth: 1160, margin: "12px auto 0", padding: "0 16px" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, background: "#091e38", border: "1px solid #1e3a5f", borderRadius: 12, padding: "10px 14px" }}>
+          <button
+            type="button"
+            aria-label="Toggle Menu"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            style={{
+              background: "#0284c7",
+              color: "#fff",
+              border: "none",
+              borderRadius: 8,
+              padding: "8px 12px",
+              fontWeight: 800,
+              cursor: "pointer",
+              display: "inline-flex",
+              flexDirection: "column",
+              gap: 3,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <span style={{ width: 16, height: 2, background: "#fff", display: "block" }} />
+            <span style={{ width: 16, height: 2, background: "#fff", display: "block" }} />
+            <span style={{ width: 16, height: 2, background: "#fff", display: "block" }} />
+          </button>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+            {WEBSITE_MENU_ITEMS.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => {
+                  setSelectedWebMenu(item.key);
+                  setMobileMenuOpen(false);
+                  if (item.key === "home") setActivePage("home");
+                  if (item.key === "inu_web_site") {
+                    window.open("https://www.inu.edu.et", "_blank", "noopener,noreferrer");
+                  }
+                }}
+                style={{
+                  background: selectedWebMenu === item.key ? "#0284c7" : "#051324",
+                  color: "#f8fafc",
+                  border: "1px solid #1e3a5f",
+                  borderRadius: 7,
+                  padding: "6px 10px",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {mobileMenuOpen && (
+          <div style={{ marginTop: 8, background: "#061529", border: "1px solid #0284c7", borderRadius: 12, padding: 12, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 8 }}>
+            {WEBSITE_MENU_ITEMS.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => {
+                  setSelectedWebMenu(item.key);
+                  setMobileMenuOpen(false);
+                  if (item.key === "home") setActivePage("home");
+                  if (item.key === "inu_web_site") {
+                    window.open("https://www.inu.edu.et", "_blank", "noopener,noreferrer");
+                  }
+                }}
+                style={{
+                  background: selectedWebMenu === item.key ? "#0284c7" : "#0b1f3a",
+                  color: "#fff",
+                  border: "1px solid #1e3a5f",
+                  borderRadius: 8,
+                  padding: "8px 10px",
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  textAlign: "left",
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {selectedWebMenu === "my_course" && (
+          <div style={{ marginTop: 12, background: "#0b1f3a", border: "1px solid #1e3a5f", borderRadius: 12, padding: 16 }}>
+            <div style={{ fontWeight: 800, color: "#fde047", marginBottom: 8 }}>My Course ? Course Code Assessment (Mid / Final / Assignment)</div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <input
+                type="text"
+                placeholder="Enter Course Code (e.g. CS201)"
+                value={courseCodeQuery}
+                onChange={(e) => setCourseCodeQuery(e.target.value.toUpperCase())}
+                style={{ ...glowInputStyle, maxWidth: 260 }}
+              />
+            </div>
+            <div style={{ marginTop: 10, fontSize: 13, color: "#cbd5e1" }}>
+              Course Code: <strong>{courseCodeQuery || "All Courses"}</strong> ? Mid Exam, Final Exam, and Assignment scores entered by each instructor for their own course code are displayed here and in Telegram.
+            </div>
+          </div>
+        )}
+
+        {selectedWebMenu === "profile_password" && (
+          <div style={{ marginTop: 12, background: "#0b1f3a", border: "1px solid #1e3a5f", borderRadius: 12, padding: 16, maxWidth: 440 }}>
+            <div style={{ fontWeight: 800, color: "#fde047", marginBottom: 10 }}>Profile Setting ? Change Password Only</div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setPasswordStatusMsg("");
+                try {
+                  const res = await fetch(`${API_BASE}/students/change-password`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      institution_student_id: studentUser?.institution_student_id || "",
+                      current_password: currentPasswordInput,
+                      new_password: newPasswordInput,
+                    }),
+                  });
+                  const data = await res.json().catch(() => ({}));
+                  setPasswordStatusMsg(data.message || data.error || (res.ok ? "Password updated" : "Failed to update password"));
+                } catch {
+                  setPasswordStatusMsg("Network error while changing password");
+                }
+              }}
+              style={{ display: "grid", gap: 10 }}
+            >
+              <input
+                type="password"
+                placeholder="Current Password"
+                value={currentPasswordInput}
+                onChange={(e) => setCurrentPasswordInput(e.target.value)}
+                style={glowInputStyle}
+                required
+              />
+              <input
+                type="password"
+                placeholder="New Password"
+                value={newPasswordInput}
+                onChange={(e) => setNewPasswordInput(e.target.value)}
+                style={glowInputStyle}
+                required
+              />
+              <button
+                type="submit"
+                style={{ background: "#0284c7", color: "#fff", border: "none", borderRadius: 8, padding: "10px 14px", fontWeight: 700, cursor: "pointer" }}
+              >
+                Save New Password
+              </button>
+              {passwordStatusMsg && <div style={{ fontSize: 13, color: "#fde047" }}>{passwordStatusMsg}</div>}
+            </form>
+          </div>
+        )}
+      </div>
           <div style={{ maxWidth: 1160, margin: "16px auto 0", padding: "0 16px" }}>
             <section style={{ ...cardStyle, display: "flex", flexDirection: "column", gap: 14, background: "linear-gradient(135deg,rgba(6,95,70,0.92),rgba(4,120,87,0.85))", border: "1px solid rgba(110,231,183,0.35)" }}>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center" }}>
