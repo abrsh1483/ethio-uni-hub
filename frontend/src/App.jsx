@@ -1,38 +1,4 @@
 
-if (typeof window !== 'undefined' && !window.__INU_DIRECT_CRASH_SHIELD__) {
-  window.__INU_DIRECT_CRASH_SHIELD__ = true;
-  const showCrash = (title, detail) => {
-    try {
-      const target = document.getElementById('root') || document.body;
-      if (!target) return;
-      target.innerHTML =
-        '<div style="padding:24px;background:#071929;color:#f8fafc;min-height:100vh;font-family:sans-serif">' +
-        '<h2 style="margin-top:0;color:#38bdf8">' + title + '</h2>' +
-        '<pre style="white-space:pre-wrap;background:#0b1f3a;padding:14px;border-radius:10px;color:#fca5a5;border:1px solid #1e3a5f">' +
-        String(detail || '') +
-        '</pre>' +
-        '<button onclick="localStorage.clear();sessionStorage.clear();location.href='/'" ' +
-        'style="padding:10px 18px;background:#0284c7;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:bold">' +
-        'Storage ????? ????? ???</button></div>';
-    } catch (_) {}
-  };
-  window.addEventListener('error', (ev) => {
-    const msg = (ev && (ev.message || (ev.error && ev.error.message))) || 'Runtime error';
-    const loc = ev && ev.filename ? ('\nFile: ' + ev.filename + ':' + ev.lineno + ':' + ev.colno) : '';
-    const st = ev && ev.error && ev.error.stack ? ('\n' + ev.error.stack) : '';
-    showCrash('????? ???? (Runtime Error)', msg + loc + st);
-  });
-  window.addEventListener('unhandledrejection', (ev) => {
-    const reason = ev && ev.reason ? (ev.reason.stack || ev.reason.message || String(ev.reason)) : 'Unhandled promise rejection';
-    showCrash('????? Promise ????', reason);
-  });
-}
-
-
-
-
-
-
 import React from 'react';
 /* INU_SAFE_LOGIN_GUARD_V2 */
 if (typeof window !== "undefined") {
@@ -350,10 +316,10 @@ body.inu-has-fixed-header {
 }
     const syncRole = () => setActiveRoleView(getRouteRole());
     window.addEventListener("popstate", syncRole);
-    return () => window.removeEventListener("popstate", syncRole);
+
     try {
       const parsed = JSON.parse(safeGetStorage("ethio_uni_student") || "null");
-      return parsed ? { ...parsed, role: "student" } : null;
+
     } catch {
       return null;
     }
@@ -374,7 +340,7 @@ body.inu-has-fixed-header {
       else setStaffRoleInput("student");
     };
     window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+
   const getAuthToken = () =>
     safeGetStorage("ethio_uni_token") ||
     safeGetStorage("inu_token") ||
@@ -498,10 +464,10 @@ void (async () => {
         await refreshAllData();
         return true;
       }
-      return false;
+
     } catch {
       alert("Network error while creating account.");
-      return false;
+
     }
   }
 
@@ -524,10 +490,10 @@ void (async () => {
         await refreshAllData();
         return true;
       }
-      return false;
+
     } catch {
       alert("Network error while updating account.");
-      return false;
+
     }
   }
 
@@ -548,10 +514,10 @@ void (async () => {
         await refreshAllData();
         return true;
       }
-      return false;
+
     } catch {
       alert("Network error while deleting account.");
-      return false;
+
     }
   }
 
@@ -772,7 +738,7 @@ img {
 
   fixTopBar();
   window.addEventListener("scroll", fixTopBar, { passive: true });
-  return () => window.removeEventListener("scroll", fixTopBar);
+
   if (typeof document === "undefined" || typeof window === "undefined") return;
 
   const styleId_2 = "inu-master-live-fix-style";
@@ -838,11 +804,6 @@ img {
   window.addEventListener("popstate", syncPageState);
   window.addEventListener("scroll", syncPageState, { passive: true });
 
-  return () => {
-    clearTimeout(timer);
-    window.removeEventListener("popstate", syncPageState);
-    window.removeEventListener("scroll", syncPageState);
-  };
   if (typeof document === "undefined" || typeof window === "undefined") return;
 
   const pinTopHeader = () => {
@@ -901,12 +862,6 @@ img {
   window.addEventListener("scroll", pinTopHeader, { passive: true });
   window.addEventListener("resize", pinTopHeader);
 
-  return () => {
-    clearTimeout(t1);
-    clearTimeout(t2);
-    window.removeEventListener("scroll", pinTopHeader);
-    window.removeEventListener("resize", pinTopHeader);
-  };
   if (typeof document === "undefined" || typeof window === "undefined") return;
 
   const lockHeader = () => {
@@ -952,11 +907,6 @@ img {
   window.addEventListener("scroll", lockHeader, { passive: true });
   window.addEventListener("resize", lockHeader);
 
-  return () => {
-    clearInterval(id);
-    window.removeEventListener("scroll", lockHeader);
-    window.removeEventListener("resize", lockHeader);
-  };
   if (typeof document === "undefined" || typeof window === "undefined") return;
   const target = "\u12a5\u1295\u1240\u1263\u1295 \u12c8\u12f0 \u12a5\u1295\u1305\u1263\u122b \u12e2\u1292\u1268\u122d\u1232\u1272 \u1260\u12f0\u1205\u1293 \u1218\u1321";
   const keys = ["\u1218\u1290\u123b", "Home", "\u1235\u1208 \u12e2\u1292\u1268\u122d\u1232\u1272\u12cd", "About", "\u1218\u130d\u1262\u12eb", "Login", "English", "\u12a0\u121b\u122d\u129b"];
@@ -1008,59 +958,7 @@ img {
   const iv = setInterval(syncUi, 400);
   window.addEventListener("scroll", syncUi, { passive: true });
   window.addEventListener("resize", syncUi);
-  return () => {
-    clearInterval(iv);
-    window.removeEventListener("scroll", syncUi);
-    window.removeEventListener("resize", syncUi);
-  };
-  return (
-      <div
-        style={{
-          maxWidth: 1160,
-          margin: "18px auto 0",
-          padding: "14px 18px",
-          borderRadius: 12,
-          background: "#091e38",
-          border: `1px solid ${activeRoleMeta.accent}`,
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 12,
-        }}
-      >
-        <div>
-          <span
-            style={{
-              background: activeRoleMeta.accent,
-              color: "#ffffff",
-              padding: "4px 10px",
-              borderRadius: 999,
-              fontSize: 12,
-              fontWeight: 800,
-              letterSpacing: 0.4,
-            }}
-          >
-            ROLE: {activeRoleMeta.label}
-          </span>
-          <div
-            style={{
-              marginTop: 8,
-              fontSize: 15,
-              fontWeight: 700,
-              color: "#f8fafc",
-            }}
-          >
-            {displayName}
-            {displayCode ? ` • ${displayCode}` : ""}
-            {displayDept ? ` • ${displayDept}` : ""}
-          </div>
-          <div style={{ marginTop: 3, fontSize: 13, color: "#cbd5e1" }}>
-            {activeRoleMeta.desc}
-          </div>
-        </div>
-      </div>
-    );
+
   }
 
   function renderRoleDashboard() {
@@ -1926,6 +1824,37 @@ const tdStyle = {
   padding: "10px 12px",
   verticalAlign: "top",
 };
+
+function StudentDashboardSafe(props) {
+  try {
+    return React.createElement(StudentDashboard, props);
+  } catch (err) {
+    console.error('StudentDashboard render error:', err);
+    const u = (props && (props.user || props.student || props.studentUser)) || {};
+    return React.createElement(
+      'div',
+      {
+        style: {
+          padding: '24px',
+          color: '#f8fafc',
+          background: '#0b1f3a',
+          borderRadius: '12px',
+          border: '1px solid #1e3a5f',
+          margin: '16px'
+        }
+      },
+      React.createElement('h3', { style: { marginTop: 0, color: '#38bdf8' } }, '???? ????? (Student Dashboard)'),
+      React.createElement('p', null, '??: ', String(u.full_name || u.name || '???')),
+      React.createElement('p', null, '??? (ID): ', String(u.institution_student_id || u.student_id || '')),
+      React.createElement(
+        'p',
+        { style: { color: '#fca5a5', fontSize: '13px', whiteSpace: 'pre-wrap' } },
+        '???? ????: ',
+        String((err && (err.message || String(err))) || 'Unknown error')
+      )
+    );
+  }
+}
 
 class InuErrorBoundary extends React.Component {
   constructor(props) {
