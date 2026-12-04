@@ -1034,6 +1034,8 @@ img {
   }
 
   function renderRoleDashboard() {
+    /* SAFE_RENDER_ROLE_DASHBOARD */
+    try {
     if (studentUser) {
       return (
         <StudentDashboardSafe
@@ -1127,6 +1129,15 @@ img {
             onRefresh={refreshAllData}
           />
         );
+    }
+    } catch (dashErr) {
+      console.error('renderRoleDashboard error:', dashErr);
+      return (
+        <div style={{ padding: 20, background: '#0b1f3a', color: '#f8fafc', borderRadius: 12, border: '1px solid #1e3a5f', margin: 12 }}>
+          <h3 style={{ marginTop: 0, color: '#38bdf8' }}>?????? ??? ???? (Dashboard Error)</h3>
+          <p style={{ color: '#fca5a5', whiteSpace: 'pre-wrap' }}>{String(dashErr?.message || dashErr)}</p>
+        </div>
+      );
     }
   }
 
