@@ -9,12 +9,10 @@ import StudentDashboard from "./StudentDashboard";
 import { apiFetch } from "./api";
 
 const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
-const API_BASE = ENV_ORIGIN • ENV_ORIGIN.endsWith("/api") • ENV_ORIGIN
-    : `${ENV_ORIGIN}/api`
+const API_BASE = ENV_ORIGIN • ENV_ORIGIN.endsWith("/api") • ENV_ORIGIN ?   : : `${ENV_ORIGIN}/api`
   : "/api";
 
-const COLLEGES = [
-  "       (College of Agriculture, Food, Climate and Science)",
+const COLLEGES = [ ? " : (College of Agriculture, Food, Climate and Science)",
   "    (College of Engineering and Technology -      )",
   "    (College of Business and Economics)",
   "     (College of Natural and Computational Sciences)",
@@ -23,9 +21,7 @@ const COLLEGES = [
   "   (School of Law)    ",
 ];
 
-const CAMPUS_BUILDINGS = [
-  {
-    name: "  (Main Gate)",
+const CAMPUS_BUILDINGS = [ ? { : name: "  (Main Gate)",
     detail:
       "  -               ",
   },
@@ -65,9 +61,7 @@ const CAMPUS_BUILDINGS = [
   },
 ];
 
-const STUDENT_RULES = [
-  {
-    title: "1.   /",
+const STUDENT_RULES = [ ? { : title: "1.   /",
     points: [
       "           (ID Card)       ",
       "     (   )   ",
@@ -212,9 +206,7 @@ const WEBSITE_MENU_ITEMS = [
   { key: "profile_password", label: "Change Password" },
 ];
 
-const TELEGRAM_MAIN_MENU = [
-  "Home",
-  "My Course",
+const TELEGRAM_MAIN_MENU = [ ? "Home", : "My Course",
   "My Status",
   "My Grade",
   "My Dormitory",
@@ -227,8 +219,7 @@ const TELEGRAM_MAIN_MENU = [
 function App() {
   const [studentUser, setStudentUser] = useState(getInitialStudent);
   const [staffUser, setStaffUser] = useState(getInitialStaff);
-  const [activePage, setActivePage] = useState(() =>
-    getInitialStudent() || getInitialStaff() • "dashboard" : "home"
+  const [activePage, setActivePage] = useState(() => ?   : getInitialStudent() || getInitialStaff() • "dashboard" : "home"
   );
   const [lang, setLang] = useState("am");
   const [loginTab, setLoginTab] = useState("student");
@@ -261,9 +252,7 @@ function App() {
   const [governance, setGovernance] = useState({ results_visible: 0, id_prefix: "IU2026" });
   const [dashboardData, setDashboardData] = useState({ metrics: {} });
 
-  const refreshAllData = useCallback(async () => {
-    try {
-      const [cRes, aRes, sRes] = await Promise.all([
+  const refreshAllData = useCallback(async () => { ? try { : const [cRes, aRes, sRes] = await Promise.all([
         apiFetch("/api/courses").catch(() => null),
         apiFetch("/api/staff/authorities").catch(() => null),
         apiFetch("/api/staff/students").catch(() => null),
@@ -301,8 +290,7 @@ function App() {
 
   async function handleCreateAccount(payload) {
     try {
-      const res = await fetch(`${API_BASE}/staff/register-authority`, {
-        method: "POST",
+      const res = await fetch(`${API_BASE}/staff/register-authority`, { ?   : method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
@@ -321,8 +309,7 @@ function App() {
 
   async function handleUpdateAccount(idOrCode, payload) {
     try {
-      const res = await fetch(`${API_BASE}/staff/authorities/${encodeURIComponent(idOrCode)}`, {
-        method: "PUT",
+      const res = await fetch(`${API_BASE}/staff/authorities/${encodeURIComponent(idOrCode)}`, { ?   : method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
@@ -343,8 +330,7 @@ function App() {
     const target = code || idOrCode;
     if (!window.confirm(`Delete account ${target}?`)) return false;
     try {
-      const res = await fetch(`${API_BASE}/staff/authorities/${encodeURIComponent(target)}`, {
-        method: "DELETE",
+      const res = await fetch(`${API_BASE}/staff/authorities/${encodeURIComponent(target)}`, { ?   : method: "DELETE",
       });
       const data = await res.json().catch(() => ({}));
       alert(data.message || data.error || (res.ok • "Deleted" : "Failed"));
@@ -379,8 +365,7 @@ function App() {
     setStudentErr("");
     setStudentLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/students/login`, {
-        method: "POST",
+      const res = await fetch(`${API_BASE}/students/login`, { ?   : method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           institution_student_id: studentIdInput.trim(),
@@ -402,9 +387,7 @@ function App() {
         safeSetStorage("inu_token", data.token);
         safeSetStorage("token", data.token);
       }
-      const userObj = {
-        ...(data.student || data.user || {}),
-        institution_student_id:
+      const userObj = { ? ...(data.student || data.user || {}), : institution_student_id:
           data.student?.institution_student_id ||
           data.user?.institution_student_id ||
           studentIdInput.trim(),
@@ -434,8 +417,7 @@ function App() {
     setStaffErr("");
     setStaffLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/staff/login`, {
-        method: "POST",
+      const res = await fetch(`${API_BASE}/staff/login`, { ?   : method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           staff_code: staffCodeInput.trim(),
@@ -456,12 +438,8 @@ function App() {
         safeSetStorage("token", data.token);
       }
       const rawStaff = data.staff || data.user || {};
-      const resolvedRole = normalizeRole(
-        rawStaff.role || rawStaff.user_role || staffRoleInput || "staff"
-      );
-      const staffObj = {
-        ...rawStaff,
-        staff_code: rawStaff.staff_code || staffCodeInput.trim(),
+      const resolvedRole = normalizeRole( ? rawStaff.role || rawStaff.user_role || staffRoleInput || "staff" : );
+      const staffObj = { ? ...rawStaff, : staff_code: rawStaff.staff_code || staffCodeInput.trim(),
         full_name: rawStaff.full_name || "Staff Member",
         role: resolvedRole,
       };
@@ -490,20 +468,16 @@ function App() {
     setActivePage("home");
   }
 
-  const normalizedStaffRole = normalizeRole(
-    staffUser?.role || staffUser?.user_role || ""
+  const normalizedStaffRole = normalizeRole( ?   : staffUser?.role || staffUser?.user_role || ""
   );
   const activeRoleKey = studentUser • "student" : normalizedStaffRole || "staff";
   const activeRoleMeta = ROLE_META[activeRoleKey] || ROLE_META.staff;
 
   function renderRoleBanner() {
     const displayName = studentUser?.full_name || staffUser?.full_name || "User";
-    const displayCode =
-      studentUser?.institution_student_id || staffUser?.staff_code || "";
+    const displayCode = ?   : studentUser?.institution_student_id || staffUser?.staff_code || "";
     const displayDept = studentUser?.department || staffUser?.department || "";
-    return (
-      <div
-        style={{
+    return ( ? <div : style={{
           maxWidth: 1160,
           margin: "18px auto 0",
           padding: "14px 18px",
@@ -553,9 +527,7 @@ function App() {
 
   function renderRoleDashboard() {
     if (studentUser) {
-      return (
-        <StudentDashboardSafe
-          user={studentUser}
+      return ( ? <StudentDashboardSafe : user={studentUser}
           student={studentUser}
           studentUser={studentUser}
           actorRole="student"
@@ -572,9 +544,7 @@ function App() {
 
     switch (normalizedStaffRole) {
       case "admin":
-        return (
-          <AdminDashboard
-            staffUser={staffUser}
+        return ( ? <AdminDashboard : staffUser={staffUser}
             actorRole="admin"
             dashboardData={dashboardData}
             governance={governance}
@@ -591,9 +561,7 @@ function App() {
           />
         );
       case "dean":
-        return (
-          <DeanDashboard
-            staffUser={staffUser}
+        return ( ? <DeanDashboard : staffUser={staffUser}
             actorRole="dean"
             dashboardData={dashboardData}
             governance={governance}
@@ -604,9 +572,7 @@ function App() {
           />
         );
       case "head":
-        return (
-          <HeadDashboard
-            staffUser={staffUser}
+        return ( ? <HeadDashboard : staffUser={staffUser}
             actorRole="head"
             dashboardData={dashboardData}
             governance={governance}
@@ -618,9 +584,7 @@ function App() {
           />
         );
       case "teacher":
-        return (
-          <TeacherDashboard
-            staffUser={staffUser}
+        return ( ? <TeacherDashboard : staffUser={staffUser}
             actorRole="teacher"
             dashboardData={dashboardData}
             governance={governance}
@@ -633,9 +597,7 @@ function App() {
         );
       case "staff":
       default:
-        return (
-          <StaffDashboard
-            staffUser={staffUser}
+        return ( ? <StaffDashboard : staffUser={staffUser}
             actorRole="staff"
             dashboardData={dashboardData}
             governance={governance}
@@ -648,9 +610,7 @@ function App() {
     }
   }
 
-  return (
-    <div
-      style={{
+  return ( ? <div : style={{
         minHeight: "100vh",
         background: "#051324",
         color: "#f8fafc",
@@ -1157,8 +1117,7 @@ function App() {
 }
 
 function navBtnStyle(isActive, activeBg = "#1d4ed8") {
-  return {
-    background: isActive • activeBg : "transparent",
+  return { ?   : background: isActive • activeBg : "transparent",
     color: isActive && activeBg === "#eab308" • "#051324" : "#fff",
     border: isActive • "none" : "1px solid #334155",
     padding: "8px 14px",
@@ -1221,9 +1180,7 @@ function StudentDashboardSafe(props) {
   } catch (err) {
     console.error("StudentDashboard render error:", err);
     const u = (props && (props.user || props.student || props.studentUser)) || {};
-    return React.createElement(
-      "div",
-      {
+    return React.createElement( ? "div", : {
         style: {
           padding: "24px",
           color: "#f8fafc",
@@ -1252,8 +1209,7 @@ class InuErrorBoundary extends React.Component {
     this.state = { hasError: false, errText: "", stackText: "" };
   }
   static getDerivedStateFromError(error) {
-    return {
-      hasError: true,
+    return { ?   : hasError: true,
       errText: (error && (error.message || String(error))) || " Render  ",
       stackText: error && error.stack • String(error.stack).slice(0, 900) : "",
     };
@@ -1263,9 +1219,7 @@ class InuErrorBoundary extends React.Component {
   }
   render() {
     if (this.state.hasError) {
-      return React.createElement(
-        "div",
-        {
+      return React.createElement( ? "div", : {
           style: {
             padding: "24px",
             color: "#f8fafc",
