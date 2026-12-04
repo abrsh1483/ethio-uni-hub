@@ -1,4 +1,34 @@
 
+if (typeof window !== 'undefined' && !window.__INU_DIRECT_CRASH_SHIELD__) {
+  window.__INU_DIRECT_CRASH_SHIELD__ = true;
+  const showCrash = (title, detail) => {
+    try {
+      const target = document.getElementById('root') || document.body;
+      if (!target) return;
+      target.innerHTML =
+        '<div style="padding:24px;background:#071929;color:#f8fafc;min-height:100vh;font-family:sans-serif">' +
+        '<h2 style="margin-top:0;color:#38bdf8">' + title + '</h2>' +
+        '<pre style="white-space:pre-wrap;background:#0b1f3a;padding:14px;border-radius:10px;color:#fca5a5;border:1px solid #1e3a5f">' +
+        String(detail || '') +
+        '</pre>' +
+        '<button onclick="localStorage.clear();sessionStorage.clear();location.href='/'" ' +
+        'style="padding:10px 18px;background:#0284c7;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:bold">' +
+        'Storage ????? ????? ???</button></div>';
+    } catch (_) {}
+  };
+  window.addEventListener('error', (ev) => {
+    const msg = (ev && (ev.message || (ev.error && ev.error.message))) || 'Runtime error';
+    const loc = ev && ev.filename ? ('\nFile: ' + ev.filename + ':' + ev.lineno + ':' + ev.colno) : '';
+    const st = ev && ev.error && ev.error.stack ? ('\n' + ev.error.stack) : '';
+    showCrash('????? ???? (Runtime Error)', msg + loc + st);
+  });
+  window.addEventListener('unhandledrejection', (ev) => {
+    const reason = ev && ev.reason ? (ev.reason.stack || ev.reason.message || String(ev.reason)) : 'Unhandled promise rejection';
+    showCrash('????? Promise ????', reason);
+  });
+}
+
+
 
 
 
