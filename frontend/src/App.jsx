@@ -13,78 +13,44 @@ const API_BASE = ENV_ORIGIN
   ? (ENV_ORIGIN.endsWith("/api") ? ENV_ORIGIN : `${ENV_ORIGIN}/api`)
   : "https://ethio-uni-hub.onrender.com/api";
 
-const COLLEGES = [
-  `${String.fromCharCode(63,63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,32,63,63,63,63,32,63,63,32,63,63,63,63,32,63,63,63)} (College of Agriculture, Food, Climate and Science)`,
-  `${String.fromCharCode(63,63,63,63,63,32,63,63,32,63,63,63,63,63,63,32,63,63,63)} (College of Business and Economics)`,
-  `${String.fromCharCode(63,63,63,63,63,63,32,63,63,32,63,63,63,32,63,63,63,32,63,63,63)} (College of Education and Behavioural Studies)`,
-  `${String.fromCharCode(63,63,63,63,63,63,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63)} (College of Engineering and Technology)`,
-  `${String.fromCharCode(63,63,63,63,63,63,32,63,63,63,63,32,63,63,32,63,63,63,63,63,63,32,63,63,63)} (College of Social Sciences and Humanities)`,
-  `${String.fromCharCode(63,63,63,63,63,32,63,63,32,63,63,63,32,63,63,63,63,32,63,63,63)} (College of Natural and Computational Sciences)`,
-  `${String.fromCharCode(63,63,63,32,63,63,63,63,32,63,63,63)} (College of Health Sciences)`
-];
-
 const CAMPUS_GALLERY = [
   {
     src: "/311617502_408638004785495_1109849706797077543_n-1.jpg",
     fallback: "/Student Life 2.jpg",
     alt: "Injibara University Main Campus View",
-    title: String.fromCharCode(63,63,63,32,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63),
-    description: String.fromCharCode(63,63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,32,63,63,32,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,32,63,63,63,63,63,32,63,63,63)
+    title: "ጵሳየ ምሳ ስሪርሪህ መሳርሪ",
+    description: "ኘንየሷሳ ዮንርሮስየ ጵሳየ ምሳ ስሪርሪህ መሳርሪስ ስሰርሮስ መርሪስ ስሮሰርሮስን"
   },
   {
     src: "/download.jpg",
     fallback: "/maxresdefault.jpg",
     alt: "Injibara University Campus Plaza and Buildings",
-    title: String.fromCharCode(63,63,63,63,63,32,63,63,63,63,63,32,63,63,32,63,63,63,63,63,47,63,63,63,63,32,63,63,63,63,63),
-    description: String.fromCharCode(63,63,63,63,32,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,32,63,63,63,63,63,63,63,32,63,63,63,63,63,32,63,63,32,63,63,32,63,63,63,32,63,63,63,63,32,63,63,63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,63,63)
+    title: "ዮሳመምስ መይመይ ስሮሰርሮስ",
+    description: "ስምሳርሪ ስሮሰርሮስህ ምጵት መይመይ ስሪርሪ ምሳስ ስሮሰርሮስን"
   },
   {
     src: "/maxresdefault.jpg",
     fallback: "/photo_2.jpg",
     alt: "Injibara University Academic Blocks",
-    title: String.fromCharCode(63,63,63,63,63,63,32,63,63,63,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63,63),
-    description: String.fromCharCode(63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,32,63,63,63,63,32,63,63,63,63,32,63,63,32,63,63,32,63,63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,63,63)
+    title: "መሰርሮ ስሮሰርሮስ ምሳምይ መሳርሪ",
+    description: "ስሰርሮ ሪይሪርሮስ ኘንየሷሳ ሪርሮ ምሳስ ስሮሰርሮስን"
   },
   {
     src: "/photo_2.jpg",
     fallback: "/311617502_408638004785495_1109849706797077543_n-1.jpg",
     alt: "Injibara University Gate and Campus Architecture",
-    title: String.fromCharCode(63,63,63,32,63,63,63,63,32,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63,63),
-    description: String.fromCharCode(63,63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,63,32,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63,63,63,32,63,63,32,63,63,63,32,63,63,63,63,63,32,63,63,63,63)
+    title: "ምሳ መሳየ ነር ስሮሰርሮስ",
+    description: "ኘንየሷሳ ዮንርሮስየ መሳየ ነር ስሮሰርሮስ ምሳስ ስሮሰርሮስን"
   }
 ];
 
 const ROLE_META = {
-  student: {
-    label: `STUDENT (${String.fromCharCode(63,63,63)})`,
-    desc: String.fromCharCode(63,63,63,63,32,63,63,63,63,32,63,63,63,32,63,63,32,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,63,63),
-    accent: "#0284c7"
-  },
-  teacher: {
-    label: `TEACHER (${String.fromCharCode(63,63,63,63)})`,
-    desc: String.fromCharCode(63,63,63,63,63,32,63,63,63,32,63,63,32,63,63,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63),
-    accent: "#16a34a"
-  },
-  head: {
-    label: `DEPARTMENT HEAD (${String.fromCharCode(63,63,63,63,63,63,63,63,32,63,63,63)})`,
-    desc: String.fromCharCode(63,63,63,63,63,63,63,63,32,63,63,63,63,32,63,63,32,63,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63),
-    accent: "#9333ea"
-  },
-  dean: {
-    label: `DEAN (${String.fromCharCode(63,63)})`,
-    desc: String.fromCharCode(63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,32,63,63,63,63,32,63,63,63,63,63),
-    accent: "#d97706"
-  },
-  staff: {
-    label: `STAFF / REGISTRAR (${String.fromCharCode(63,63,63,63,63,63,32,47,32,63,63,63,63)})`,
-    desc: String.fromCharCode(63,63,63,63,32,63,63,63,63,32,63,63,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63,63),
-    accent: "#0d9488"
-  },
-  admin: {
-    label: `ADMIN (${String.fromCharCode(63,63,63,63,63,63)})`,
-    desc: String.fromCharCode(63,63,63,63,63,32,63,63,63,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63,63),
-    accent: "#dc2626"
-  }
+  student: { label: "STUDENT", desc: "ተመሪ", accent: "#0284c7" },
+  teacher: { label: "TEACHER", desc: "መሪርን", accent: "#16a34a" },
+  head: { label: "DEPARTMENT HEAD", desc: "ምይሪርህሪር ተሪጵ", accent: "#9333ea" },
+  dean: { label: "DEAN", desc: "ይር", accent: "#d97706" },
+  staff: { label: "STAFF / REGISTRAR", desc: "ሪርሮስርሪር ስሪርተጵ", accent: "#0d9488" },
+  admin: { label: "ADMIN", desc: "መሪርመሪርሪር", accent: "#dc2626" }
 };
 
 function normalizeRole(roleVal) {
@@ -98,27 +64,13 @@ function normalizeRole(roleVal) {
 }
 
 function safeGetStorage(key) {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
+  try { return window.localStorage.getItem(key); } catch { return null; }
 }
-
 function safeSetStorage(key, val) {
-  try {
-    window.localStorage.setItem(key, val);
-  } catch {
-    // ignore storage restriction
-  }
+  try { window.localStorage.setItem(key, val); } catch {}
 }
-
 function safeRemoveStorage(key) {
-  try {
-    window.localStorage.removeItem(key);
-  } catch {
-    // ignore storage restriction
-  }
+  try { window.localStorage.removeItem(key); } catch {}
 }
 
 function getInitialStudent() {
@@ -127,9 +79,7 @@ function getInitialStudent() {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === "object" ? { ...parsed, role: "student" } : null;
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
 
 function getInitialStaff() {
@@ -139,9 +89,7 @@ function getInitialStaff() {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return null;
     return { ...parsed, role: normalizeRole(parsed.role || parsed.user_role || "staff") };
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
 
 function App() {
@@ -155,7 +103,7 @@ function App() {
   const [logoError, setLogoError] = useState(false);
 
   const [studentIdInput, setStudentIdInput] = useState("");
-  const [studentNameInput, setStudentNameInput] = useState("");
+  const [studentNameInput] = useState("");
   const [studentPassInput, setStudentPassInput] = useState("");
   const [studentErr, setStudentErr] = useState("");
   const [studentLoading, setStudentLoading] = useState(false);
@@ -180,34 +128,20 @@ function App() {
         apiFetch("/api/staff/authorities").catch(() => null),
         apiFetch("/api/staff/students").catch(() => null)
       ]);
-      if (cRes) {
-        setCourses(Array.isArray(cRes.courses) ? cRes.courses : Array.isArray(cRes) ? cRes : []);
-      }
-      if (aRes) {
-        setAccounts(Array.isArray(aRes.accounts) ? aRes.accounts : Array.isArray(aRes) ? aRes : []);
-      }
-      if (sRes) {
-        setFreshmen(Array.isArray(sRes.students) ? sRes.students : Array.isArray(sRes) ? sRes : []);
-      }
-    } catch {
-      // ignore partial load errors
-    }
+      if (cRes) setCourses(Array.isArray(cRes.courses) ? cRes.courses : Array.isArray(cRes) ? cRes : []);
+      if (aRes) setAccounts(Array.isArray(aRes.accounts) ? aRes.accounts : Array.isArray(aRes) ? aRes : []);
+      if (sRes) setFreshmen(Array.isArray(sRes.students) ? sRes.students : Array.isArray(sRes) ? sRes : []);
+    } catch {}
   }, []);
 
   useEffect(() => {
-    if (studentUser || staffUser) {
-      refreshAllData();
-    }
+    if (studentUser || staffUser) refreshAllData();
   }, [studentUser, staffUser, refreshAllData]);
 
   useEffect(() => {
     setDashboardData((prev) => ({
       ...prev,
-      metrics: {
-        ...(prev.metrics || {}),
-        total_students: freshmen.length,
-        total_courses: courses.length
-      }
+      metrics: { ...(prev.metrics || {}), total_students: freshmen.length, total_courses: courses.length }
     }));
   }, [freshmen.length, courses.length]);
 
@@ -220,10 +154,7 @@ function App() {
       });
       const data = await res.json().catch(() => ({}));
       alert(data.message || data.error || (res.ok ? "Saved" : "Failed"));
-      if (res.ok) {
-        await refreshAllData();
-        return true;
-      }
+      if (res.ok) { await refreshAllData(); return true; }
       return false;
     } catch {
       alert("Network error while creating account.");
@@ -240,10 +171,7 @@ function App() {
       });
       const data = await res.json().catch(() => ({}));
       alert(data.message || data.error || (res.ok ? "Updated" : "Failed"));
-      if (res.ok) {
-        await refreshAllData();
-        return true;
-      }
+      if (res.ok) { await refreshAllData(); return true; }
       return false;
     } catch {
       alert("Network error while updating account.");
@@ -255,15 +183,10 @@ function App() {
     const target = code || idOrCode;
     if (!window.confirm(`Delete account ${target}?`)) return false;
     try {
-      const res = await apiFetch(`/api/staff/authorities/${encodeURIComponent(idOrCode)}`, {
-        method: "DELETE"
-      });
+      const res = await apiFetch(`/api/staff/authorities/${encodeURIComponent(idOrCode)}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
       alert(data.message || data.error || (res.ok ? "Deleted" : "Failed"));
-      if (res.ok) {
-        await refreshAllData();
-        return true;
-      }
+      if (res.ok) { await refreshAllData(); return true; }
       return false;
     } catch {
       alert("Network error while deleting account.");
@@ -302,11 +225,7 @@ function App() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setStudentErr(
-          data.error ||
-            data.message ||
-            `${String.fromCharCode(63,63,63,63,32,63,63,63,63,63,63)} (${res.status})`
-        );
+        setStudentErr(data.error || data.message || "መሳሳየ መሪርህሪርህ");
         return;
       }
       if (data.token) {
@@ -316,14 +235,8 @@ function App() {
       }
       const userObj = {
         institution_student_id:
-          data.student?.institution_student_id ||
-          data.user?.institution_student_id ||
-          studentIdInput.trim(),
-        full_name:
-          data.student?.full_name ||
-          data.user?.full_name ||
-          studentNameInput.trim() ||
-          "Student",
+          data.student?.institution_student_id || data.user?.institution_student_id || studentIdInput.trim(),
+        full_name: data.student?.full_name || data.user?.full_name || studentNameInput.trim() || "Student",
         role: "student"
       };
       safeSetStorage("ethio_uni_student", JSON.stringify(userObj));
@@ -332,7 +245,7 @@ function App() {
       setStudentUser(userObj);
       setActivePage("dashboard");
     } catch {
-      setStudentErr(String.fromCharCode(63,63,63,63,63,63,32,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63));
+      setStudentErr("ምይሪርህ ሪርህሪርን");
     } finally {
       setStudentLoading(false);
     }
@@ -354,7 +267,7 @@ function App() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setStaffErr(data.error || data.message || String.fromCharCode(63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,63,63,63));
+        setStaffErr(data.error || data.message || "መሳሳየ መሪርህሪርህ");
         return;
       }
       if (data.token) {
@@ -363,9 +276,7 @@ function App() {
         safeSetStorage("token", data.token);
       }
       const rawStaff = data.staff || data.user || {};
-      const resolvedRole = normalizeRole(
-        rawStaff.role || rawStaff.user_role || staffRoleInput || "staff"
-      );
+      const resolvedRole = normalizeRole(rawStaff.role || rawStaff.user_role || staffRoleInput || "staff");
       const staffObj = {
         staff_code: rawStaff.staff_code || staffCodeInput.trim(),
         full_name: rawStaff.full_name || "Staff Member",
@@ -377,7 +288,7 @@ function App() {
       setStaffUser(staffObj);
       setActivePage("dashboard");
     } catch {
-      setStaffErr(String.fromCharCode(63,63,63,63,63,63,32,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63));
+      setStaffErr("ምይሪርህ ሪርህሪርን");
     } finally {
       setStaffLoading(false);
     }
@@ -394,9 +305,7 @@ function App() {
     setActivePage("home");
   }
 
-  const normalizedStaffRole = normalizeRole(
-    staffUser?.role || staffUser?.user_role || ""
-  );
+  const normalizedStaffRole = normalizeRole(staffUser?.role || staffUser?.user_role || "");
   const activeRoleKey = studentUser ? "student" : normalizedStaffRole || "staff";
   const activeRoleMeta = ROLE_META[activeRoleKey] || ROLE_META.staff;
 
@@ -428,27 +337,17 @@ function App() {
               padding: "4px 10px",
               borderRadius: 999,
               fontSize: 12,
-              fontWeight: 800,
-              letterSpacing: 0.4
+              fontWeight: 800
             }}
           >
             ROLE: {activeRoleMeta.label}
           </span>
-          <div
-            style={{
-              marginTop: 8,
-              fontSize: 15,
-              fontWeight: 700,
-              color: "#f8fafc"
-            }}
-          >
+          <div style={{ marginTop: 8, fontSize: 15, fontWeight: 700, color: "#f8fafc" }}>
             {displayName}
             {displayCode ? ` ? ${displayCode}` : ""}
             {displayDept ? ` ? ${displayDept}` : ""}
           </div>
-          <div style={{ marginTop: 3, fontSize: 13, color: "#cbd5e1" }}>
-            {activeRoleMeta.desc}
-          </div>
+          <div style={{ marginTop: 3, fontSize: 13, color: "#cbd5e1" }}>{activeRoleMeta.desc}</div>
         </div>
       </div>
     );
@@ -470,9 +369,7 @@ function App() {
         />
       );
     }
-
     if (!staffUser) return null;
-
     switch (normalizedStaffRole) {
       case "admin":
         return (
@@ -552,14 +449,7 @@ function App() {
   }
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        background: "#051324",
-        color: "#f8fafc",
-        textAlign: "left"
-      }}
-    >
+    <div style={{ minHeight: "100vh", background: "#051324", color: "#f8fafc", textAlign: "left" }}>
       <nav
         style={{
           background: "#081d36",
@@ -577,12 +467,7 @@ function App() {
       >
         <div
           onClick={() => setActivePage("home")}
-          style={{
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            gap: 10
-          }}
+          style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 10 }}
         >
           {!logoError ? (
             <img
@@ -596,34 +481,19 @@ function App() {
                   setLogoError(true);
                 }
               }}
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: "50%",
-                objectFit: "cover",
-                border: "2px solid #38bdf8"
-              }}
+              style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover", border: "2px solid #38bdf8" }}
             />
           ) : (
-            <span
-              style={{
-                background: "#eab308",
-                color: "#051324",
-                fontWeight: 800,
-                padding: "6px 12px",
-                borderRadius: 8,
-                fontSize: 15
-              }}
-            >
+            <span style={{ background: "#eab308", color: "#051324", fontWeight: 800, padding: "6px 12px", borderRadius: 8 }}>
               INU
             </span>
           )}
           <div>
             <div style={{ fontWeight: 700, fontSize: 16, color: "#fff" }}>
-              {String.fromCharCode(63,63,63,63,63,32,63,63,63,63,63,63)} (Injibara University)
+              "ኘንየሷሳ ዮንርሮስየ" (Injibara University)
             </div>
             <div style={{ fontSize: 12, color: "#94a3b8" }}>
-              Explore Your Potential! ? {String.fromCharCode(63,63,63,63,63,32,63,63,63,63,33)}
+              Explore Your Potential! ? "መዲምጵ ዪጵትሪ"
             </div>
           </div>
         </div>
@@ -644,52 +514,28 @@ function App() {
             </span>
           )}
 
-          <button
-            type="button"
-            onClick={() => setActivePage("home")}
-            style={navBtnStyle(activePage === "home")}
-          >
-            {String.fromCharCode(63,63,63)} (Home)
+          <button type="button" onClick={() => setActivePage("home")} style={navBtnStyle(activePage === "home")}>
+            "መሳራ" (Home)
           </button>
-          <button
-            type="button"
-            onClick={() => setActivePage("about")}
-            style={navBtnStyle(activePage === "about")}
-          >
-            {String.fromCharCode(63,63,32,63,63,63,63,63,63,63)} (About)
+          <button type="button" onClick={() => setActivePage("about")} style={navBtnStyle(activePage === "about")}>
+            "ስሮ ዮንርሮስየ" (About)
           </button>
 
           {!studentUser && !staffUser ? (
-            <button
-              type="button"
-              onClick={() => openLoginPage("student")}
-              style={navBtnStyle(activePage === "login", "#0284c7")}
-            >
-              {String.fromCharCode(63,63,63,63)} (Login)
+            <button type="button" onClick={() => openLoginPage("student")} style={navBtnStyle(activePage === "login", "#0284c7")}>
+              "መሳሳየ" (Login)
             </button>
           ) : (
             <>
-              <button
-                type="button"
-                onClick={() => setActivePage("dashboard")}
-                style={navBtnStyle(activePage === "dashboard", "#16a34a")}
-              >
-                {String.fromCharCode(63,63,63,63,63)} (Dashboard)
+              <button type="button" onClick={() => setActivePage("dashboard")} style={navBtnStyle(activePage === "dashboard", "#16a34a")}>
+                "ዤሪስርይ" (Dashboard)
               </button>
               <button
                 type="button"
                 onClick={handleLogout}
-                style={{
-                  background: "#dc2626",
-                  color: "#fff",
-                  border: "none",
-                  padding: "8px 14px",
-                  borderRadius: 8,
-                  fontWeight: 600,
-                  cursor: "pointer"
-                }}
+                style={{ background: "#dc2626", color: "#fff", border: "none", padding: "8px 14px", borderRadius: 8, fontWeight: 600, cursor: "pointer" }}
               >
-                {String.fromCharCode(63,63)} (Logout)
+                "ዠጵ" (Logout)
               </button>
             </>
           )}
@@ -697,17 +543,7 @@ function App() {
       </nav>
 
       {activePage === "home" && (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 20,
-            width: "100%",
-            maxWidth: 1040,
-            margin: "24px auto",
-            padding: "0 16px"
-          }}
-        >
+        <div style={{ display: "flex", flexDirection: "column", gap: 20, width: "100%", maxWidth: 1040, margin: "24px auto", padding: "0 16px" }}>
           <section
             style={{
               ...cardStyle,
@@ -728,31 +564,23 @@ function App() {
                     e.currentTarget.src = "/injibara-logo.png.jpg";
                   }
                 }}
-                style={{
-                  width: 82,
-                  height: 82,
-                  borderRadius: 14,
-                  objectFit: "contain",
-                  background: "#ffffff",
-                  padding: 5,
-                  flexShrink: 0
-                }}
+                style={{ width: 82, height: 82, borderRadius: 14, objectFit: "contain", background: "#ffffff", padding: 5, flexShrink: 0 }}
               />
               <div style={{ flex: "1 1 240px", minWidth: 0 }}>
                 <div style={{ fontSize: "clamp(20px, 2.8vw, 26px)", fontWeight: 900, color: "#ffffff", lineHeight: 1.2 }}>
                   INJIBARA UNIVERSITY
                 </div>
                 <div style={{ fontSize: 17, fontWeight: 800, color: "#fde047", marginTop: 4 }}>
-                  {String.fromCharCode(63,63,63,63,63,32,63,63,63,63,63,63)}
+                  "ኘንየሷሳ ዮንርሮስየ"
                 </div>
                 <div style={{ color: "#d1fae5", fontSize: 13.5, marginTop: 4, fontWeight: 600 }}>
-                  Explore Your Creative Potentials! ? {String.fromCharCode(63,63,63,63,63,32,63,63,63,63,32,63,63,32,63,63,63,63)}
+                  Explore Your Creative Potentials! ? "ዮምሳ መይተ ዮሳመምስ መርሪስ"
                 </div>
               </div>
             </div>
 
             <p style={{ color: "#ecfdf5", lineHeight: 1.75, margin: "14px 0 0", fontSize: "clamp(13.5px, 1.8vw, 15px)" }}>
-              {String.fromCharCode(63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,32,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,32,40,66,108,111,99,107,115,41,63,32,63,63,63,63,63,63,63,32,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,63,32,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,32,63,63,63,32,63,63,63,32,63,63,63,32,63,63,63,63,63,63,63,32,63,63,63,63,63,32,63,63,32,63,63,63,63,32,63,63,32,63,63,32,63,63,63,63,32,63,63,63,32,63,63,63,63,32,63,63,63,63,63,63)}
+              "ኘንየሷሳ ዮንርሮስየ ስዮሪርህ ምሳስ ስሰየ መሰርሮ ነርስሳስ ልርየስ ስሰርሮስ ስሮሰህ ሳምሰርስ ስሮሰርሮስ ስሮሰርሮስ መሪስርሮ ስሮሰርሮስ ስሮሰርሮስ ስሮሰርሮስን"
             </p>
           </section>
 
@@ -766,7 +594,7 @@ function App() {
             }}
           >
             <div style={{ fontSize: 16, fontWeight: 800, color: "#fde047", marginBottom: 16 }}>
-              {String.fromCharCode(63,63,63,63,63,32,63,63,63,63,32,63,63,32,63,63,63,63,32,40,67,97,109,112,117,115,32,80,104,111,116,111,115,32,38,32,68,101,115,99,114,105,112,116,105,111,110,115,41)}
+              "ዮሳመምስ ጭነን ዮሳመጵ መርሪስ" (Campus Photos & Descriptions)
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
@@ -789,12 +617,7 @@ function App() {
                         e.currentTarget.src = item.fallback;
                       }
                     }}
-                    style={{
-                      width: "100%",
-                      maxHeight: 380,
-                      objectFit: "cover",
-                      display: "block"
-                    }}
+                    style={{ width: "100%", maxHeight: 380, objectFit: "cover", display: "block" }}
                   />
                   <div
                     style={{
@@ -820,15 +643,10 @@ function App() {
       {activePage === "about" && (
         <main style={{ maxWidth: 1080, margin: "0 auto", padding: "32px 20px" }}>
           <section style={cardStyle}>
-            <h2 style={cardTitleStyle}>{String.fromCharCode(63,63,32,63,63,63,63,63,32,63,63,63,63,63,63)} (About Injibara University)</h2>
+            <h2 style={cardTitleStyle}>"ስሮ ኘንየሷሳ ዮንርሮስየ" (About Injibara University)</h2>
             <p style={{ color: "#e2e8f0", lineHeight: 1.7 }}>
-              {String.fromCharCode(63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,32,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,32,63,63,63)}
+              "ኘንየሷሳ ዮንርሮስየ መምሳስ ሪርሮ ኘንየሷሳ ሪርሮን"
             </p>
-            <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
-              {COLLEGES.map((col, i) => (
-                <div key={i} style={{ color: "#cbd5e1", fontSize: 14 }}>? {col}</div>
-              ))}
-            </div>
           </section>
           {renderRoleDashboard()}
         </main>
@@ -837,72 +655,40 @@ function App() {
       {activePage === "login" && (
         <main style={{ maxWidth: 520, margin: "32px auto", padding: "0 16px" }}>
           <section style={cardStyle}>
-            <h2 style={cardTitleStyle}>{String.fromCharCode(63,63,63,63)} (Login)</h2>
+            <h2 style={cardTitleStyle}>"መሳሳየ" (Login)</h2>
             <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-              <button
-                type="button"
-                onClick={() => setLoginTab("student")}
-                style={navBtnStyle(loginTab === "student", "#0284c7")}
-              >
-                {String.fromCharCode(63,63,63)} (Student)
+              <button type="button" onClick={() => setLoginTab("student")} style={navBtnStyle(loginTab === "student", "#0284c7")}>
+                "ተመሪ" (Student)
               </button>
-              <button
-                type="button"
-                onClick={() => setLoginTab("staff")}
-                style={navBtnStyle(loginTab === "staff", "#16a34a")}
-              >
-                {String.fromCharCode(63,63,63,63,32,47,32,63,63,63,63)} (Staff)
+              <button type="button" onClick={() => setLoginTab("staff")} style={navBtnStyle(loginTab === "staff", "#16a34a")}>
+                "ሪርሮስርሪር ስሪርተጵ" (Staff)
               </button>
             </div>
 
             {loginTab === "student" ? (
               <form onSubmit={handleStudentLogin} style={{ display: "grid", gap: 12 }}>
                 <div>
-                  <label style={glowLabelStyle}>{String.fromCharCode(63,63,63,63,32,63,63,63,63,63,32,40,83,116,117,100,101,110,116,32,73,68,41)}</label>
-                  <input
-                    type="text"
-                    value={studentIdInput}
-                    onChange={(e) => setStudentIdInput(e.target.value)}
-                    style={glowInputStyle}
-                    required
-                  />
+                  <label style={glowLabelStyle}>"ምሳተመሪ መሪርህሪርሪር"</label>
+                  <input type="text" value={studentIdInput} onChange={(e) => setStudentIdInput(e.target.value)} style={glowInputStyle} required />
                 </div>
                 <div>
-                  <label style={glowLabelStyle}>{String.fromCharCode(63,63,63,63,32,63,63,32,40,80,97,115,115,119,111,114,100,41)}</label>
-                  <input
-                    type="password"
-                    value={studentPassInput}
-                    onChange={(e) => setStudentPassInput(e.target.value)}
-                    style={glowInputStyle}
-                    required
-                  />
+                  <label style={glowLabelStyle}>"ምይሪር ሪርህ"</label>
+                  <input type="password" value={studentPassInput} onChange={(e) => setStudentPassInput(e.target.value)} style={glowInputStyle} required />
                 </div>
                 {studentErr && <div style={{ color: "#fca5a5", fontSize: 13 }}>{studentErr}</div>}
                 <button
                   type="submit"
                   disabled={studentLoading}
-                  style={{
-                    background: "#0284c7",
-                    color: "#fff",
-                    border: "none",
-                    padding: "10px 16px",
-                    borderRadius: 10,
-                    fontWeight: 700,
-                    cursor: "pointer"
-                  }}
+                  style={{ background: "#0284c7", color: "#fff", border: "none", padding: "10px 16px", borderRadius: 10, fontWeight: 700, cursor: "pointer" }}
                 >
-                  {studentLoading ? String.fromCharCode(63,63,63,63,63,32,63,63,46,46,46) : `${String.fromCharCode(63,63)} (Login)`}
+                  {studentLoading ? "ሪርህሪር ሪርህን" : "መሳመ"}
                 </button>
               </form>
             ) : (
               <form onSubmit={handleStaffLogin} style={{ display: "grid", gap: 12 }}>
                 <div>
-                  <label style={glowLabelStyle}>{String.fromCharCode(63,63,32,40,82,111,108,101,41)}</label>
-                  <select
-                    value={staffRoleInput}
-                    onChange={(e) => setStaffRoleInput(e.target.value)}
-                    style={glowInputStyle}
-                  >
+                  <label style={glowLabelStyle}>"ሪርሪር"</label>
+                  <select value={staffRoleInput} onChange={(e) => setStaffRoleInput(e.target.value)} style={glowInputStyle}>
                     <option value="teacher">Teacher</option>
                     <option value="head">Department Head</option>
                     <option value="dean">Dean</option>
@@ -911,40 +697,20 @@ function App() {
                   </select>
                 </div>
                 <div>
-                  <label style={glowLabelStyle}>{String.fromCharCode(63,63,63,63,63,32,63,63,32,40,83,116,97,102,102,32,67,111,100,101,41)}</label>
-                  <input
-                    type="text"
-                    value={staffCodeInput}
-                    onChange={(e) => setStaffCodeInput(e.target.value)}
-                    style={glowInputStyle}
-                    required
-                  />
+                  <label style={glowLabelStyle}>"ምስሪርሮስሪር ምሪር"</label>
+                  <input type="text" value={staffCodeInput} onChange={(e) => setStaffCodeInput(e.target.value)} style={glowInputStyle} required />
                 </div>
                 <div>
-                  <label style={glowLabelStyle}>{String.fromCharCode(63,63,63,63,32,63,63,32,40,80,97,115,115,119,111,114,100,41)}</label>
-                  <input
-                    type="password"
-                    value={staffPassInput}
-                    onChange={(e) => setStaffPassInput(e.target.value)}
-                    style={glowInputStyle}
-                    required
-                  />
+                  <label style={glowLabelStyle}>"ምይሪር ሪርህ"</label>
+                  <input type="password" value={staffPassInput} onChange={(e) => setStaffPassInput(e.target.value)} style={glowInputStyle} required />
                 </div>
                 {staffErr && <div style={{ color: "#fca5a5", fontSize: 13 }}>{staffErr}</div>}
                 <button
                   type="submit"
                   disabled={staffLoading}
-                  style={{
-                    background: "#16a34a",
-                    color: "#fff",
-                    border: "none",
-                    padding: "10px 16px",
-                    borderRadius: 10,
-                    fontWeight: 700,
-                    cursor: "pointer"
-                  }}
+                  style={{ background: "#16a34a", color: "#fff", border: "none", padding: "10px 16px", borderRadius: 10, fontWeight: 700, cursor: "pointer" }}
                 >
-                  {studentLoading ? String.fromCharCode(63,63,63,63,63,32,63,63,46,46,46) : `${String.fromCharCode(63,63)} (Login)`}
+                  {staffLoading ? "ሪርህሪር ሪርህን" : "መሳመ"}
                 </button>
               </form>
             )}
@@ -975,40 +741,10 @@ function navBtnStyle(isActive, activeBg = "#1d4ed8") {
   };
 }
 
-const cardStyle = {
-  background: "#0b1f3a",
-  border: "1px solid #1e3a5f",
-  borderRadius: 14,
-  padding: 24
-};
-
-const cardTitleStyle = {
-  color: "#facc15",
-  fontSize: 19,
-  fontWeight: 700,
-  marginTop: 0,
-  marginBottom: 10
-};
-
-const glowLabelStyle = {
-  display: "block",
-  textAlign: "center",
-  fontSize: 13,
-  fontWeight: 600,
-  color: "#cbd5e1",
-  marginBottom: 6
-};
-
-const glowInputStyle = {
-  width: "100%",
-  padding: "11px 14px",
-  borderRadius: 14,
-  border: "1px solid #1e3a5f",
-  background: "#061426",
-  color: "#f8fafc",
-  fontSize: 14,
-  boxSizing: "border-box"
-};
+const cardStyle = { background: "#0b1f3a", border: "1px solid #1e3a5f", borderRadius: 14, padding: 24 };
+const cardTitleStyle = { color: "#facc15", fontSize: 19, fontWeight: 700, marginTop: 0, marginBottom: 10 };
+const glowLabelStyle = { display: "block", textAlign: "center", fontSize: 13, fontWeight: 600, color: "#cbd5e1", marginBottom: 6 };
+const glowInputStyle = { width: "100%", padding: "11px 14px", borderRadius: 14, border: "1px solid #1e3a5f", background: "#061426", color: "#f8fafc", fontSize: 14, boxSizing: "border-box" };
 
 function StudentDashboardSafe(props) {
   try {
@@ -1018,25 +754,11 @@ function StudentDashboardSafe(props) {
     const u = (props && (props.user || props.student || props.studentUser)) || {};
     return React.createElement(
       "div",
-      {
-        style: {
-          padding: "24px",
-          color: "#f8fafc",
-          background: "#0b1f3a",
-          borderRadius: "12px",
-          border: "1px solid #1e3a5f",
-          margin: "16px"
-        }
-      },
+      { style: { padding: "24px", color: "#f8fafc", background: "#0b1f3a", borderRadius: "12px", border: "1px solid #1e3a5f", margin: "16px" } },
       React.createElement("h3", { style: { marginTop: 0, color: "#38bdf8" } }, "Student Dashboard"),
       React.createElement("p", null, "Name: ", String(u.full_name || u.name || "")),
       React.createElement("p", null, "ID: ", String(u.institution_student_id || u.student_id || "")),
-      React.createElement(
-        "p",
-        { style: { color: "#fca5a5", fontSize: "13px", whiteSpace: "pre-wrap" } },
-        "Error: ",
-        String((err && (err.message || String(err))) || "Unknown error")
-      )
+      React.createElement("p", { style: { color: "#fca5a5", fontSize: "13px", whiteSpace: "pre-wrap" } }, "Error: ", String((err && (err.message || String(err))) || "Unknown error"))
     );
   }
 }
@@ -1060,54 +782,21 @@ class InuErrorBoundary extends React.Component {
     if (this.state.hasError) {
       return React.createElement(
         "div",
-        {
-          style: {
-            padding: "24px",
-            color: "#f8fafc",
-            background: "#071929",
-            minHeight: "100vh",
-            fontFamily: "sans-serif"
-          }
-        },
+        { style: { padding: "24px", color: "#f8fafc", background: "#071929", minHeight: "100vh", fontFamily: "sans-serif" } },
         React.createElement("h2", { style: { marginTop: 0, color: "#38bdf8" } }, "Error"),
         React.createElement("p", { style: { color: "#fca5a5", fontWeight: "bold" } }, this.state.errText),
         this.state.stackText
-          ? React.createElement(
-              "pre",
-              {
-                style: {
-                  whiteSpace: "pre-wrap",
-                  color: "#cbd5e1",
-                  background: "#0b1f3a",
-                  padding: "12px",
-                  borderRadius: "8px",
-                  fontSize: "12px"
-                }
-              },
-              this.state.stackText
-            )
+          ? React.createElement("pre", { style: { whiteSpace: "pre-wrap", color: "#cbd5e1", background: "#0b1f3a", padding: "12px", borderRadius: "8px", fontSize: "12px" } }, this.state.stackText)
           : null,
         React.createElement(
           "button",
           {
             type: "button",
             onClick: () => {
-              try {
-                localStorage.clear();
-                sessionStorage.clear();
-              } catch (e) {}
+              try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}
               window.location.href = "/";
             },
-            style: {
-              padding: "10px 18px",
-              background: "#0284c7",
-              color: "#fff",
-              border: "none",
-              borderRadius: "8px",
-              cursor: "pointer",
-              fontWeight: "bold",
-              marginTop: "12px"
-            }
+            style: { padding: "10px 18px", background: "#0284c7", color: "#fff", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "bold", marginTop: "12px" }
           },
           "Clear Storage"
         )
