@@ -1927,37 +1927,6 @@ const tdStyle = {
   verticalAlign: "top",
 };
 
-function StudentDashboardSafe(props) {
-  try {
-    return React.createElement(StudentDashboard, props);
-  } catch (err) {
-    console.error('StudentDashboard render error:', err);
-    const u = (props && (props.user || props.student || props.studentUser)) || {};
-    return React.createElement(
-      'div',
-      {
-        style: {
-          padding: '24px',
-          color: '#f8fafc',
-          background: '#0b1f3a',
-          borderRadius: '12px',
-          border: '1px solid #1e3a5f',
-          margin: '16px'
-        }
-      },
-      React.createElement('h3', { style: { marginTop: 0, color: '#38bdf8' } }, '???? ????? (Student Dashboard)'),
-      React.createElement('p', null, '??: ', String(u.full_name || u.name || '???')),
-      React.createElement('p', null, '????? (ID): ', String(u.institution_student_id || u.student_id || '')),
-      React.createElement(
-        'p',
-        { style: { color: '#fca5a5', fontSize: '13px', whiteSpace: 'pre-wrap' } },
-        '?????? Render ????: ',
-        String((err && (err.message || String(err))) || 'Unknown error')
-      )
-    );
-  }
-}
-
 class InuErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
@@ -1986,7 +1955,7 @@ class InuErrorBoundary extends React.Component {
             fontFamily: 'sans-serif'
           }
         },
-        React.createElement('h2', { style: { marginTop: 0, color: '#38bdf8' } }, '??? ???? ?????'),
+        React.createElement('h2', { style: { marginTop: 0, color: '#38bdf8' } }, '??? ??? ????'),
         React.createElement('p', { style: { color: '#fca5a5', fontWeight: 'bold' } }, this.state.errText),
         this.state.stackText
           ? React.createElement(
@@ -2026,7 +1995,7 @@ class InuErrorBoundary extends React.Component {
               marginTop: '12px'
             }
           },
-          'Storage ????? ?? Login ????'
+          'Storage ????? ????? ???'
         )
       );
     }
