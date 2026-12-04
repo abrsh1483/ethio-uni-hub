@@ -8,49 +8,113 @@ import StaffDashboard from "./StaffDashboard";
 import StudentDashboard from "./StudentDashboard";
 import { apiFetch } from "./api";
 
-const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
-const API_BASE = ENV_ORIGIN
-  ? (ENV_ORIGIN.endsWith("/api") ? ENV_ORIGIN : `${ENV_ORIGIN}/api`)
-  : "https://ethio-uni-hub.onrender.com/api";
-
-const CAMPUS_GALLERY = [
-  {
-    src: "/311617502_408638004785495_1109849706797077543_n-1.jpg",
-    fallback: "/Student Life 2.jpg",
-    alt: "Injibara University Main Campus View",
-    title: "ጵሳየ ምሳ ስሪርሪህ መሳርሪ",
-    description: "ኘንየሷሳ ዮንርሮስየ ጵሳየ ምሳ ስሪርሪህ መሳርሪስ ስሰርሮስ መርሪስ ስሮሰርሮስን"
+const TEXT = {
+  am: {
+    uniName: "\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272",
+    motto: "\u12a0\u1245\u121d\u12ce\u1295 \u12ed\u1348\u1275\u123d\u12cd!",
+    home: "\u1218\u1290\u123b",
+    about: "\u1235\u1208 \u12e9\u1292\u1268\u122d\u1232\u1272\u12cd",
+    login: "\u1218\u130d\u1262\u12eb",
+    dashboard: "\u12f3\u123d\u1266\u122d\u12f5",
+    logout: "\u12cd\u1323",
+    campusSub: "\u12e8\u12ab\u121d\u1353\u1235 \u134e\u1276\u12ce\u127d \u12a5\u1293 \u1218\u130d\u1208\u133b",
+    intro: "\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u1260\u12a0\u1228\u1295\u130b\u12f4 \u130d\u1262\u1363 \u1260\u1230\u134a \u12e8\u1218\u121b\u122a\u12eb \u1205\u1295\u1335\u12ce\u127d (Blocks)\u1363 \u1260\u120b\u12ed\u1260\u122b\u122a\u1363 \u1260\u120b\u1265 \u12ad\u120b\u1236\u127d\u1363 \u1260\u1270\u121b\u122a\u12ce\u127d \u1218\u1296\u122a\u12eb \u12a5\u1293 \u1260\u1230\u120b\u121b\u12ca \u12e8\u1218\u121b\u122d \u121b\u1235\u1270\u121b\u122d \u12a8\u1263\u1262 \u12e8\u1270\u12c8\u1243\u1228 \u12e8\u12a8\u134d\u1270\u129b \u1275\u121d\u1205\u122d\u1275 \u1270\u124b\u121d \u1290\u12cd\u1362",
+    galleryHeader: "\u12e8\u12ab\u121d\u1353\u1235 \u134e\u1276\u12ce\u127d \u12a5\u1293 \u1218\u130d\u1208\u133b",
+    aboutDesc: "\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u1260\u12a0\u121b\u122b \u12ad\u120d\u120d\u1363 \u12a0\u12c8\u12dd \u1265\u1204\u1228\u1230\u1265 \u12a0\u1235\u1270\u12f3\u12f0\u122d\u1363 \u12a5\u1295\u1305\u1263\u122b \u12a8\u1270\u121b \u12e8\u121a\u1308\u129d \u12e8\u12a8\u134d\u1270\u129b \u1275\u121d\u1205\u122d\u1275 \u1270\u124b\u121d \u1290\u12cd\u1362",
+    student: "\u1270\u121b\u122a",
+    staff: "\u1220\u122b\u1270\u129b / \u1218\u121d\u1205\u122d",
+    studentId: "\u12e8\u1270\u121b\u122a \u1218\u1273\u12c8\u1242\u12eb (Student ID)",
+    password: "\u12e8\u12ed\u1208\u124d \u1243\u120d (Password)",
+    role: "\u121a\u1293 (Role)",
+    staffCode: "\u12e8\u1230\u122b\u1270\u129b \u12ae\u12f5 (Staff Code)",
+    enter: "\u130d\u1263",
+    loading: "\u1260\u1218\u130d\u1263\u1275 \u120b\u12ed...",
+    loginFailed: "\u1218\u130d\u1262\u12eb \u12a0\u120d\u1270\u1233\u12ab\u121d\u1362",
+    netErr: "\u12e8\u1294\u1275\u12c8\u122d\u12ad \u127d\u130d\u122d \u12a0\u130b\u1325\u121e\u120b\u120d\u1362 \u12a5\u1263\u12ad\u12ce \u12a5\u1295\u12f0\u1308\u1293 \u12ed\u121e\u12ad\u1229\u1362",
+    gallery: [
+      {
+        src: "/311617502_408638004785495_1109849706797077543_n-1.jpg",
+        fallback: "/Student Life 2.jpg",
+        alt: "Injibara University Main Campus View",
+        title: "\u12cb\u1293\u12cd \u130d\u1262 \u12a5\u1293 \u12a0\u1228\u1295\u130b\u12f4 \u130d\u133d\u1273",
+        description: "\u12e8\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u12cb\u1293\u12cd \u130d\u1262 \u1260\u1230\u134a \u12a0\u1228\u1295\u130b\u12f4 \u121c\u12f3\u12ce\u127d\u1363 \u1260\u1270\u12cb\u1261 \u12e8\u12a5\u130d\u1228\u129b\u1293 \u12e8\u1270\u123d\u12a8\u122d\u12ab\u122a \u1218\u1295\u1308\u12f6\u127d\u1363 \u1260\u1218\u121b\u122a\u12eb \u1205\u1295\u1335\u12ce\u127d \u12a5\u1293 \u1260\u1230\u120b\u121b\u12ca \u12e8\u1270\u121b\u122a\u12ce\u127d \u12e8\u1218\u121b\u122a\u12eb \u12a8\u1263\u1262 \u12e8\u1270\u12c8\u1243\u1228 \u1290\u12cd\u1362"
+      },
+      {
+        src: "/download.jpg",
+        fallback: "/maxresdefault.jpg",
+        alt: "Injibara University Campus Plaza and Buildings",
+        title: "\u12e8\u12ab\u121d\u1353\u1235 \u12a0\u12f0\u1263\u1263\u12ed \u12a5\u1293 \u1205\u1295\u1335\u12ce\u127d",
+        description: "\u1260\u130d\u1262\u12cd \u12cd\u1235\u1325 \u12e8\u1218\u121b\u122a\u12eb\u1293 \u12e8\u1218\u1296\u122a\u12eb \u1205\u1295\u1335\u12ce\u127d\u1363 \u12ad\u134d\u1275 \u12e8\u1218\u1230\u1265\u1230\u1262\u12eb \u12a0\u12f0\u1263\u1263\u12ed \u12a5\u1293 \u1230\u124a \u12e8\u130d\u1262 \u121c\u12f3\u12ce\u127d \u12e8\u1270\u121b\u122a\u12ce\u127d\u1295 \u12e8\u12d5\u1208\u1275 \u1270\u12a5\u1208\u1275 \u12e8\u12ab\u121d\u1353\u1235 \u12a5\u1295\u1245\u1235\u1243\u1234 \u12ed\u12f0\u130d\u134b\u1209\u1362"
+      },
+      {
+        src: "/maxresdefault.jpg",
+        fallback: "/photo_2.jpg",
+        alt: "Injibara University Academic Blocks",
+        title: "\u12e8\u1275\u121d\u1205\u122d\u1275 \u1205\u1295\u1335\u12ce\u127d \u12a5\u1293 \u12a0\u12ab\u1263\u1262",
+        description: "\u12e8\u1218\u121b\u122a\u12eb \u12ad\u134d\u120e\u127d \u1205\u1295\u1335\u12ce\u127d\u1363 \u12e8\u12cd\u1235\u1325 \u1218\u1295\u1308\u12f6\u127d \u12a5\u1293 \u12a0\u1228\u1295\u130b\u12f4 \u1270\u12ad\u120e\u127d \u1260\u12a5\u1295\u1305\u1263\u122b \u12a8\u1270\u121b \u12a0\u12ab\u1263\u1262 \u1270\u1235\u121b\u121a \u12a5\u1293 \u121d\u127d \u12e8\u1275\u121d\u1205\u122d\u1275 \u12a0\u12ab\u1263\u1262 \u12ed\u1348\u1325\u122b\u1209\u1362"
+      },
+      {
+        src: "/photo_2.jpg",
+        fallback: "/311617502_408638004785495_1109849706797077543_n-1.jpg",
+        alt: "Injibara University Gate and Campus Architecture",
+        title: "\u12e8\u130d\u1262 \u1218\u130d\u1262\u12eb \u1260\u122d \u12a5\u1293 \u12a0\u122d\u12aa\u1274\u12ad\u1278\u122d",
+        description: "\u12e8\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u12e8\u1218\u130d\u1262\u12eb \u1260\u122d \u12a5\u1293 \u12e8\u12ab\u121d\u1353\u1235 \u1205\u1295\u1335\u12ce\u127d \u12e8\u1270\u1243\u1219\u1295 \u1270\u120d\u12a5\u12ae \u12a5\u1293 \u12a0\u1240\u1263\u1263\u1265 \u12e8\u121a\u12eb\u1295\u1338\u1263\u122d\u1241 \u12cb\u1293 \u12e8\u130d\u1262 \u130d\u133d\u1273\u12ce\u127d \u1293\u1278\u12cd\u1362"
+      }
+    ]
   },
-  {
-    src: "/download.jpg",
-    fallback: "/maxresdefault.jpg",
-    alt: "Injibara University Campus Plaza and Buildings",
-    title: "ዮሳመምስ መይመይ ስሮሰርሮስ",
-    description: "ስምሳርሪ ስሮሰርሮስህ ምጵት መይመይ ስሪርሪ ምሳስ ስሮሰርሮስን"
-  },
-  {
-    src: "/maxresdefault.jpg",
-    fallback: "/photo_2.jpg",
-    alt: "Injibara University Academic Blocks",
-    title: "መሰርሮ ስሮሰርሮስ ምሳምይ መሳርሪ",
-    description: "ስሰርሮ ሪይሪርሮስ ኘንየሷሳ ሪርሮ ምሳስ ስሮሰርሮስን"
-  },
-  {
-    src: "/photo_2.jpg",
-    fallback: "/311617502_408638004785495_1109849706797077543_n-1.jpg",
-    alt: "Injibara University Gate and Campus Architecture",
-    title: "ምሳ መሳየ ነር ስሮሰርሮስ",
-    description: "ኘንየሷሳ ዮንርሮስየ መሳየ ነር ስሮሰርሮስ ምሳስ ስሮሰርሮስን"
+  en: {
+    uniName: "Injibara University",
+    motto: "Explore Your Creative Potentials!",
+    home: "Home",
+    about: "About",
+    login: "Login",
+    dashboard: "Dashboard",
+    logout: "Logout",
+    campusSub: "Campus Photos & Descriptions",
+    intro: "Injibara University is structured with a green campus, spacious academic blocks, library, laboratories, student dormitories, and a peaceful learning environment.",
+    galleryHeader: "Campus Photos & Descriptions",
+    aboutDesc: "Injibara University is a higher education institution located in Injibara, Awi Zone, Amhara Region, Ethiopia.",
+    student: "Student",
+    staff: "Staff / Teacher",
+    studentId: "Student ID",
+    password: "Password",
+    role: "Role",
+    staffCode: "Staff Code",
+    enter: "Login",
+    loading: "Signing in...",
+    loginFailed: "Login failed.",
+    netErr: "Network error. Please try again.",
+    gallery: [
+      {
+        src: "/311617502_408638004785495_1109849706797077543_n-1.jpg",
+        fallback: "/Student Life 2.jpg",
+        alt: "Injibara University Main Campus View",
+        title: "Main Campus and Green View",
+        description: "Injibara University main campus features wide green fields, walkways and roads, academic buildings, and a calm student learning atmosphere."
+      },
+      {
+        src: "/download.jpg",
+        fallback: "/maxresdefault.jpg",
+        alt: "Injibara University Campus Plaza and Buildings",
+        title: "Campus Plaza and Buildings",
+        description: "Academic and residential buildings, open campus plaza, and green grounds inside the compound support daily student life."
+      },
+      {
+        src: "/maxresdefault.jpg",
+        fallback: "/photo_2.jpg",
+        alt: "Injibara University Academic Blocks",
+        title: "Academic Blocks and Surroundings",
+        description: "Classroom blocks, internal paths, and surrounding greenery create a suitable learning environment in Injibara."
+      },
+      {
+        src: "/photo_2.jpg",
+        fallback: "/311617502_408638004785495_1109849706797077543_n-1.jpg",
+        alt: "Injibara University Gate and Campus Architecture",
+        title: "Campus Gate and Architecture",
+        description: "The university entrance gate and campus architecture reflect the institution identity and welcoming campus environment."
+      }
+    ]
   }
-];
-
-const ROLE_META = {
-  student: { label: "STUDENT", desc: "ተመሪ", accent: "#0284c7" },
-  teacher: { label: "TEACHER", desc: "መሪርን", accent: "#16a34a" },
-  head: { label: "DEPARTMENT HEAD", desc: "ምይሪርህሪር ተሪጵ", accent: "#9333ea" },
-  dean: { label: "DEAN", desc: "ይር", accent: "#d97706" },
-  staff: { label: "STAFF / REGISTRAR", desc: "ሪርሮስርሪር ስሪርተጵ", accent: "#0d9488" },
-  admin: { label: "ADMIN", desc: "መሪርመሪርሪር", accent: "#dc2626" }
 };
 
 function normalizeRole(roleVal) {
@@ -93,17 +157,18 @@ function getInitialStaff() {
 }
 
 function App() {
+  const [lang, setLang] = useState("am");
+  const t = TEXT[lang] === TEXT.en ? TEXT.en : TEXT.am;
+
   const [studentUser, setStudentUser] = useState(getInitialStudent);
   const [staffUser, setStaffUser] = useState(getInitialStaff);
   const [activePage, setActivePage] = useState(() =>
     getInitialStudent() || getInitialStaff() ? "dashboard" : "home"
   );
-  const [lang] = useState("am");
   const [loginTab, setLoginTab] = useState("student");
   const [logoError, setLogoError] = useState(false);
 
   const [studentIdInput, setStudentIdInput] = useState("");
-  const [studentNameInput] = useState("");
   const [studentPassInput, setStudentPassInput] = useState("");
   const [studentErr, setStudentErr] = useState("");
   const [studentLoading, setStudentLoading] = useState(false);
@@ -157,7 +222,7 @@ function App() {
       if (res.ok) { await refreshAllData(); return true; }
       return false;
     } catch {
-      alert("Network error while creating account.");
+      alert(t.netErr);
       return false;
     }
   }
@@ -174,7 +239,7 @@ function App() {
       if (res.ok) { await refreshAllData(); return true; }
       return false;
     } catch {
-      alert("Network error while updating account.");
+      alert(t.netErr);
       return false;
     }
   }
@@ -189,7 +254,7 @@ function App() {
       if (res.ok) { await refreshAllData(); return true; }
       return false;
     } catch {
-      alert("Network error while deleting account.");
+      alert(t.netErr);
       return false;
     }
   }
@@ -219,13 +284,12 @@ function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           institution_student_id: studentIdInput.trim(),
-          full_name: studentNameInput.trim() || undefined,
           password: studentPassInput.trim()
         })
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setStudentErr(data.error || data.message || "መሳሳየ መሪርህሪርህ");
+        setStudentErr(data.error || data.message || t.loginFailed);
         return;
       }
       if (data.token) {
@@ -236,7 +300,7 @@ function App() {
       const userObj = {
         institution_student_id:
           data.student?.institution_student_id || data.user?.institution_student_id || studentIdInput.trim(),
-        full_name: data.student?.full_name || data.user?.full_name || studentNameInput.trim() || "Student",
+        full_name: data.student?.full_name || data.user?.full_name || "Student",
         role: "student"
       };
       safeSetStorage("ethio_uni_student", JSON.stringify(userObj));
@@ -245,7 +309,7 @@ function App() {
       setStudentUser(userObj);
       setActivePage("dashboard");
     } catch {
-      setStudentErr("ምይሪርህ ሪርህሪርን");
+      setStudentErr(t.netErr);
     } finally {
       setStudentLoading(false);
     }
@@ -267,7 +331,7 @@ function App() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setStaffErr(data.error || data.message || "መሳሳየ መሪርህሪርህ");
+        setStaffErr(data.error || data.message || t.loginFailed);
         return;
       }
       if (data.token) {
@@ -288,7 +352,7 @@ function App() {
       setStaffUser(staffObj);
       setActivePage("dashboard");
     } catch {
-      setStaffErr("ምይሪርህ ሪርህሪርን");
+      setStaffErr(t.netErr);
     } finally {
       setStaffLoading(false);
     }
@@ -306,52 +370,6 @@ function App() {
   }
 
   const normalizedStaffRole = normalizeRole(staffUser?.role || staffUser?.user_role || "");
-  const activeRoleKey = studentUser ? "student" : normalizedStaffRole || "staff";
-  const activeRoleMeta = ROLE_META[activeRoleKey] || ROLE_META.staff;
-
-  function renderRoleBanner() {
-    const displayName = studentUser?.full_name || staffUser?.full_name || "User";
-    const displayCode = studentUser?.institution_student_id || staffUser?.staff_code || "";
-    const displayDept = studentUser?.department || staffUser?.department || "";
-    return (
-      <div
-        style={{
-          maxWidth: 1160,
-          margin: "18px auto 0",
-          padding: "14px 18px",
-          borderRadius: 12,
-          background: "#091e38",
-          border: `1px solid ${activeRoleMeta.accent}`,
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 12
-        }}
-      >
-        <div>
-          <span
-            style={{
-              background: activeRoleMeta.accent,
-              color: "#ffffff",
-              padding: "4px 10px",
-              borderRadius: 999,
-              fontSize: 12,
-              fontWeight: 800
-            }}
-          >
-            ROLE: {activeRoleMeta.label}
-          </span>
-          <div style={{ marginTop: 8, fontSize: 15, fontWeight: 700, color: "#f8fafc" }}>
-            {displayName}
-            {displayCode ? ` ? ${displayCode}` : ""}
-            {displayDept ? ` ? ${displayDept}` : ""}
-          </div>
-          <div style={{ marginTop: 3, fontSize: 13, color: "#cbd5e1" }}>{activeRoleMeta.desc}</div>
-        </div>
-      </div>
-    );
-  }
 
   function renderRoleDashboard() {
     if (studentUser) {
@@ -489,53 +507,42 @@ function App() {
             </span>
           )}
           <div>
-            <div style={{ fontWeight: 700, fontSize: 16, color: "#fff" }}>
-              "ኘንየሷሳ ዮንርሮስየ" (Injibara University)
-            </div>
-            <div style={{ fontSize: 12, color: "#94a3b8" }}>
-              Explore Your Potential! ? "መዲምጵ ዪጵትሪ"
-            </div>
+            <div style={{ fontWeight: 700, fontSize: 16, color: "#fff" }}>{t.uniName}</div>
+            <div style={{ fontSize: 12, color: "#94a3b8" }}>{t.motto}</div>
           </div>
         </div>
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          {(studentUser || staffUser) && (
-            <span
-              style={{
-                background: activeRoleMeta.accent,
-                color: "#fff",
-                padding: "6px 10px",
-                borderRadius: 999,
-                fontSize: 11,
-                fontWeight: 800
-              }}
-            >
-              {activeRoleKey.toUpperCase()}
-            </span>
-          )}
+          <button
+            type="button"
+            onClick={() => setLang(lang === "am" ? "en" : "am")}
+            style={navBtnStyle(false, "#334155")}
+          >
+            {lang === "am" ? "English" : "\u12a0\u121b\u122d\u129b"}
+          </button>
 
           <button type="button" onClick={() => setActivePage("home")} style={navBtnStyle(activePage === "home")}>
-            "መሳራ" (Home)
+            {t.home}
           </button>
           <button type="button" onClick={() => setActivePage("about")} style={navBtnStyle(activePage === "about")}>
-            "ስሮ ዮንርሮስየ" (About)
+            {t.about}
           </button>
 
           {!studentUser && !staffUser ? (
             <button type="button" onClick={() => openLoginPage("student")} style={navBtnStyle(activePage === "login", "#0284c7")}>
-              "መሳሳየ" (Login)
+              {t.login}
             </button>
           ) : (
             <>
               <button type="button" onClick={() => setActivePage("dashboard")} style={navBtnStyle(activePage === "dashboard", "#16a34a")}>
-                "ዤሪስርይ" (Dashboard)
+                {t.dashboard}
               </button>
               <button
                 type="button"
                 onClick={handleLogout}
                 style={{ background: "#dc2626", color: "#fff", border: "none", padding: "8px 14px", borderRadius: 8, fontWeight: 600, cursor: "pointer" }}
               >
-                "ዠጵ" (Logout)
+                {t.logout}
               </button>
             </>
           )}
@@ -568,19 +575,16 @@ function App() {
               />
               <div style={{ flex: "1 1 240px", minWidth: 0 }}>
                 <div style={{ fontSize: "clamp(20px, 2.8vw, 26px)", fontWeight: 900, color: "#ffffff", lineHeight: 1.2 }}>
-                  INJIBARA UNIVERSITY
-                </div>
-                <div style={{ fontSize: 17, fontWeight: 800, color: "#fde047", marginTop: 4 }}>
-                  "ኘንየሷሳ ዮንርሮስየ"
+                  {t.uniName}
                 </div>
                 <div style={{ color: "#d1fae5", fontSize: 13.5, marginTop: 4, fontWeight: 600 }}>
-                  Explore Your Creative Potentials! ? "ዮምሳ መይተ ዮሳመምስ መርሪስ"
+                  {t.motto} - {t.campusSub}
                 </div>
               </div>
             </div>
 
             <p style={{ color: "#ecfdf5", lineHeight: 1.75, margin: "14px 0 0", fontSize: "clamp(13.5px, 1.8vw, 15px)" }}>
-              "ኘንየሷሳ ዮንርሮስየ ስዮሪርህ ምሳስ ስሰየ መሰርሮ ነርስሳስ ልርየስ ስሰርሮስ ስሮሰህ ሳምሰርስ ስሮሰርሮስ ስሮሰርሮስ መሪስርሮ ስሮሰርሮስ ስሮሰርሮስ ስሮሰርሮስን"
+              {t.intro}
             </p>
           </section>
 
@@ -594,11 +598,11 @@ function App() {
             }}
           >
             <div style={{ fontSize: 16, fontWeight: 800, color: "#fde047", marginBottom: 16 }}>
-              "ዮሳመምስ ጭነን ዮሳመጵ መርሪስ" (Campus Photos & Descriptions)
+              {t.galleryHeader}
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-              {CAMPUS_GALLERY.map((item, idx) => (
+              {t.gallery.map((item, idx) => (
                 <div
                   key={idx}
                   style={{
@@ -643,10 +647,8 @@ function App() {
       {activePage === "about" && (
         <main style={{ maxWidth: 1080, margin: "0 auto", padding: "32px 20px" }}>
           <section style={cardStyle}>
-            <h2 style={cardTitleStyle}>"ስሮ ኘንየሷሳ ዮንርሮስየ" (About Injibara University)</h2>
-            <p style={{ color: "#e2e8f0", lineHeight: 1.7 }}>
-              "ኘንየሷሳ ዮንርሮስየ መምሳስ ሪርሮ ኘንየሷሳ ሪርሮን"
-            </p>
+            <h2 style={cardTitleStyle}>{t.about}</h2>
+            <p style={{ color: "#e2e8f0", lineHeight: 1.7 }}>{t.aboutDesc}</p>
           </section>
           {renderRoleDashboard()}
         </main>
@@ -655,24 +657,24 @@ function App() {
       {activePage === "login" && (
         <main style={{ maxWidth: 520, margin: "32px auto", padding: "0 16px" }}>
           <section style={cardStyle}>
-            <h2 style={cardTitleStyle}>"መሳሳየ" (Login)</h2>
+            <h2 style={cardTitleStyle}>{t.login}</h2>
             <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
               <button type="button" onClick={() => setLoginTab("student")} style={navBtnStyle(loginTab === "student", "#0284c7")}>
-                "ተመሪ" (Student)
+                {t.student}
               </button>
               <button type="button" onClick={() => setLoginTab("staff")} style={navBtnStyle(loginTab === "staff", "#16a34a")}>
-                "ሪርሮስርሪር ስሪርተጵ" (Staff)
+                {t.staff}
               </button>
             </div>
 
             {loginTab === "student" ? (
               <form onSubmit={handleStudentLogin} style={{ display: "grid", gap: 12 }}>
                 <div>
-                  <label style={glowLabelStyle}>"ምሳተመሪ መሪርህሪርሪር"</label>
+                  <label style={glowLabelStyle}>{t.studentId}</label>
                   <input type="text" value={studentIdInput} onChange={(e) => setStudentIdInput(e.target.value)} style={glowInputStyle} required />
                 </div>
                 <div>
-                  <label style={glowLabelStyle}>"ምይሪር ሪርህ"</label>
+                  <label style={glowLabelStyle}>{t.password}</label>
                   <input type="password" value={studentPassInput} onChange={(e) => setStudentPassInput(e.target.value)} style={glowInputStyle} required />
                 </div>
                 {studentErr && <div style={{ color: "#fca5a5", fontSize: 13 }}>{studentErr}</div>}
@@ -681,13 +683,13 @@ function App() {
                   disabled={studentLoading}
                   style={{ background: "#0284c7", color: "#fff", border: "none", padding: "10px 16px", borderRadius: 10, fontWeight: 700, cursor: "pointer" }}
                 >
-                  {studentLoading ? "ሪርህሪር ሪርህን" : "መሳመ"}
+                  {studentLoading ? t.loading : t.enter}
                 </button>
               </form>
             ) : (
               <form onSubmit={handleStaffLogin} style={{ display: "grid", gap: 12 }}>
                 <div>
-                  <label style={glowLabelStyle}>"ሪርሪር"</label>
+                  <label style={glowLabelStyle}>{t.role}</label>
                   <select value={staffRoleInput} onChange={(e) => setStaffRoleInput(e.target.value)} style={glowInputStyle}>
                     <option value="teacher">Teacher</option>
                     <option value="head">Department Head</option>
@@ -697,11 +699,11 @@ function App() {
                   </select>
                 </div>
                 <div>
-                  <label style={glowLabelStyle}>"ምስሪርሮስሪር ምሪር"</label>
+                  <label style={glowLabelStyle}>{t.staffCode}</label>
                   <input type="text" value={staffCodeInput} onChange={(e) => setStaffCodeInput(e.target.value)} style={glowInputStyle} required />
                 </div>
                 <div>
-                  <label style={glowLabelStyle}>"ምይሪር ሪርህ"</label>
+                  <label style={glowLabelStyle}>{t.password}</label>
                   <input type="password" value={staffPassInput} onChange={(e) => setStaffPassInput(e.target.value)} style={glowInputStyle} required />
                 </div>
                 {staffErr && <div style={{ color: "#fca5a5", fontSize: 13 }}>{staffErr}</div>}
@@ -710,7 +712,7 @@ function App() {
                   disabled={staffLoading}
                   style={{ background: "#16a34a", color: "#fff", border: "none", padding: "10px 16px", borderRadius: 10, fontWeight: 700, cursor: "pointer" }}
                 >
-                  {staffLoading ? "ሪርህሪር ሪርህን" : "መሳመ"}
+                  {staffLoading ? t.loading : t.enter}
                 </button>
               </form>
             )}
@@ -720,7 +722,6 @@ function App() {
 
       {activePage === "dashboard" && (
         <main style={{ maxWidth: 1160, margin: "0 auto", padding: "24px 16px" }}>
-          {renderRoleBanner()}
           {renderRoleDashboard()}
         </main>
       )}
