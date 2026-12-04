@@ -9,7 +9,7 @@ import StudentDashboard from "./StudentDashboard";
 import { apiFetch } from "./api";
 
 const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
-const API_BASE = ENV_ORIGIN • ENV_ORIGIN.endsWith("/api") • ENV_ORIGIN ?   : : `${ENV_ORIGIN}/api`
+const API_BASE = ENV_ORIGIN ? (ENV_ORIGIN.endsWith("/api") ? ENV_ORIGIN : `${ENV_ORIGIN}/api`) : "https://ethio-uni-hub.onrender.com/api";
   : "/api";
 
 const COLLEGES = [ ? " : (College of Agriculture, Food, Climate and Science)",
