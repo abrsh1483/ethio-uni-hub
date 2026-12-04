@@ -16,45 +16,45 @@ const API_BASE = ENV_ORIGIN
   : "/api";
 
 const COLLEGES = [
-  "    ??   (College of Agriculture, Food, Climate and Science)",
-  " ??   (College of Engineering and Technology -   ??   )",
-  " ??   (College of Business and Economics)",
-  " ??    (College of Natural and Computational Sciences)",
-  "  ?? ??-??  (College of Social Sciences and Humanities)",
-  " ??    (College of Education and Behavioral Studies)",
-  "  ?? (School of Law) ??   ",
+  "       (College of Agriculture, Food, Climate and Science)",
+  "    (College of Engineering and Technology -      )",
+  "    (College of Business and Economics)",
+  "     (College of Natural and Computational Sciences)",
+  "   -  (College of Social Sciences and Humanities)",
+  "     (College of Education and Behavioral Studies)",
+  "   (School of Law)    ",
 ];
 
 const CAMPUS_BUILDINGS = [
   {
-    name: " ?? (Main Gate)",
+    name: "  (Main Gate)",
     detail:
-      "  -  ??    ??    ?? ??    ",
+      "  -               ",
   },
   {
     name: "  (Admin Building)",
     detail:
-      " ??   ??         (Registrar) ?? ?? ??   ",
+      "             (Registrar)      ",
   },
   {
     name: "  (Academic Blocks)",
     detail:
-      "   ??    ?? 3 ?? ?? 4 ??  (Block 01 - Block 20+)    ??     ",
+      "        3   4   (Block 01 - Block 20+)         ",
   },
   {
-    name: "??- (Main Library)",
+    name: "- (Main Library)",
     detail:
-      "      ??     ??   (E-Library)  ",
+      "              (E-Library)  ",
   },
   {
     name: "  (Students' Cafeteria)",
     detail:
-      "   (  ??  )  ??  ",
+      "   (    )    ",
   },
   {
     name: "  (Dormitories)",
     detail:
-      "   ??  /     ??     /  ",
+      "     /          /  ",
   },
   {
     name: "  (Student Clinic)",
@@ -63,45 +63,45 @@ const CAMPUS_BUILDINGS = [
   },
   {
     name: "  (Graduation / Multipurpose Hall)",
-    detail: " ??      ??   ",
+    detail: "          ",
   },
 ];
 
 const STUDENT_RULES = [
   {
-    title: "1.  ?? /",
+    title: "1.   /",
     points: [
-      "  ?? ??  ??      (ID Card)  ??     ",
-      "  ??   (   )   ",
+      "           (ID Card)       ",
+      "     (   )   ",
     ],
   },
   {
-    title: "2.   ?? ",
+    title: "2.    ",
     points: [
       "    85%   (Attendance)  ",
-      "   (Cheating)?  ?? ??  (Plagiarism)          ",
+      "   (Cheating)?     (Plagiarism)          ",
     ],
   },
   {
-    title: "3.  ?? (Dormitory) ",
+    title: "3.   (Dormitory) ",
     points: [
-      "    ??   (   )  ",
-      "         (/Stove)  ??      ",
-      "??      ?? () ??    ",
+      "       (   )  ",
+      "         (/Stove)        ",
+      "       ()     ",
     ],
   },
   {
     title: "4.   (Cafeteria) ",
     points: [
-      "  (Meal Card)       ?? ",
-      "  (  )  ??   ",
+      "  (Meal Card)        ",
+      "  (  )     ",
     ],
   },
   {
     title: "5.   ",
     points: [
-      "    ??       ?? ?? ",
-      "    ??  ?? ",
+      "             ",
+      "       ",
       "            ",
     ],
   },
@@ -334,7 +334,7 @@ function App() {
         setStudentErr(
           data.error ||
             data.message ||
-            `  (${res.status})?   ??   ?? `
+            `  (${res.status})?       `
         );
         return;
       }
@@ -363,7 +363,7 @@ function App() {
       setActivePage("dashboard");
     } catch {
       setStudentErr(
-        " ??     ??       "
+        "             "
       );
     } finally {
       setStudentLoading(false);
@@ -387,7 +387,7 @@ function App() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setStaffErr(
-          data.error || data.message || " ??   ??  "
+          data.error || data.message || "      "
         );
         return;
       }
@@ -413,7 +413,7 @@ function App() {
       setActivePage("dashboard");
     } catch {
       setStaffErr(
-        " ??     ??       "
+        "             "
       );
     } finally {
       setStaffLoading(false);
@@ -735,7 +735,7 @@ function App() {
       </nav>
 
       {activePage === "home" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 20, width: "100%", maxWidth: 960, margin: "24px auto", padding: "0 16px" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 20, width: "100%", maxWidth: 1040, margin: "24px auto", padding: "0 16px" }}>
           <section style={{ ...cardStyle, display: "flex", flexDirection: "column", gap: 14, background: "linear-gradient(135deg,rgba(6,95,70,0.92),rgba(4,120,87,0.85))", border: "1px solid rgba(110,231,183,0.35)" }}>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center" }}>
               <img
@@ -757,11 +757,58 @@ function App() {
             </div>
           </section>
 
-          <section style={{ ...cardStyle, display: "flex", flexDirection: "column", gap: 16 }}>
-            <div style={{ fontSize: 19, fontWeight: 800, color: "#fff" }}>  ??  ? Campus Highlights</div>
-            <p style={{ color: "#cbd5e1", lineHeight: 1.65 }}>
-               ??   (Ethio Uni Hub)         ??    
+          <section style={{ ...cardStyle, display: "flex", flexDirection: "column", gap: 14 }}>
+            <div style={{ fontSize: 19, fontWeight: 800, color: "#fde047" }}>     ? Campus Overview</div>
+            <p style={{ color: "#e2e8f0", lineHeight: 1.7, margin: 0 }}>
+                  (Ethio Uni Hub)                 (Extension    )?           ?Website AI Chatbot  ?Telegram Bot    ?Website  Online Exam  
             </p>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+              <a
+                href="http://t.me/ethio_uni_hub_1483_bot"
+                target="_blank"
+                rel="noreferrer"
+                style={{ background: "#0284c7", color: "#fff", padding: "9px 14px", borderRadius: 8, fontWeight: 700, textDecoration: "none", fontSize: 13 }}
+              >
+                Telegram Bot: @ethio_uni_hub_1483_bot
+              </a>
+              <button
+                type="button"
+                onClick={() => openLoginPage("student")}
+                style={{ background: "#16a34a", color: "#fff", border: "none", padding: "9px 14px", borderRadius: 8, fontWeight: 700, cursor: "pointer", fontSize: 13 }}
+              >
+                    (Login & Exam)
+              </button>
+            </div>
+          </section>
+
+          <section style={{ ...cardStyle, display: "grid", gap: 12 }}>
+            <div style={{ fontSize: 18, fontWeight: 800, color: "#38bdf8" }}>       </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 12 }}>
+              <div style={{ background: "#051324", border: "1px solid #17355c", borderRadius: 10, padding: 14 }}>
+                <div style={{ fontWeight: 700, color: "#facc15", marginBottom: 6 }}>   / </div>
+                <div style={{ color: "#e2e8f0", fontSize: 14, lineHeight: 1.65 }}>
+                      -           (ID)             
+                </div>
+              </div>
+              <div style={{ background: "#051324", border: "1px solid #17355c", borderRadius: 10, padding: 14 }}>
+                <div style={{ fontWeight: 700, color: "#facc15", marginBottom: 6 }}>    </div>
+                <div style={{ color: "#e2e8f0", fontSize: 14, lineHeight: 1.65 }}>
+                          (Blocks)                
+                </div>
+              </div>
+              <div style={{ background: "#051324", border: "1px solid #17355c", borderRadius: 10, padding: 14 }}>
+                <div style={{ fontWeight: 700, color: "#facc15", marginBottom: 6 }}>    </div>
+                <div style={{ color: "#e2e8f0", fontSize: 14, lineHeight: 1.65 }}>
+                           /              
+                </div>
+              </div>
+              <div style={{ background: "#051324", border: "1px solid #17355c", borderRadius: 10, padding: 14 }}>
+                <div style={{ fontWeight: 700, color: "#facc15", marginBottom: 6 }}>     </div>
+                <div style={{ color: "#e2e8f0", fontSize: 14, lineHeight: 1.65 }}>
+                           (Extension    )?             ?AI  
+                </div>
+              </div>
+            </div>
           </section>
         </div>
       )}
@@ -775,10 +822,10 @@ function App() {
                 <strong> </strong> ?2007 ?.? (2015 ?.?.?.)    4?         ?2010 ?.? 
               </li>
               <li>
-                <strong>?? ?? (Motto)?</strong> &quot;Explore Your Potential!&quot; (  / !)
+                <strong>  (Motto)?</strong> &quot;Explore Your Potential!&quot; (  / !)
               </li>
               <li>
-                <strong> ??  </strong>
+                <strong>   </strong>
                 <ul style={{ marginTop: 6 }}>
                   {COLLEGES.map((c, idx) => (
                     <li key={idx}>{c}</li>
@@ -789,7 +836,7 @@ function App() {
           </section>
 
           <section style={{ ...cardStyle, marginBottom: 24 }}>
-            <h3 style={cardTitleStyle}>2.  ?? ??  (Students&apos; Code of Conduct)</h3>
+            <h3 style={cardTitleStyle}>2.     (Students&apos; Code of Conduct)</h3>
             <div style={{ display: "grid", gap: 14 }}>
               {STUDENT_RULES.map((rule, idx) => (
                 <div key={idx} style={{ background: "#051324", border: "1px solid #17355c", borderRadius: 10, padding: 14 }}>
@@ -805,13 +852,13 @@ function App() {
           </section>
 
           <section style={{ ...cardStyle, marginBottom: 24 }}>
-            <h3 style={cardTitleStyle}>3.   ??   (Campus Layout &amp; Buildings)</h3>
+            <h3 style={cardTitleStyle}>3.      (Campus Layout &amp; Buildings)</h3>
             <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
                 <thead>
                   <tr style={{ background: "#051324", color: "#facc15" }}>
-                    <th style={thStyle}> / ?? ??</th>
-                    <th style={thStyle}>  ??  </th>
+                    <th style={thStyle}> /  </th>
+                    <th style={thStyle}>    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -852,7 +899,7 @@ function App() {
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 18 }}>
               <div style={{ fontSize: 15, fontWeight: 700, color: "#e2e8f0" }}>
-                {lang === "am" ? " ??    ??" : "Welcome to Injibara University"}
+                {lang === "am" ? "     " : "Welcome to Injibara University"}
               </div>
               <button
                 type="button"
@@ -956,7 +1003,7 @@ function App() {
                   </div>
 
                   <div>
-                    <label style={glowLabelStyle}>{lang === "am" ? "?? ??" : "Full Name"}</label>
+                    <label style={glowLabelStyle}>{lang === "am" ? " " : "Full Name"}</label>
                     <input
                       type="text"
                       placeholder="ADDISU AYNIE BEYENE"
@@ -967,7 +1014,7 @@ function App() {
                   </div>
 
                   <div>
-                    <label style={glowLabelStyle}>{lang === "am" ? " ??" : "Password"}</label>
+                    <label style={glowLabelStyle}>{lang === "am" ? " " : "Password"}</label>
                     <input
                       type="password"
                       placeholder=""
@@ -995,10 +1042,10 @@ function App() {
                   >
                     {studentLoading
                       ? lang === "am"
-                        ? " ??..."
+                        ? " ..."
                         : "Signing in..."
                       : lang === "am"
-                      ? "??   ??"
+                      ? "   "
                       : "Login as Student"}
                   </button>
                 </form>
@@ -1033,14 +1080,14 @@ function App() {
                     >
                       <option value="teacher">{lang === "am" ? " (Teacher)" : "Teacher"}</option>
                       <option value="head">{lang === "am" ? "  (Department Head)" : "Department Head"}</option>
-                      <option value="dean">{lang === "am" ? " ?? (College Dean)" : "College Dean"}</option>
+                      <option value="dean">{lang === "am" ? "  (College Dean)" : "College Dean"}</option>
                       <option value="staff">{lang === "am" ? "  (Registrar Staff)" : "Registrar Staff"}</option>
                       <option value="admin">{lang === "am" ? "  (System Admin)" : "System Admin"}</option>
                     </select>
                   </div>
 
                   <div>
-                    <label style={glowLabelStyle}>{lang === "am" ? " ?? (Staff / Authority ID)" : "Staff / Authority ID"}</label>
+                    <label style={glowLabelStyle}>{lang === "am" ? "  (Staff / Authority ID)" : "Staff / Authority ID"}</label>
                     <input
                       type="text"
                       placeholder="e.g. admin123, dean123, head123"
@@ -1052,7 +1099,7 @@ function App() {
                   </div>
 
                   <div>
-                    <label style={glowLabelStyle}>{lang === "am" ? " ?? (Password)" : "Password"}</label>
+                    <label style={glowLabelStyle}>{lang === "am" ? "  (Password)" : "Password"}</label>
                     <input
                       type="password"
                       placeholder=""
@@ -1080,10 +1127,10 @@ function App() {
                   >
                     {staffLoading
                       ? lang === "am"
-                        ? " ??..."
+                        ? " ..."
                         : "Signing in..."
                       : lang === "am"
-                      ? "??  ??"
+                      ? "  "
                       : "Login to Dashboard"}
                   </button>
                 </form>
@@ -1181,7 +1228,7 @@ function StudentDashboardSafe(props) {
         },
       },
       React.createElement("h3", { style: { marginTop: 0, color: "#38bdf8" } }, "  (Student Dashboard)"),
-      React.createElement("p", null, "??: ", String(u.full_name || u.name || "")),
+      React.createElement("p", null, ": ", String(u.full_name || u.name || "")),
       React.createElement("p", null, " (ID): ", String(u.institution_student_id || u.student_id || "")),
       React.createElement(
         "p",
