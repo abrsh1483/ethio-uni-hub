@@ -1,30 +1,7 @@
 
-const __safeList = (v) => {
-  if (Array.isArray(v)) return v;
-  if (v && Array.isArray(v.data)) return v.data;
-  if (v && Array.isArray(v.items)) return v.items;
-  if (v && Array.isArray(v.courses)) return v.courses;
-  if (v && Array.isArray(v.students)) return v.students;
-  return [];
-};
-const __safeText = (v, fallback = '') => (v === null || v === undefined ? fallback : String(v));
 
 
-const safeArr = (v) => (Array.isArray(v) ? v : Array.isArray(v?.data) ? v.data : Array.isArray(v?.items) ? v.items : []);
-const safeStr = (v) => (v === null || v === undefined ? '' : String(v));
 
-
-if (typeof window !== 'undefined' && !window.__ETHIO_UNI_HUB_ERR_HOOK__) {
-  window.__ETHIO_UNI_HUB_ERR_HOOK__ = true;
-  window.addEventListener('error', (ev) => {
-    const rootEl = document.getElementById('root');
-    if (rootEl && rootEl.childElementCount === 0) {
-      rootEl.innerHTML = '<div style="padding:24px;color:#f8fafc;background:#071929;min-height:100vh;font-family:sans-serif"><h3 style="color:#38bdf8;margin-top:0">??? ???? ?????</h3><pre style="white-space:pre-wrap;color:#fca5a5">' +
-        String((ev && ev.message) || 'Runtime error') +
-        '</pre></div>';
-    }
-  });
-}
 
 import React from 'react';
 /* INU_SAFE_LOGIN_GUARD_V2 */
@@ -248,7 +225,7 @@ async function resolvePathRole() {
 
 
 
-export default function App() {
+function App() {
 if (typeof document !== "undefined" && !document.getElementById("inu-login-ring-style")) {
   const st = document.createElement("style");
   st.id = "inu-login-ring-style";
@@ -1908,3 +1885,116 @@ const tdStyle = {
   padding: "10px 12px",
   verticalAlign: "top",
 };
+
+function StudentDashboardSafe(props) {
+  try {
+    return React.createElement(StudentDashboard, props);
+  } catch (err) {
+    console.error('StudentDashboard render error:', err);
+    const u = (props && (props.user || props.student || props.studentUser)) || {};
+    return React.createElement(
+      'div',
+      {
+        style: {
+          padding: '24px',
+          color: '#f8fafc',
+          background: '#0b1f3a',
+          borderRadius: '12px',
+          border: '1px solid #1e3a5f',
+          margin: '16px'
+        }
+      },
+      React.createElement('h3', { style: { marginTop: 0, color: '#38bdf8' } }, '???? ????? (Student Dashboard)'),
+      React.createElement('p', null, '??: ', String(u.full_name || u.name || '???')),
+      React.createElement('p', null, '????? (ID): ', String(u.institution_student_id || u.student_id || '')),
+      React.createElement(
+        'p',
+        { style: { color: '#fca5a5', fontSize: '13px', whiteSpace: 'pre-wrap' } },
+        '?????? Render ????: ',
+        String((err && (err.message || String(err))) || 'Unknown error')
+      )
+    );
+  }
+}
+
+class InuErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, errText: '', stackText: '' };
+  }
+  static getDerivedStateFromError(error) {
+    return {
+      hasError: true,
+      errText: (error && (error.message || String(error))) || '??? Render ???? ?????',
+      stackText: error && error.stack ? String(error.stack).slice(0, 900) : ''
+    };
+  }
+  componentDidCatch(error, info) {
+    console.error('INU ErrorBoundary caught:', error, info);
+  }
+  render() {
+    if (this.state.hasError) {
+      return React.createElement(
+        'div',
+        {
+          style: {
+            padding: '24px',
+            color: '#f8fafc',
+            background: '#071929',
+            minHeight: '100vh',
+            fontFamily: 'sans-serif'
+          }
+        },
+        React.createElement('h2', { style: { marginTop: 0, color: '#38bdf8' } }, '??? ???? ?????'),
+        React.createElement('p', { style: { color: '#fca5a5', fontWeight: 'bold' } }, this.state.errText),
+        this.state.stackText
+          ? React.createElement(
+              'pre',
+              {
+                style: {
+                  whiteSpace: 'pre-wrap',
+                  color: '#cbd5e1',
+                  background: '#0b1f3a',
+                  padding: '12px',
+                  borderRadius: '8px',
+                  fontSize: '12px'
+                }
+              },
+              this.state.stackText
+            )
+          : null,
+        React.createElement(
+          'button',
+          {
+            type: 'button',
+            onClick: () => {
+              try {
+                localStorage.clear();
+                sessionStorage.clear();
+              } catch (e) {}
+              window.location.href = '/';
+            },
+            style: {
+              padding: '10px 18px',
+              background: '#0284c7',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              fontWeight: 'bold',
+              marginTop: '12px'
+            }
+          },
+          'Storage ????? ?? Login ????'
+        )
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function WrappedApp(props) {
+  return React.createElement(InuErrorBoundary, null, React.createElement(App, props));
+}
+
+export default WrappedApp;
