@@ -79,10 +79,10 @@ async function fetchCourseAssessmentByCode(courseCode, session) {
             courseCode: item.course_code || code,
             courseTitle: item.course_title || item.title || "?????? ???",
             teacherName: item.teacher_name || item.instructor_name || "???? ????",
-            midExam: item.mid_exam ?? "?",
-            finalExam: item.final_exam ?? "?",
-            assignment: item.assignment ?? "?",
-            total: item.total ?? "?",
+            midExam: item.mid_exam ?? "-",
+            finalExam: item.final_exam ?? "-",
+            assignment: item.assignment ?? "-",
+            total: item.total ?? "-",
           };
         }
       }
@@ -93,10 +93,10 @@ async function fetchCourseAssessmentByCode(courseCode, session) {
     courseCode: code,
     courseTitle: "?????? ???",
     teacherName: "???? ????",
-    midExam: "?",
-    finalExam: "?",
-    assignment: "?",
-    total: "?",
+    midExam: "-",
+    finalExam: "-",
+    assignment: "-",
+    total: "-",
   };
 }
 
@@ -192,14 +192,14 @@ bot.on("message", async (msg) => {
     await bot.sendMessage(
       chatId,
       [
-        `?? *Course Code:* \`${result.courseCode}\``,
+        `*Course Code:* \`${result.courseCode}\``,
         `*Course:* ${result.courseTitle}`,
         `*Instructor:* ${result.teacherName}`,
-        `????????????????????`,
-        `? *Mid Exam:* ${result.midExam}`,
-        `? *Final Exam:* ${result.finalExam}`,
-        `? *Assignment:* ${result.assignment}`,
-        `? *Total:* ${result.total}`,
+        `--------------------`,
+        `- *Mid Exam:* ${result.midExam}`,
+        `- *Final Exam:* ${result.finalExam}`,
+        `- *Assignment:* ${result.assignment}`,
+        `- *Total:* ${result.total}`,
       ].join("\n"),
       { parse_mode: "Markdown", ...MAIN_MENU_KEYBOARD }
     );
@@ -210,7 +210,7 @@ bot.on("message", async (msg) => {
     case "Home":
       await bot.sendMessage(
         chatId,
-        "?? *Home ? Injibara University*\nExplore Your Creative Potentials! (????? ????!)\n???? ??? ???? *My Course* ????",
+        "*Home - Injibara University*\nExplore Your Creative Potentials! (????? ????!)\n???? ??? ???? *My Course* ????",
         { parse_mode: "Markdown", ...MAIN_MENU_KEYBOARD }
       );
       break;
@@ -219,13 +219,13 @@ bot.on("message", async (msg) => {
       s.step = "WAIT_COURSE_CODE";
       await bot.sendMessage(
         chatId,
-        "?? *My Course*\n???? ?????? **Course Code** ???? (???? `CS201`) ?*Mid Exam*? *Final* ?? *Assignment* ????? ?????",
+        "*My Course*\n???? ?????? **Course Code** ???? (???? `CS201`) ?*Mid Exam*? *Final* ?? *Assignment* ????? ?????",
         { parse_mode: "Markdown" }
       );
       break;
 
     case "My Status":
-      await bot.sendMessage(chatId, `?? *My Status*\nStudent ID: *${s.studentId}*\nStatus: Active`, {
+      await bot.sendMessage(chatId, `*My Status*\nStudent ID: *${s.studentId}*\nStatus: Active`, {
         parse_mode: "Markdown",
         ...MAIN_MENU_KEYBOARD,
       });
@@ -234,34 +234,34 @@ bot.on("message", async (msg) => {
     case "My Grade":
       await bot.sendMessage(
         chatId,
-        `?? *My Grade*\nStudent ID: *${s.studentId}*\n???? Mid/Final/Assignment ?Course Code ???? *My Course* ????`,
+        `*My Grade*\nStudent ID: *${s.studentId}*\n???? Mid/Final/Assignment ?Course Code ???? *My Course* ????`,
         { parse_mode: "Markdown", ...MAIN_MENU_KEYBOARD }
       );
       break;
 
     case "My Dormitory":
-      await bot.sendMessage(chatId, `??? *My Dormitory*\nStudent ID: *${s.studentId}*`, {
+      await bot.sendMessage(chatId, `*My Dormitory*\nStudent ID: *${s.studentId}*`, {
         parse_mode: "Markdown",
         ...MAIN_MENU_KEYBOARD,
       });
       break;
 
     case "Graduated Students":
-      await bot.sendMessage(chatId, "?? *Graduated Students* ? Registrar Records", {
+      await bot.sendMessage(chatId, "*Graduated Students* - Registrar Records", {
         parse_mode: "Markdown",
         ...MAIN_MENU_KEYBOARD,
       });
       break;
 
     case "Selection Result Smry":
-      await bot.sendMessage(chatId, "?? *Selection Result Smry*", {
+      await bot.sendMessage(chatId, "*Selection Result Smry*", {
         parse_mode: "Markdown",
         ...MAIN_MENU_KEYBOARD,
       });
       break;
 
     case "Priority Summary":
-      await bot.sendMessage(chatId, "? *Priority Summary*", {
+      await bot.sendMessage(chatId, "*Priority Summary*", {
         parse_mode: "Markdown",
         ...MAIN_MENU_KEYBOARD,
       });
@@ -270,7 +270,7 @@ bot.on("message", async (msg) => {
     case "INU Web Site":
       await bot.sendMessage(
         chatId,
-        "?? *INU Web Site*\nhttps://www.inu.edu.et\nhttps://ethio-uni-hub.onrender.com",
+        "*INU Web Site*\nhttps://www.inu.edu.et\nhttps://ethio-uni-hub.onrender.com",
         { parse_mode: "Markdown", ...MAIN_MENU_KEYBOARD }
       );
       break;
@@ -288,10 +288,10 @@ bot.on("message", async (msg) => {
         await bot.sendMessage(
           chatId,
           [
-            `?? *Course Code:* \`${result.courseCode}\``,
-            `? *Mid Exam:* ${result.midExam}`,
-            `? *Final Exam:* ${result.finalExam}`,
-            `? *Assignment:* ${result.assignment}`,
+            `*Course Code:* \`${result.courseCode}\``,
+            `- *Mid Exam:* ${result.midExam}`,
+            `- *Final Exam:* ${result.finalExam}`,
+            `- *Assignment:* ${result.assignment}`,
           ].join("\n"),
           { parse_mode: "Markdown", ...MAIN_MENU_KEYBOARD }
         );

@@ -241,6 +241,8 @@ function App() {
   const [currentPasswordInput, setCurrentPasswordInput] = useState("");
   const [newPasswordInput, setNewPasswordInput] = useState("");
   const [passwordStatusMsg, setPasswordStatusMsg] = useState("");
+  const [aiPromptInput, setAiPromptInput] = useState("");
+  const [aiReplyText, setAiReplyText] = useState("");
 
   const [studentIdInput, setStudentIdInput] = useState("");
   const [studentNameInput, setStudentNameInput] = useState("");
