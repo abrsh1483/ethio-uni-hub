@@ -18,9 +18,15 @@ const TEXT = {
     dashboard: "\u12f3\u123d\u1266\u122d\u12f5",
     logout: "\u12cd\u1323",
     campusSub: "\u12e8\u12ab\u121d\u1353\u1235 \u134e\u1276\u12ce\u127d \u12a5\u1293 \u1218\u130d\u1208\u133b",
-    intro: "\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u1260\u12a0\u1228\u1295\u130b\u12f4 \u130d\u1262\u1363 \u1260\u1230\u134a \u12e8\u1218\u121b\u122a\u12eb \u1205\u1295\u1335\u12ce\u127d (Blocks)\u1363 \u1260\u120b\u12ed\u1260\u122b\u122a\u1363 \u1260\u120b\u1265 \u12ad\u120b\u1236\u127d\u1363 \u1260\u1270\u121b\u122a\u12ce\u127d \u1218\u1296\u122a\u12eb \u12a5\u1293 \u1260\u1230\u120b\u121b\u12ca \u12e8\u1218\u121b\u122d \u121b\u1235\u1270\u121b\u122d \u12a8\u1263\u1262 \u12e8\u1270\u12c8\u1243\u1228 \u12e8\u12a8\u134d\u1270\u129b \u1275\u121d\u1205\u122d\u1275 \u1270\u124b\u121d \u1290\u12cd\u1362",
+    intro: "\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u1260\u12a0\u1228\u1295\u130b\u12f4 \u130d\u1262\u1363 \u1260\u1230\u134a \u12e8\u1218\u121b\u122a\u12eb \u1205\u1295\u1335\u12ce\u127d (Blocks)\u1363 \u1260\u120b\u12ed\u1260\u122a\u1363 \u1260\u120b\u1265 \u12ad\u120b\u1236\u127d\u1363 \u1260\u1270\u121b\u122a\u12ce\u127d \u1218\u1296\u122a\u12eb \u12a5\u1293 \u1260\u1230\u120b\u121b\u12ca \u12e8\u1218\u121b\u122d \u121b\u1235\u1270\u121b\u122d \u12a8\u1263\u1262 \u12e8\u1270\u12c8\u1243\u1228 \u12e8\u12a8\u134d\u1270\u129b \u1275\u121d\u1205\u122d\u1275 \u1270\u124b\u121d \u1290\u12cd\u1362",
     galleryHeader: "\u12e8\u12ab\u121d\u1353\u1235 \u134e\u1276\u12ce\u127d \u12a5\u1293 \u1218\u130d\u1208\u133b",
-    aboutDesc: "\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u1260\u12a0\u121b\u122b \u12ad\u120d\u120d\u1363 \u12a0\u12c8\u12dd \u1265\u1204\u1228\u1230\u1265 \u12a0\u1235\u1270\u12f3\u12f0\u122d\u1363 \u12a5\u1295\u1305\u1263\u122b \u12a8\u1270\u121b \u12e8\u121a\u1308\u129d \u12e8\u12a8\u134d\u1270\u129b \u1275\u121d\u1205\u122d\u1275 \u1270\u124b\u121d \u1290\u12cd\u1362",
+    aboutDesc: "\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u1260\u12a0\u121b\u122b \u12ad\u120d\u120d\u1363 \u12a0\u12c8\u12dd \u1265\u1204\u1228\u1230\u1265 \u12a0\u1235\u1270\u12f3\u12f0\u122d\u1363 \u12a5\u1295\u1305\u1263\u122b \u12a8\u1270\u121b \u12e8\u121a\u1308\u129d \u12e8\u12a8\u134d\u1270\u129b \u1275\u121d\u1205\u122d\u1275 \u1270\u124b\u121d \u1290\u12cd\u1362 \u1270\u124b\u121d\u12cd \u1260\u12f2\u1305\u1272\u1273\u120d \u12a0\u1230\u1223\u1223\u122d\u1363 \u1260\u1208\u1295\u1262\u1223\u122d\u1223\u121d \u12a5\u1293 \u1260\u1270\u121b\u122a\u12ce\u127d \u12a0\u1308\u120d\u130d\u120e\u1275 \u1270\u121b\u122b\u1272\u12ce\u127d\u1295 \u12ed\u12f0\u130d\u134b\u120d\u1362",
+    visionTitle: "\u122b\u12a5\u12eb\u1299 (Vision)",
+    visionText: "\u1260\u12a0\u1308\u122d \u12a0\u1245\u12a7\u1263\u1262 \u12a5\u1293 \u1260\u12a0\u134a\u122b \u12e8\u1270\u1218\u122a\u1235\u12e8 \u12e8\u1275\u121d\u1205\u122d\u1275\u1363 \u12e8\u121d\u122d\u121d\u122d \u12a5\u1293 \u12e8\u121b\u1205\u1260\u1228\u1230\u1265 \u12a0\u130d\u120d\u130d\u120e\u1275 \u1270\u124b\u121d \u1218\u1206\u1295\u1362",
+    missionTitle: "\u1270\u120d\u12a5\u12ae (Mission)",
+    missionText: "\u1260\u1218\u121b\u122d \u121b\u1235\u1270\u121b\u122d\u1363 \u1260\u1355\u122d\u1290\u1235\u122d \u121d\u122d\u121d\u122d \u12a5\u1293 \u1260\u1218\u1230\u1228\u1270 \u121a\u1233\u1225 \u1260\u1200\u1260\u1275 \u12a0\u1235\u1270\u12a8\u120d\u12a9 \u12e8\u12a5\u12c8\u1243\u12c0\u1290\u1275 \u12e9\u1292\u1268\u122d\u1232\u1272 \u1218\u134d\u1320\u122d\u1295 \u1218\u12f0\u130d\u1345\u1362",
+    hubTitle: "\u12e8\u12a4\u1275\u12ee \u12e9\u1292 \u1203\u1265 \u1273\u122b\u121b (Ethio Uni Hub)",
+    hubText: "\u12e8\u12a4\u1275\u12ee \u12e9\u1292 \u1203\u1265 \u12e8\u1270\u121b\u122a\u12ce\u127d \u12cd\u1324\u1275\u1363 \u1260\u122a\u130d\u1235\u1275\u122b\u122d \u12a0\u1233\u1223\u122d\u1363 \u1260\u1218\u121d\u1205\u122b\u1295 \u12a5\u1293 \u1260\u12a0\u1235\u1270\u12f3\u12f3\u122a\u12ce\u127d \u1218\u12ab\u12ab\u120d \u1245\u120b\u1230\u1274 \u12a0\u1233\u1223\u122d \u1260\u1218\u134d\u1320\u122d \u12e8\u1273\u122b\u121b \u1235\u122b\u1275\u129d \u12e8\u121a\u1230\u122b \u12b6\u122b\u121a \u1235\u122b\u1275\u129d \u1290\u12cd\u1362",
     student: "\u1270\u121b\u122a",
     staff: "\u1220\u122b\u1270\u129b / \u1218\u121d\u1205\u122d",
     studentId: "\u12e8\u1270\u121b\u122a \u1218\u1273\u12c8\u1242\u12eb (Student ID)",
@@ -73,7 +79,13 @@ const TEXT = {
     campusSub: "Campus Photos & Descriptions",
     intro: "Injibara University is structured with a green campus, spacious academic blocks, library, laboratories, student dormitories, and a peaceful learning environment.",
     galleryHeader: "Campus Photos & Descriptions",
-    aboutDesc: "Injibara University is a higher education institution located in Injibara, Awi Zone, Amhara Region, Ethiopia.",
+    aboutDesc: "Injibara University is a comprehensive public higher education institution in Injibara, Awi Zone, Amhara Region, Ethiopia, dedicated to quality teaching, research, and digital student services.",
+    visionTitle: "Vision",
+    visionText: "To be a leading and competitive university in teaching, research, and community engagement in Ethiopia and across Africa.",
+    missionTitle: "Mission",
+    missionText: "To produce competent, ethical, and innovative graduates through quality education, problem-solving research, and community service.",
+    hubTitle: "Ethio Uni Hub Platform",
+    hubText: "Ethio Uni Hub streamlines academic workflows, grades, registrar operations, and collaboration across students, instructors, department heads, deans, and administrators.",
     student: "Student",
     staff: "Staff / Teacher",
     studentId: "Student ID",
@@ -156,6 +168,29 @@ function getInitialStaff() {
   } catch { return null; }
 }
 
+async function postAuthWithRetry(endpoints, payload) {
+  let lastNetworkErr = null;
+  for (const url of endpoints) {
+    try {
+      const res = await apiFetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        return { ok: true, data, status: res.status };
+      }
+      if (res.status !== 404 && res.status !== 502 && res.status !== 503) {
+        return { ok: false, data, status: res.status };
+      }
+    } catch (err) {
+      lastNetworkErr = err;
+    }
+  }
+  return { ok: false, networkError: true, err: lastNetworkErr, data: {} };
+}
+
 function App() {
   const [lang, setLang] = useState("am");
   const t = TEXT[lang] === TEXT.en ? TEXT.en : TEXT.am;
@@ -193,9 +228,18 @@ function App() {
         apiFetch("/api/staff/authorities").catch(() => null),
         apiFetch("/api/staff/students").catch(() => null)
       ]);
-      if (cRes) setCourses(Array.isArray(cRes.courses) ? cRes.courses : Array.isArray(cRes) ? cRes : []);
-      if (aRes) setAccounts(Array.isArray(aRes.accounts) ? aRes.accounts : Array.isArray(aRes) ? aRes : []);
-      if (sRes) setFreshmen(Array.isArray(sRes.students) ? sRes.students : Array.isArray(sRes) ? sRes : []);
+      if (cRes && cRes.ok) {
+        const d = await cRes.json().catch(() => ({}));
+        setCourses(Array.isArray(d.courses) ? d.courses : Array.isArray(d) ? d : []);
+      }
+      if (aRes && aRes.ok) {
+        const d = await aRes.json().catch(() => ({}));
+        setAccounts(Array.isArray(d.accounts) ? d.accounts : Array.isArray(d) ? d : []);
+      }
+      if (sRes && sRes.ok) {
+        const d = await sRes.json().catch(() => ({}));
+        setFreshmen(Array.isArray(d.students) ? d.students : Array.isArray(d) ? d : []);
+      }
     } catch {}
   }, []);
 
@@ -279,19 +323,23 @@ function App() {
     setStudentErr("");
     setStudentLoading(true);
     try {
-      const res = await apiFetch("/api/auth/student/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const result = await postAuthWithRetry(
+        ["/api/auth/student/login", "/api/student/login", "/auth/student/login"],
+        {
           institution_student_id: studentIdInput.trim(),
+          student_id: studentIdInput.trim(),
           password: studentPassInput.trim()
-        })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setStudentErr(data.error || data.message || t.loginFailed);
+        }
+      );
+      if (!result.ok) {
+        setStudentErr(
+          result.data?.error ||
+            result.data?.message ||
+            (result.networkError ? t.netErr : t.loginFailed)
+        );
         return;
       }
+      const data = result.data || {};
       if (data.token) {
         safeSetStorage("ethio_uni_token", data.token);
         safeSetStorage("inu_token", data.token);
@@ -300,7 +348,7 @@ function App() {
       const userObj = {
         institution_student_id:
           data.student?.institution_student_id || data.user?.institution_student_id || studentIdInput.trim(),
-        full_name: data.student?.full_name || data.user?.full_name || "Student",
+        full_name: data.student?.full_name || data.user?.full_name || studentIdInput.trim() || "Student",
         role: "student"
       };
       safeSetStorage("ethio_uni_student", JSON.stringify(userObj));
@@ -320,20 +368,24 @@ function App() {
     setStaffErr("");
     setStaffLoading(true);
     try {
-      const res = await apiFetch("/api/auth/staff/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const result = await postAuthWithRetry(
+        ["/api/auth/staff/login", "/api/staff/login", "/auth/staff/login"],
+        {
           staff_code: staffCodeInput.trim(),
+          username: staffCodeInput.trim(),
           password: staffPassInput.trim(),
           role: staffRoleInput
-        })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setStaffErr(data.error || data.message || t.loginFailed);
+        }
+      );
+      if (!result.ok) {
+        setStaffErr(
+          result.data?.error ||
+            result.data?.message ||
+            (result.networkError ? t.netErr : t.loginFailed)
+        );
         return;
       }
+      const data = result.data || {};
       if (data.token) {
         safeSetStorage("ethio_uni_token", data.token);
         safeSetStorage("inu_token", data.token);
@@ -343,7 +395,7 @@ function App() {
       const resolvedRole = normalizeRole(rawStaff.role || rawStaff.user_role || staffRoleInput || "staff");
       const staffObj = {
         staff_code: rawStaff.staff_code || staffCodeInput.trim(),
-        full_name: rawStaff.full_name || "Staff Member",
+        full_name: rawStaff.full_name || staffCodeInput.trim() || "Staff Member",
         role: resolvedRole
       };
       safeSetStorage("ethio_uni_staff", JSON.stringify(staffObj));
@@ -645,11 +697,33 @@ function App() {
       )}
 
       {activePage === "about" && (
-        <main style={{ maxWidth: 1080, margin: "0 auto", padding: "32px 20px" }}>
-          <section style={cardStyle}>
-            <h2 style={cardTitleStyle}>{t.about}</h2>
-            <p style={{ color: "#e2e8f0", lineHeight: 1.7 }}>{t.aboutDesc}</p>
+        <main style={{ maxWidth: 1080, margin: "0 auto", padding: "32px 20px", display: "grid", gap: 18 }}>
+          <section
+            style={{
+              ...cardStyle,
+              background: "linear-gradient(135deg, rgba(6,78,59,0.95), rgba(15,23,42,0.96))",
+              border: "1px solid rgba(52,211,153,0.35)"
+            }}
+          >
+            <h2 style={cardTitleStyle}>{t.about} ? {t.uniName}</h2>
+            <p style={{ color: "#ecfdf5", lineHeight: 1.8, margin: 0, fontSize: 15 }}>{t.aboutDesc}</p>
           </section>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16 }}>
+            <section style={cardStyle}>
+              <h3 style={{ color: "#38bdf8", marginTop: 0, marginBottom: 8 }}>{t.visionTitle}</h3>
+              <p style={{ color: "#e2e8f0", lineHeight: 1.7, margin: 0 }}>{t.visionText}</p>
+            </section>
+            <section style={cardStyle}>
+              <h3 style={{ color: "#34d399", marginTop: 0, marginBottom: 8 }}>{t.missionTitle}</h3>
+              <p style={{ color: "#e2e8f0", lineHeight: 1.7, margin: 0 }}>{t.missionText}</p>
+            </section>
+            <section style={cardStyle}>
+              <h3 style={{ color: "#facc15", marginTop: 0, marginBottom: 8 }}>{t.hubTitle}</h3>
+              <p style={{ color: "#e2e8f0", lineHeight: 1.7, margin: 0 }}>{t.hubText}</p>
+            </section>
+          </div>
+
           {renderRoleDashboard()}
         </main>
       )}
