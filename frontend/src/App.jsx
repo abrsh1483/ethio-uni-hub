@@ -14,13 +14,13 @@ const API_BASE = ENV_ORIGIN
   : "https://ethio-uni-hub.onrender.com/api";
 
 const COLLEGES = [
-  "?????? ???? ???? ???? ?? ???? ??? (College of Agriculture, Food, Climate and Science)",
-  "????? ?? ?????? ??? (College of Business and Economics)",
-  "?????? ?? ??? ??? ??? (College of Education and Behavioural Studies)",
-  "???????? ?? ????? ??? (College of Engineering and Technology)",
-  "?????? ???? ?? ?????? ??? (College of Social Sciences and Humanities)",
-  "????? ?? ??? ???? ??? (College of Natural and Computational Sciences)",
-  "??? ???? ??? (College of Health Sciences)"
+  `${String.fromCharCode(63,63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,32,63,63,63,63,32,63,63,32,63,63,63,63,32,63,63,63)} (College of Agriculture, Food, Climate and Science)`,
+  `${String.fromCharCode(63,63,63,63,63,32,63,63,32,63,63,63,63,63,63,32,63,63,63)} (College of Business and Economics)`,
+  `${String.fromCharCode(63,63,63,63,63,63,32,63,63,32,63,63,63,32,63,63,63,32,63,63,63)} (College of Education and Behavioural Studies)`,
+  `${String.fromCharCode(63,63,63,63,63,63,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63)} (College of Engineering and Technology)`,
+  `${String.fromCharCode(63,63,63,63,63,63,32,63,63,63,63,32,63,63,32,63,63,63,63,63,63,32,63,63,63)} (College of Social Sciences and Humanities)`,
+  `${String.fromCharCode(63,63,63,63,63,32,63,63,32,63,63,63,32,63,63,63,63,32,63,63,63)} (College of Natural and Computational Sciences)`,
+  `${String.fromCharCode(63,63,63,32,63,63,63,63,32,63,63,63)} (College of Health Sciences)`
 ];
 
 const CAMPUS_GALLERY = [
@@ -28,61 +28,61 @@ const CAMPUS_GALLERY = [
     src: "/311617502_408638004785495_1109849706797077543_n-1.jpg",
     fallback: "/Student Life 2.jpg",
     alt: "Injibara University Main Campus View",
-    title: "??? ?? ?? ????? ???",
-    description: "?????? ?????? ?? ?? ??? ????? ????? ???? ?????? ??????? ?????? ????? ????? ?? ????? ?????? ????? ??? ????? ???"
+    title: String.fromCharCode(63,63,63,32,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63),
+    description: String.fromCharCode(63,63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,32,63,63,32,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,32,63,63,63,63,63,32,63,63,63)
   },
   {
     src: "/download.jpg",
     fallback: "/maxresdefault.jpg",
     alt: "Injibara University Campus Plaza and Buildings",
-    title: "????? ????? ?? ?????/???? ?????",
-    description: "???? ??? ????? ?????? ????? ?????? ??? ??????? ????? ?? ?? ??? ???? ??????? ???? ???? ????? ?????? ??????"
+    title: String.fromCharCode(63,63,63,63,63,32,63,63,63,63,63,32,63,63,32,63,63,63,63,63,47,63,63,63,63,32,63,63,63,63,63),
+    description: String.fromCharCode(63,63,63,63,32,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,32,63,63,63,63,63,63,63,32,63,63,63,63,63,32,63,63,32,63,63,32,63,63,63,32,63,63,63,63,32,63,63,63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,63,63)
   },
   {
     src: "/maxresdefault.jpg",
     fallback: "/photo_2.jpg",
     alt: "Injibara University Academic Blocks",
-    title: "?????? ????? ?? ????? ????",
-    description: "????? ???? ?????? ???? ????? ?? ????? ???? ?????? ??? ???? ???? ?? ?? ?????? ???? ??????"
+    title: String.fromCharCode(63,63,63,63,63,63,32,63,63,63,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63,63),
+    description: String.fromCharCode(63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,32,63,63,63,63,32,63,63,63,63,32,63,63,32,63,63,32,63,63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,63,63)
   },
   {
     src: "/photo_2.jpg",
     fallback: "/311617502_408638004785495_1109849706797077543_n-1.jpg",
     alt: "Injibara University Gate and Campus Architecture",
-    title: "??? ???? ?? ?? ????? ???????",
-    description: "?????? ?????? ????? ?? ?? ????? ????? ????? ???? ?? ????? ???????? ?? ??? ????? ????"
+    title: String.fromCharCode(63,63,63,32,63,63,63,63,32,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63,63),
+    description: String.fromCharCode(63,63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,63,32,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63,63,63,32,63,63,32,63,63,63,32,63,63,63,63,63,32,63,63,63,63)
   }
 ];
 
 const ROLE_META = {
   student: {
-    label: "STUDENT (???)",
-    desc: "???? ???? ??? ?? ??? ?????? ??????",
+    label: `STUDENT (${String.fromCharCode(63,63,63)})`,
+    desc: String.fromCharCode(63,63,63,63,32,63,63,63,63,32,63,63,63,32,63,63,32,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,63,63),
     accent: "#0284c7"
   },
   teacher: {
-    label: "TEACHER (????)",
-    desc: "????? ??? ?? ??????? ????? ??????",
+    label: `TEACHER (${String.fromCharCode(63,63,63,63)})`,
+    desc: String.fromCharCode(63,63,63,63,63,32,63,63,63,32,63,63,32,63,63,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63),
     accent: "#16a34a"
   },
   head: {
-    label: "DEPARTMENT HEAD (???????? ???)",
-    desc: "???????? ???? ?? ?????? ????? ?????",
+    label: `DEPARTMENT HEAD (${String.fromCharCode(63,63,63,63,63,63,63,63,32,63,63,63)})`,
+    desc: String.fromCharCode(63,63,63,63,63,63,63,63,32,63,63,63,63,32,63,63,32,63,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63),
     accent: "#9333ea"
   },
   dean: {
-    label: "DEAN (??)",
-    desc: "???? ????? ?????? ?? ???? ?????",
+    label: `DEAN (${String.fromCharCode(63,63)})`,
+    desc: String.fromCharCode(63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,32,63,63,63,63,32,63,63,63,63,63),
     accent: "#d97706"
   },
   staff: {
-    label: "STAFF / REGISTRAR (?????? / ????)",
-    desc: "???? ???? ???? ?? ????? ???????",
+    label: `STAFF / REGISTRAR (${String.fromCharCode(63,63,63,63,63,63,32,47,32,63,63,63,63)})`,
+    desc: String.fromCharCode(63,63,63,63,32,63,63,63,63,32,63,63,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63,63),
     accent: "#0d9488"
   },
   admin: {
-    label: "ADMIN (??????)",
-    desc: "????? ????? ?? ????? ???????",
+    label: `ADMIN (${String.fromCharCode(63,63,63,63,63,63)})`,
+    desc: String.fromCharCode(63,63,63,63,63,32,63,63,63,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63,63),
     accent: "#dc2626"
   }
 };
@@ -305,7 +305,7 @@ function App() {
         setStudentErr(
           data.error ||
             data.message ||
-            `???? ?????? (${res.status})`
+            `${String.fromCharCode(63,63,63,63,32,63,63,63,63,63,63)} (${res.status})`
         );
         return;
       }
@@ -332,7 +332,7 @@ function App() {
       setStudentUser(userObj);
       setActivePage("dashboard");
     } catch {
-      setStudentErr("?????? ??? ?????? ???? ????? ?????");
+      setStudentErr(String.fromCharCode(63,63,63,63,63,63,32,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63));
     } finally {
       setStudentLoading(false);
     }
@@ -354,7 +354,7 @@ function App() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setStaffErr(data.error || data.message || "????? ???? ???????");
+        setStaffErr(data.error || data.message || String.fromCharCode(63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,63,63,63));
         return;
       }
       if (data.token) {
@@ -377,7 +377,7 @@ function App() {
       setStaffUser(staffObj);
       setActivePage("dashboard");
     } catch {
-      setStaffErr("?????? ??? ?????? ???? ????? ?????");
+      setStaffErr(String.fromCharCode(63,63,63,63,63,63,32,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63));
     } finally {
       setStaffLoading(false);
     }
@@ -620,10 +620,10 @@ function App() {
           )}
           <div>
             <div style={{ fontWeight: 700, fontSize: 16, color: "#fff" }}>
-              ????? ?????? (Injibara University)
+              {String.fromCharCode(63,63,63,63,63,32,63,63,63,63,63,63)} (Injibara University)
             </div>
             <div style={{ fontSize: 12, color: "#94a3b8" }}>
-              Explore Your Potential! • ????? ????!
+              Explore Your Potential! ? {String.fromCharCode(63,63,63,63,63,32,63,63,63,63,33)}
             </div>
           </div>
         </div>
@@ -649,14 +649,14 @@ function App() {
             onClick={() => setActivePage("home")}
             style={navBtnStyle(activePage === "home")}
           >
-            ??? (Home)
+            {String.fromCharCode(63,63,63)} (Home)
           </button>
           <button
             type="button"
             onClick={() => setActivePage("about")}
             style={navBtnStyle(activePage === "about")}
           >
-            ?? ??????? (About)
+            {String.fromCharCode(63,63,32,63,63,63,63,63,63,63)} (About)
           </button>
 
           {!studentUser && !staffUser ? (
@@ -665,7 +665,7 @@ function App() {
               onClick={() => openLoginPage("student")}
               style={navBtnStyle(activePage === "login", "#0284c7")}
             >
-              ???? (Login)
+              {String.fromCharCode(63,63,63,63)} (Login)
             </button>
           ) : (
             <>
@@ -674,7 +674,7 @@ function App() {
                 onClick={() => setActivePage("dashboard")}
                 style={navBtnStyle(activePage === "dashboard", "#16a34a")}
               >
-                ????? (Dashboard)
+                {String.fromCharCode(63,63,63,63,63)} (Dashboard)
               </button>
               <button
                 type="button"
@@ -689,7 +689,7 @@ function App() {
                   cursor: "pointer"
                 }}
               >
-                ?? (Logout)
+                {String.fromCharCode(63,63)} (Logout)
               </button>
             </>
           )}
@@ -743,16 +743,16 @@ function App() {
                   INJIBARA UNIVERSITY
                 </div>
                 <div style={{ fontSize: 17, fontWeight: 800, color: "#fde047", marginTop: 4 }}>
-                  ????? ??????
+                  {String.fromCharCode(63,63,63,63,63,32,63,63,63,63,63,63)}
                 </div>
                 <div style={{ color: "#d1fae5", fontSize: 13.5, marginTop: 4, fontWeight: 600 }}>
-                  Explore Your Creative Potentials! • ????? ???? ?? ????
+                  Explore Your Creative Potentials! ? {String.fromCharCode(63,63,63,63,63,32,63,63,63,63,32,63,63,32,63,63,63,63)}
                 </div>
               </div>
             </div>
 
             <p style={{ color: "#ecfdf5", lineHeight: 1.75, margin: "14px 0 0", fontSize: "clamp(13.5px, 1.8vw, 15px)" }}>
-              ????? ?????? ?????? ??? ??? ????? ????? (Blocks)? ??????? ??? ????? ?????? ???? ?? ????? ???? ????? ??? ????? ????? ????? ??? ??? ??? ??? ??????? ????? ?? ???? ?? ?? ???? ??? ???? ??????
+              {String.fromCharCode(63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,32,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,32,40,66,108,111,99,107,115,41,63,32,63,63,63,63,63,63,63,32,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,63,32,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,32,63,63,63,32,63,63,63,32,63,63,63,32,63,63,63,63,63,63,63,32,63,63,63,63,63,32,63,63,32,63,63,63,63,32,63,63,32,63,63,32,63,63,63,63,32,63,63,63,32,63,63,63,63,32,63,63,63,63,63,63)}
             </p>
           </section>
 
@@ -766,7 +766,7 @@ function App() {
             }}
           >
             <div style={{ fontSize: 16, fontWeight: 800, color: "#fde047", marginBottom: 16 }}>
-              ????? ???? ?? ???? (Campus Photos & Descriptions)
+              {String.fromCharCode(63,63,63,63,63,32,63,63,63,63,32,63,63,32,63,63,63,63,32,40,67,97,109,112,117,115,32,80,104,111,116,111,115,32,38,32,68,101,115,99,114,105,112,116,105,111,110,115,41)}
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
@@ -820,9 +820,9 @@ function App() {
       {activePage === "about" && (
         <main style={{ maxWidth: 1080, margin: "0 auto", padding: "32px 20px" }}>
           <section style={cardStyle}>
-            <h2 style={cardTitleStyle}>?? ????? ?????? (About Injibara University)</h2>
+            <h2 style={cardTitleStyle}>{String.fromCharCode(63,63,32,63,63,63,63,63,32,63,63,63,63,63,63)} (About Injibara University)</h2>
             <p style={{ color: "#e2e8f0", lineHeight: 1.7 }}>
-              ????? ?????? ???? ???? ?? ????? ??????? ????? ??? ???? ????? ????? ??? ???
+              {String.fromCharCode(63,63,63,63,63,32,63,63,63,63,63,63,32,63,63,63,63,32,63,63,63,63,32,63,63,32,63,63,63,63,63,32,63,63,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,32,63,63,63,63,32,63,63,63,63,63,32,63,63,63,63,63,32,63,63,63,32,63,63,63)}
             </p>
             <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
               {COLLEGES.map((col, i) => (
@@ -837,28 +837,28 @@ function App() {
       {activePage === "login" && (
         <main style={{ maxWidth: 520, margin: "32px auto", padding: "0 16px" }}>
           <section style={cardStyle}>
-            <h2 style={cardTitleStyle}>???? (Login)</h2>
+            <h2 style={cardTitleStyle}>{String.fromCharCode(63,63,63,63)} (Login)</h2>
             <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
               <button
                 type="button"
                 onClick={() => setLoginTab("student")}
                 style={navBtnStyle(loginTab === "student", "#0284c7")}
               >
-                ??? (Student)
+                {String.fromCharCode(63,63,63)} (Student)
               </button>
               <button
                 type="button"
                 onClick={() => setLoginTab("staff")}
                 style={navBtnStyle(loginTab === "staff", "#16a34a")}
               >
-                ???? / ???? (Staff)
+                {String.fromCharCode(63,63,63,63,32,47,32,63,63,63,63)} (Staff)
               </button>
             </div>
 
             {loginTab === "student" ? (
               <form onSubmit={handleStudentLogin} style={{ display: "grid", gap: 12 }}>
                 <div>
-                  <label style={glowLabelStyle}>???? ????? (Student ID)</label>
+                  <label style={glowLabelStyle}>{String.fromCharCode(63,63,63,63,32,63,63,63,63,63,32,40,83,116,117,100,101,110,116,32,73,68,41)}</label>
                   <input
                     type="text"
                     value={studentIdInput}
@@ -868,7 +868,7 @@ function App() {
                   />
                 </div>
                 <div>
-                  <label style={glowLabelStyle}>???? ?? (Password)</label>
+                  <label style={glowLabelStyle}>{String.fromCharCode(63,63,63,63,32,63,63,32,40,80,97,115,115,119,111,114,100,41)}</label>
                   <input
                     type="password"
                     value={studentPassInput}
@@ -891,13 +891,13 @@ function App() {
                     cursor: "pointer"
                   }}
                 >
-                  {studentLoading ? "????? ??..." : "?? (Login)"}
+                  {studentLoading ? String.fromCharCode(63,63,63,63,63,32,63,63,46,46,46) : `${String.fromCharCode(63,63)} (Login)`}
                 </button>
               </form>
             ) : (
               <form onSubmit={handleStaffLogin} style={{ display: "grid", gap: 12 }}>
                 <div>
-                  <label style={glowLabelStyle}>?? (Role)</label>
+                  <label style={glowLabelStyle}>{String.fromCharCode(63,63,32,40,82,111,108,101,41)}</label>
                   <select
                     value={staffRoleInput}
                     onChange={(e) => setStaffRoleInput(e.target.value)}
@@ -911,7 +911,7 @@ function App() {
                   </select>
                 </div>
                 <div>
-                  <label style={glowLabelStyle}>????? ?? (Staff Code)</label>
+                  <label style={glowLabelStyle}>{String.fromCharCode(63,63,63,63,63,32,63,63,32,40,83,116,97,102,102,32,67,111,100,101,41)}</label>
                   <input
                     type="text"
                     value={staffCodeInput}
@@ -921,7 +921,7 @@ function App() {
                   />
                 </div>
                 <div>
-                  <label style={glowLabelStyle}>???? ?? (Password)</label>
+                  <label style={glowLabelStyle}>{String.fromCharCode(63,63,63,63,32,63,63,32,40,80,97,115,115,119,111,114,100,41)}</label>
                   <input
                     type="password"
                     value={staffPassInput}
@@ -944,7 +944,7 @@ function App() {
                     cursor: "pointer"
                   }}
                 >
-                  {staffLoading ? "????? ??..." : "?? (Login)"}
+                  {studentLoading ? String.fromCharCode(63,63,63,63,63,32,63,63,46,46,46) : `${String.fromCharCode(63,63)} (Login)`}
                 </button>
               </form>
             )}
