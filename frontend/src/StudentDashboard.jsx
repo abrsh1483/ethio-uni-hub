@@ -17,6 +17,70 @@ export default function StudentDashboard({
   onOpenRegistrarForm,
   lang = "am",
 }) {
+
+  const [regPhoto, setRegPhoto] = React.useState("");
+  const [regSubmitted, setRegSubmitted] = React.useState(false);
+  const [regForm, setRegForm] = React.useState({
+    fullName: (user && (user.full_name || user.name)) || "",
+    identityNo: (user && (user.institution_student_id || user.student_id)) || "",
+    sex: "Male",
+    nationality: "Ethiopian",
+    dobDay: "",
+    dobMonth: "",
+    dobYear: "",
+    motherFullName: "",
+    region: "Amhara",
+    zone: "",
+    woreda: "",
+    kebele: "",
+    cityTown: "Injibara",
+    houseNo: "",
+    phoneNo: "",
+    poBox: "",
+    preparatorySchool: "",
+    prepCompletedDate: "",
+    collegeFaculty: "Engineering and Technology",
+    department: (user && user.department) || "Information Technology",
+    entranceYear: "",
+    studyYear: (user && user.year) || "2",
+    semester: (user && user.semester) || "1",
+    academicYear: "2026/2027",
+    classification: "Regular",
+    program: "Degree",
+    servicePaymentMode: "In kind",
+    serviceChoice: "Food and Boarding",
+    advisorName: "",
+    courses: [
+      { title: "", code: "", cp: "", lec: "", lab: "", tut: "", hs: "", category: "Major Course", option: "Compulsory" }
+    ]
+  });
+
+  const handleRegPhotoChange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => setRegPhoto(String(reader.result || ""));
+    reader.readAsDataURL(file);
+  };
+
+  const updateRegCourse = (idx, field, val) => {
+    setRegForm((prev) => {
+      const next = [...prev.courses];
+      next[idx] = { ...next[idx], [field]: val };
+      return { ...prev, courses: next };
+    });
+  };
+
+  const addRegCourseRow = () => {
+    setRegForm((prev) => ({
+      ...prev,
+      courses: [
+        ...prev.courses,
+        { title: "", code: "", cp: "", lec: "", lab: "", tut: "", hs: "", category: "Major Course", option: "Compulsory" }
+      ]
+    }));
+  };
+
   const isAm = lang === "am";
 
   const [tab, setTab] = useState("courses");
