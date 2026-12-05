@@ -192,35 +192,7 @@ const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const fCount = countFGrades(resultsData?.results || []);
   const hasThreeOrMoreF = fCount >= 3;
 
-  async function registerCourse(courseId) {
-    setMsg("");
-    setErr("");
-    if (isYear1Sem1) {
-      setErr(
-        isAm
-          ? "የ1ኛ ዓመት 1ኛ ሴሚስተር ተማሪዎች በዚህ ቅጽ መመዝገብ አይችሉም።"
-          : "Year 1 Semester 1 students cannot register through this form."
-      );
-      return;
-    }
-    if (hasThreeOrMoreF) {
-      setErr(
-        isAm
-          ? `3 ወይም ከዚያ በላይ 'F' ውጤት (${fCount} 'F') ስላለዎት መመዝገብ አይችሉም።`
-          : `Registration is blocked due to 3 or more 'F' grades (${fCount} 'F').`
-      );
-      return;
-    }
-    try {
-        method: "POST",
-        body: JSON.stringify({ course_id: courseId }),
-      });
-      setMsg(res.message || (isAm ? "ምዝገባ ተሳክቷል።" : "Registration submitted."));
-      await loadAll();
-    } catch (e) {
-      setErr(e.message || (isAm ? "ምዝገባ አልተሳካም።" : "Registration failed."));
-    }
-  }
+  
 
   async function startExam(examId) {
     setMsg("");
@@ -314,10 +286,18 @@ const [moreMenuOpen, setMoreMenuOpen] = useState(false);
       </header>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 18 }}>
-        
+        <button type="button" onClick={() => setTab("courses")} style={tabBtn(tab === "courses")}>
+          {isAm ? "የኮርስ ምዝገባ" : "Course Registration"}
+        </button>
 
 <div className="d-flex flex-wrap gap-2 mb-3">
-  
+  <button
+    type="button"
+    className={`btn btn-sm $`}
+    onClick={() => setTab((prev) => (prev === "courses" ? "" : "courses"))}
+  >
+    {isAm ? "??ፎቶ አስግባ" : "Course Registration"}
+  </button>
   <button
     type="button"
     className={`btn btn-sm ${tab === "results" ? "btn-info fw-semibold" : "btn-outline-info"}`}
