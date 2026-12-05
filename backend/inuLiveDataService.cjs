@@ -1,3 +1,4 @@
+
 const cheerio = (() => {
   try {
     return require("cheerio");
@@ -15,7 +16,7 @@ function stripHtml(html) {
     .replace(/&amp;/gi, "&")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
-    .replace(/&#39;/g, "'")
+    .replace(/&#39;/gi, "'")
     .replace(/&quot;/gi, '"')
     .replace(/\s+/g, " ")
     .trim();
@@ -27,13 +28,13 @@ function getDataCenterBaseUrl() {
   const gradeUrl = String(process.env.INU_GRADE_ENDPOINT_URL || "http://172.16.2.3/My-Grade").trim();
   try {
     const parsed = new URL(gradeUrl);
-    return `${parsed.protocol}//${parsed.host}`;
+    return parsed.protocol + "//" + parsed.host;
   } catch {
     return "http://172.16.2.3";
   }
 }
 
-async function fetchInuWebsiteSnapshot(queryText = "") {
+async function fetchInuWebsiteSnapshot() {
   const targetUrls = [
     "https://www.inu.edu.et/",
     "https://www.inu.edu.et/news",
@@ -47,7 +48,7 @@ async function fetchInuWebsiteSnapshot(queryText = "") {
         headers: {
           "User-Agent": "Mozilla/5.0 (compatible; EthioUniHubBot/1.0; +https://www.inu.edu.et)",
         },
-        signal: AbortSignal.timeout(9000),
+        signal: AbortSignal.timeout(8000),
       });
       if (!res.ok) continue;
       const html = await res.text();
@@ -63,13 +64,13 @@ async function fetchInuWebsiteSnapshot(queryText = "") {
             items.push(t);
           }
         });
-        snippet = [title ? `Page: ${title}` : "", ...items.slice(0, 8)].filter(Boolean).join(" | ");
+        snippet = [title ? "Page: " + title : "", ...items.slice(0, 8)].filter(Boolean).join(" | ");
       } else {
         snippet = stripHtml(html).slice(0, 900);
       }
 
       if (snippet) {
-        collected.push(`[${url}] ${snippet.slice(0, 750)}`);
+        collected.push("[" + url + "] " + snippet.slice(0, 750));
       }
       if (collected.length >= 2) break;
     } catch {}
@@ -78,9 +79,20 @@ async function fetchInuWebsiteSnapshot(queryText = "") {
   return collected.join("\n");
 }
 
+function collectLinesMatching(lines, keywords) {
+  const out = [];
+  for (const line of lines) {
+    const low = line.toLowerCase();
+    if (keywords.some((k) => low.includes(k))) {
+      out.push(line.slice(0, 140));
+    }
+  }
+  return [...new Set(out)];
+}
+
 async function queryGoogleAndInuLive(queryText, nowEat) {
   const q = String(queryText || "").trim();
-  const websiteContext = await fetchInuWebsiteSnapshot(q);
+  const websiteContext = await fetchInuWebsiteSnapshot();
   const geminiKey = String(process.env.GEMINI_API_KEY || "").trim();
 
   if (geminiKey) {
@@ -91,13 +103,16 @@ async function queryGoogleAndInuLive(queryText, nowEat) {
         "Use live Google Search and the provided INU website snapshot to answer accurately and up to date.",
         "Support English and Amharic, and gracefully handle typos (e.g., 'librar' -> library, 'whre' -> where, 'inu' -> Injibara University, 'schedul' -> schedule).",
         "If asked about personal grades, registration date, or midterm/final exam schedule, explain how INU Data Center / /My-Grade provides personal records.",
-        `Current Date & Time (EAT): ${nowEat}`,
-        websiteContext ? `INU Website Live Snapshot:\n${websiteContext}` : "INU Website Snapshot: unavailable or timed out.",
-        `Student Question: ${q}`,
+        "Current Date & Time (EAT): " + nowEat,
+        websiteContext ? "INU Website Live Snapshot:\n" + websiteContext : "INU Website Snapshot: unavailable or timed out.",
+        "Student Question: " + q,
       ].join("\n\n");
 
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+        "https://generativelanguage.googleapis.com/v1beta/models/" +
+          encodeURIComponent(model) +
+          ":generateContent?key=" +
+          encodeURIComponent(geminiKey),
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -117,7 +132,7 @@ async function queryGoogleAndInuLive(queryText, nowEat) {
             .join("")
             .trim() || "";
         if (text) {
-          return `${text}\n\nDate & Time (EAT): ${nowEat}`;
+          return text + "\n\nDate & Time (EAT): " + nowEat;
         }
       }
     } catch {}
@@ -127,22 +142,23 @@ async function queryGoogleAndInuLive(queryText, nowEat) {
     return [
       "Live INU Website Info (https://www.inu.edu.et):",
       websiteContext,
-      `Date & Time (EAT): ${nowEat}`,
+      "Date & Time (EAT): " + nowEat,
     ].join("\n\n");
   }
 
   return [
     "Injibara University (INU) Live Assistant",
-    `Query: ${q}`,
+    "Query: " + q,
     "- Official Website: https://www.inu.edu.et",
     "- Personal Data / Grade / Registration Date / Mid & Final Schedule: Use /grade or 'My Grade' connected to INU Data Center.",
-    `Date & Time (EAT): ${nowEat}`,
+    "Date & Time (EAT): " + nowEat,
   ].join("\n");
 }
 
 function parseTablesAndRecords(html, studentId) {
   const text = stripHtml(html);
   const rows = [];
+  const lines = text.split(/(?<=[.!?])\s+|\s{2,}/).map((s) => s.trim()).filter(Boolean);
 
   if (cheerio) {
     const $ = cheerio.load(html);
@@ -158,32 +174,12 @@ function parseTablesAndRecords(html, studentId) {
     });
   }
 
-  const registrationMatches = text.match(
-    /(?:registrations*date|registereds*on|dates*ofs*registration|academics*year|semester)[^.:
-]{0,80}/gi
-  ) || [];
-
-  const midtermMatches = text.match(
-    /(?:mid[s-]*term|midterm)[^.
-]{0,120}/gi
-  ) || [];
-
-  const finalMatches = text.match(
-    /(?:finals*exam|finals*schedule|final)[^.
-]{0,120}/gi
-  ) || [];
-
-  const personalLines = text.match(
-    /(?:students*name|fulls*name|students*id|ids*no|college|department|program|year|section|status|cgpa|sgpa)[^.
-]{0,90}/gi
-  ) || [];
-
   return {
     studentId,
-    personalSummary: [...new Set(personalLines)].slice(0, 8),
-    registrationSummary: [...new Set(registrationMatches)].slice(0, 5),
-    midtermSummary: [...new Set(midtermMatches)].slice(0, 6),
-    finalSummary: [...new Set(finalMatches)].slice(0, 6),
+    personalSummary: collectLinesMatching(lines, ["student name", "full name", "student id", "college", "department", "program", "year", "section", "cgpa", "sgpa"]).slice(0, 8),
+    registrationSummary: collectLinesMatching(lines, ["registration date", "registered on", "registration", "academic year", "semester"]).slice(0, 6),
+    midtermSummary: collectLinesMatching(lines, ["midterm", "mid-term", "mid term"]).slice(0, 6),
+    finalSummary: collectLinesMatching(lines, ["final exam", "final schedule", "final"]).slice(0, 6),
     tableRows: rows.slice(0, 25),
     rawExcerpt: text.slice(0, 1200),
   };
@@ -191,18 +187,18 @@ function parseTablesAndRecords(html, studentId) {
 
 async function fetchInuDataCenterRecords({ username, password, nowEat }) {
   const baseUrl = getDataCenterBaseUrl();
-  const gradeUrl = String(process.env.INU_GRADE_ENDPOINT_URL || `${baseUrl}/My-Grade`).trim();
-  const candidatePaths = [
-    gradeUrl,
-    `${baseUrl}/My-Grade`,
-    `${baseUrl}/Registration`,
-    `${baseUrl}/Exam-Schedule`,
-    `${baseUrl}/Schedule`,
-    `${baseUrl}/Profile`,
-    `${baseUrl}/Student`,
+  const gradeUrl = String(process.env.INU_GRADE_ENDPOINT_URL || baseUrl + "/My-Grade").trim();
+  const uniqueUrls = [
+    ...new Set([
+      gradeUrl,
+      baseUrl + "/My-Grade",
+      baseUrl + "/Registration",
+      baseUrl + "/Exam-Schedule",
+      baseUrl + "/Schedule",
+      baseUrl + "/Profile",
+      baseUrl + "/Student",
+    ]),
   ];
-
-  const uniqueUrls = [...new Set(candidatePaths)];
   const cookies = [];
   const findings = [];
   const errors = [];
@@ -214,7 +210,7 @@ async function fetchInuDataCenterRecords({ username, password, nowEat }) {
         Accept: "text/html,application/xhtml+xml,application/json",
       };
       if (username && password) {
-        headers.Authorization = "Basic " + Buffer.from(`${username}:${password}`).toString("base64");
+        headers.Authorization = "Basic " + Buffer.from(username + ":" + password).toString("base64");
       }
       if (cookies.length > 0) {
         headers.Cookie = cookies.join("; ");
@@ -224,7 +220,7 @@ async function fetchInuDataCenterRecords({ username, password, nowEat }) {
         method: "GET",
         headers,
         redirect: "follow",
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(9000),
       });
 
       const setCookie = res.headers.get("set-cookie");
@@ -249,25 +245,25 @@ async function fetchInuDataCenterRecords({ username, password, nowEat }) {
           },
           body: formBody.toString(),
           redirect: "follow",
-          signal: AbortSignal.timeout(10000),
+          signal: AbortSignal.timeout(9000),
         });
       }
 
       if (!res.ok) {
-        errors.push(`${url} -> HTTP ${res.status}`);
+        errors.push(url + " -> HTTP " + res.status);
         continue;
       }
 
       const contentType = res.headers.get("content-type") || "";
       const bodyText = await res.text();
       if (contentType.includes("application/json")) {
-        findings.push(`[${url}] JSON: ${bodyText.slice(0, 1200)}`);
+        findings.push("[" + url + "] JSON: " + bodyText.slice(0, 1200));
       } else {
         const parsed = parseTablesAndRecords(bodyText, username);
         findings.push(JSON.stringify({ url, ...parsed }));
       }
     } catch (err) {
-      errors.push(`${url} -> ${err?.message || "fetch failed"}`);
+      errors.push(url + " -> " + (err && err.message ? err.message : "fetch failed"));
     }
   }
 
@@ -275,10 +271,10 @@ async function fetchInuDataCenterRecords({ username, password, nowEat }) {
     return {
       ok: false,
       message: [
-        `INU Data Center (${baseUrl}) ?? ????? ???????`,
-        "- ??? ??? (Personal Data)? Grade? Registration Date ?? Mid/Final Schedule ?INU Data Center/Intranet (??? http://172.16.2.3/My-Grade) ???? ???? ?INU Campus Network/LAN/VPN ?? ??? ??? ?INU Data Center ?? ????? server ????? ?????",
-        errors.length ? `- ????: ${errors.slice(0, 3).join(" | ")}` : "",
-        `Date & Time (EAT): ${nowEat}`,
+        "INU Data Center (" + baseUrl + ") ?? ????? ???????",
+        "- ??? ??? (Personal Data)? Grade? Registration Date ?? Mid/Final Schedule ?INU Data Center/Intranet (http://172.16.2.3/My-Grade) ???? ???? ?INU Campus Network/LAN/VPN ?? ??? ??? local server ????? ?????",
+        errors.length ? "- ????: " + errors.slice(0, 3).join(" | ") : "",
+        "Date & Time (EAT): " + nowEat,
       ]
         .filter(Boolean)
         .join("\n"),
@@ -286,28 +282,28 @@ async function fetchInuDataCenterRecords({ username, password, nowEat }) {
   }
 
   const formattedSections = [
-    `INU Data Center Student Records (ID: ${username || "N/A"})`,
-    `Date & Time (EAT): ${nowEat}`,
+    "INU Data Center Student Records (ID: " + (username || "N/A") + ")",
+    "Date & Time (EAT): " + nowEat,
     "",
   ];
 
   for (const item of findings) {
     try {
       const obj = JSON.parse(item);
-      formattedSections.push(`Source: ${obj.url}`);
-      if (obj.personalSummary?.length) {
+      formattedSections.push("Source: " + obj.url);
+      if (obj.personalSummary && obj.personalSummary.length) {
         formattedSections.push("Personal Data: " + obj.personalSummary.join(" | "));
       }
-      if (obj.registrationSummary?.length) {
+      if (obj.registrationSummary && obj.registrationSummary.length) {
         formattedSections.push("Registration Date: " + obj.registrationSummary.join(" | "));
       }
-      if (obj.midtermSummary?.length) {
+      if (obj.midtermSummary && obj.midtermSummary.length) {
         formattedSections.push("Midterm Schedule: " + obj.midtermSummary.join(" | "));
       }
-      if (obj.finalSummary?.length) {
+      if (obj.finalSummary && obj.finalSummary.length) {
         formattedSections.push("Final Schedule: " + obj.finalSummary.join(" | "));
       }
-      if (obj.tableRows?.length) {
+      if (obj.tableRows && obj.tableRows.length) {
         formattedSections.push("Grades & Courses Table:");
         formattedSections.push(...obj.tableRows.slice(0, 18));
       } else if (obj.rawExcerpt) {

@@ -337,7 +337,7 @@ async function askAiChatbotForTelegram(queryText, pool) {
     ].join("\n");
   }
 
-  if (/(inu|injibara|where|what|usa|ethiopia|??|????)/.test(lower)) {
+  if (/(inu|injibara|library|where|what|usa|ethiopia|grade|registrar|update|date|time|schedule|midterm|final|registration)/i.test(lower)) {
     return [
       "Injibara University (INU) & General Info:",
       "- Injibara University (INU) is a public university in Injibara, Awi Zone, Amhara Region, Ethiopia (https://www.inu.edu.et).",
