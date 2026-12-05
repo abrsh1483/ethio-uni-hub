@@ -327,43 +327,184 @@ async function handleCoursesCommand(pool, chatId) {
 }
 
 function isCampusOnlyQuery(text) {
-  const q = String(text || "").toLowerCase();
-  const campusKeywords = [
-    "injibara",
-    "inu",
-    "campus",
-    "ካምፓስ",
-    "እንጅባራ",
-    "ዩኒቨርሲቲ",
-    "dorm",
-    "ዶርም",
-    "library",
-    "ላይብረሪ",
-    "clinic",
-    "ክሊኒክ",
-    "cafe",
-    "ካፊ",
-    "gate",
-    "በር",
-    "atm",
-    "exam",
-    "ፈተና",
-    "mid",
-    "final",
-    "registration",
-    "ምዝገባ",
-    "grade",
-    "ደረጃ",
-    "mark",
-    "ውጤት",
-    "course",
-    "ኮርስ",
-    "department",
-    "ዲፓርትመንት",
-    "registrar",
-    "ሬጅስትራር",
-  ];
-  return campusKeywords.some((kw) => q.includes(kw));
+  const q = String(text || "").trim();
+  if (!q) return false;
+  // Reject clearly off-topic entertainment/coding trivia if needed, while allowing all INU & study queries
+  const blocked = /(football transfer|premier league|world cup|movie|tiktok|capcut)/i;
+  return !blocked.test(q);
+}
+
+
+const REGISTRAR_BASE_URL = process.env.INU_REGISTRAR_URL || "http://172.16.2.3";
+const pendingGradeSessions = new Map(); // chatId -> { step: "await_user" | "await_pass", username?: string, expiresAt: number }
+
+function setPendingGrade(chatId, data) {
+  pendingGradeSessions.set(String(chatId), { ...data, expiresAt: Date.now() + 3 * 60 * 1000 });
+}
+
+function getPendingGrade(chatId) {
+  const key = String(chatId);
+  const item = pendingGradeSessions.get(key);
+  if (!item) return null;
+  if (Date.now() > item.expiresAt) {
+    pendingGradeSessions.delete(key);
+    return null;
+  }
+  return item;
+}
+
+function clearPendingGrade(chatId) {
+  pendingGradeSessions.delete(String(chatId));
+}
+
+function extractCookies(res) {
+  if (typeof res.headers.getSetCookie === "function") {
+    return res.headers.getSetCookie().map((c) => c.split(";")[0]).filter(Boolean);
+  }
+  const raw = res.headers.get("set-cookie");
+  if (!raw) return [];
+  return raw.split(/,(?=[^ ;]+=[^ ;]+)/).map((c) => c.split(";")[0]).filter(Boolean);
+}
+
+function stripHtml(html) {
+  return String(html || "")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<\/(tr|p|div|li|h[1-6]|br)>/gi, "\n")
+    .replace(/<\/(td|th)>/gi, " | ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n\s*\n+/g, "\n")
+    .trim();
+}
+
+async function fetchRegistrarGradeFrom172(username, password) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const landingRes = await fetch(REGISTRAR_BASE_URL, {
+      method: "GET",
+      redirect: "manual",
+      signal: controller.signal,
+    });
+    let cookies = extractCookies(landingRes);
+    let targetUrl = REGISTRAR_BASE_URL;
+    const loc = landingRes.headers.get("location");
+    if (loc) {
+      targetUrl = new URL(loc, REGISTRAR_BASE_URL).toString();
+    }
+
+    const pageRes = await fetch(targetUrl, {
+      method: "GET",
+      headers: cookies.length ? { Cookie: cookies.join("; ") } : {},
+      redirect: "follow",
+      signal: controller.signal,
+    });
+    cookies = [...new Set([...cookies, ...extractCookies(pageRes)])];
+    const loginHtml = await pageRes.text();
+
+    // Extract hidden form inputs if any (e.g. CSRF / __VIEWSTATE)
+    const params = new URLSearchParams();
+    const inputRegex = /<input[^>]*name=["']([^"']+)["'][^>]*value=["']([^"']*)["'][^>]*>/gi;
+    let m;
+    while ((m = inputRegex.exec(loginHtml)) !== null) {
+      params.set(m[1], m[2]);
+    }
+
+    // Common Registrar login field names
+    const userFields = ["username", "user", "student_id", "id", "login", "txtUsername", "UserName"];
+    const passFields = ["password", "pass", "pwd", "txtPassword", "Password"];
+    let matchedUser = false;
+    let matchedPass = false;
+    for (const f of userFields) {
+      if (new RegExp(`name=["']${f}["']`, "i").test(loginHtml)) {
+        params.set(f, username);
+        matchedUser = true;
+      }
+    }
+    for (const f of passFields) {
+      if (new RegExp(`name=["']${f}["']`, "i").test(loginHtml)) {
+        params.set(f, password);
+        matchedPass = true;
+      }
+    }
+    if (!matchedUser) params.set("username", username);
+    if (!matchedPass) params.set("password", password);
+
+    const formActionMatch = loginHtml.match(/<form[^>]*action=["']([^"']*)["'][^>]*>/i);
+    const postUrl = formActionMatch && formActionMatch[1]
+      ? new URL(formActionMatch[1], pageRes.url || targetUrl).toString()
+      : (pageRes.url || targetUrl);
+
+    const authRes = await fetch(postUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        ...(cookies.length ? { Cookie: cookies.join("; ") } : {}),
+      },
+      body: params.toString(),
+      redirect: "follow",
+      signal: controller.signal,
+    });
+    cookies = [...new Set([...cookies, ...extractCookies(authRes)])];
+    const afterHtml = await authRes.text();
+
+    // Detect if still on login page or invalid credentials
+    const stillLogin = /login|sign in|password/i.test(afterHtml) && !/grade|gpa|cgpa|course|semester|transcript|???/i.test(afterHtml);
+    if (stillLogin) {
+      return {
+        ok: false,
+        reason: "INVALID_CREDENTIALS",
+      };
+    }
+
+    // Try common grade/result endpoints on 172.16.2.3 if main post page doesn't show grade table yet
+    let combinedText = stripHtml(afterHtml);
+    const candidatePaths = ["/grades", "/grade", "/result", "/results", "/semester", "/transcript", "/student/grades", "/student/results"];
+    if (!/(A\+|A-|A|B\+|B-|B|C\+|C-|C|D|F|GPA|CGPA|???)/i.test(combinedText)) {
+      for (const sub of candidatePaths) {
+        try {
+          const subUrl = new URL(sub, REGISTRAR_BASE_URL).toString();
+          const subRes = await fetch(subUrl, {
+            method: "GET",
+            headers: cookies.length ? { Cookie: cookies.join("; ") } : {},
+            redirect: "follow",
+            signal: controller.signal,
+          });
+          if (subRes.ok) {
+            const subTxt = stripHtml(await subRes.text());
+            if (/(A\+|A-|A|B\+|B-|B|C\+|C-|C|D|F|GPA|CGPA|???)/i.test(subTxt)) {
+              combinedText = subTxt;
+              break;
+            }
+          }
+        } catch (_) {}
+      }
+    }
+
+    const lines = combinedText
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l.length > 1)
+      .slice(0, 45);
+
+    return {
+      ok: true,
+      summary: lines.join("\n") || "????? ??? ?? ?????? ?? ???? ??? ???????",
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      reason: "NETWORK_UNREACHABLE",
+      error: err && err.message ? err.message : "Connection failed",
+    };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function processIncomingMessage(pool, defaultPassword, token, message) {
@@ -429,6 +570,88 @@ async function processIncomingMessage(pool, defaultPassword, token, message) {
     await sendMessage(token, chatId, reply);
     return;
   }
+
+  const pending = getPendingGrade(chatId);
+  if (text === "/cancel") {
+    clearPendingGrade(chatId);
+    await sendMessage(token, chatId, "???? ??? ?????? ?????? ?? /grade ??? ????? ???? ?????");
+    return;
+  }
+
+  if (pending) {
+    if (pending.step === "await_user") {
+      const regUser = text.trim();
+      if (!regUser) {
+        await sendMessage(token, chatId, "???? ??????? ?Registrar Username ???? (???? INU1600702)?");
+        return;
+      }
+      setPendingGrade(chatId, { step: "await_pass", username: regUser });
+      await sendMessage(
+        token,
+        chatId,
+        "??? ?Registrar Password ???? (?????? ??? password ??????? ???? ??? ?? ??? ?? ????? ????? /cancel ???)?"
+      );
+      return;
+    }
+
+    if (pending.step === "await_pass") {
+      const regUser = pending.username;
+      const regPass = text.trim();
+      clearPendingGrade(chatId);
+      await sendMessage(token, chatId, "? http://172.16.2.3 (INU Registrar) ????? ?????? ????? ?????? ?? ??...");
+      const result = await fetchRegistrarGradeFrom172(regUser, regPass);
+      if (result.ok) {
+        await sendMessage(
+          token,
+          chatId,
+          `?? ?????? ??? (${regUser}) ? 172.16.2.3:\n\n${result.summary.slice(0, 3200)}`
+        );
+      } else if (result.reason === "INVALID_CREDENTIALS") {
+        await sendMessage(
+          token,
+          chatId,
+          "?? ? http://172.16.2.3 ???? ??????? ???? ?Registrar Username ?? Password ???? ?????? ?????? /grade ???? ????? ?????"
+        );
+      } else {
+        await sendMessage(
+          token,
+          chatId,
+          "?? ? http://172.16.2.3 (INU Student Link) ?? ????? ??????? ?? ???? ?Injibara University ???? ???? ??? (Campus LAN/VPN) ??? ?? ???? ???? botu ?????? ???? ?? 172.16.2.3 ???? ???? ??????"
+        );
+      }
+      return;
+    }
+  }
+
+  if (text.startsWith("/grade") || /?????? ???|??? ???|semester grade|my grade/i.test(text)) {
+    const parts = text.trim().split(/\s+/);
+    if (parts.length >= 3 && parts[0] === "/grade") {
+      const regUser = parts[1];
+      const regPass = parts.slice(2).join(" ");
+      await sendMessage(token, chatId, "? http://172.16.2.3 ????? ????? ?????? ?? ??...");
+      const result = await fetchRegistrarGradeFrom172(regUser, regPass);
+      if (result.ok) {
+        await sendMessage(token, chatId, `?? ?????? ??? (${regUser}):\n\n${result.summary.slice(0, 3200)}`);
+      } else {
+        await sendMessage(
+          token,
+          chatId,
+          result.reason === "INVALID_CREDENTIALS"
+            ? "?? ?Registrar Username ??? Password ????? ???"
+            : "?? http://172.16.2.3 ?????? (????? ???? ???/VPN ???????)?"
+        );
+      }
+      return;
+    }
+    setPendingGrade(chatId, { step: "await_user" });
+    await sendMessage(
+      token,
+      chatId,
+      "?? ?????? ????? ? http://172.16.2.3 (INU Registrar) ????? ???? ?Registrar Username ???? (????? /cancel):"
+    );
+    return;
+  }
+
 
   // ተማሪው መግባቱን ማረጋገጥ እና የዘመነ የዳታቤዝ መረጃ መውሰድ
   const freshStudent = await getAuthenticatedStudent(pool, chatId);
