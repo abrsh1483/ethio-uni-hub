@@ -10,27 +10,6 @@ function countFGrades(results = []) {
   }).length;
 }
 
-
-  const tabBtn = (active) => ({
-    padding: "10px 18px",
-    borderRadius: "10px",
-    border: active ? "1px solid #38bdf8" : "1px solid rgba(56, 189, 248, 0.35)",
-    background: active
-      ? "linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%)"
-      : "rgba(15, 23, 42, 0.88)",
-    color: active ? "#ffffff" : "#e0f2fe",
-    fontWeight: active ? 700 : 600,
-    fontSize: "0.95rem",
-    cursor: "pointer",
-    boxShadow: active
-      ? "0 6px 18px rgba(14, 165, 233, 0.45)"
-      : "0 2px 8px rgba(0, 0, 0, 0.35)",
-    transition: "all 0.18s ease",
-    display: "inline-flex",
-    alignItems: "center",
-    gap: "6px"
-  });
-
 export default function StudentDashboard({
   user,
   onLogout,
@@ -762,13 +741,22 @@ const logoutBtnStyle = {
 
 function tabBtn(active) {
   return {
-    background: active ? "#0284c7" : "#0b1f3a",
-    color: active ? "#fff" : "#cbd5e1",
-    border: active ? "1px solid #38bdf8" : "1px solid #1e3a5f",
-    borderRadius: 9,
-    padding: "8px 14px",
-    fontSize: 13,
-    fontWeight: 700,
+    padding: "10px 18px",
+    borderRadius: "10px",
+    border: active ? "1px solid #38bdf8" : "1px solid rgba(56, 189, 248, 0.35)",
+    background: active
+      ? "linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%)"
+      : "rgba(15, 23, 42, 0.88)",
+    color: active ? "#ffffff" : "#e0f2fe",
+    fontWeight: active ? 700 : 600,
+    fontSize: "0.95rem",
     cursor: "pointer",
+    boxShadow: active
+      ? "0 6px 18px rgba(14, 165, 233, 0.45)"
+      : "0 2px 8px rgba(0, 0, 0, 0.35)",
+    transition: "all 0.18s ease",
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "6px"
   };
 }
