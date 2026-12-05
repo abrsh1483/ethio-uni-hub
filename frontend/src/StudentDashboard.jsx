@@ -710,6 +710,10 @@ const [moreMenuOpen, setMoreMenuOpen] = useState(false);
 )}
 
 
+{tab === "courses" && (
+)}
+
+
 
 {tab === "courses" && (
 )}
