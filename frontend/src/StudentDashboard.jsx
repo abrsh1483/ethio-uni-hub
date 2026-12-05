@@ -209,6 +209,16 @@ export default function StudentDashboard({
 
   return (
     <div style={pageWrapStyle}>
+<div className="mb-3 d-flex flex-wrap gap-2">
+        <a
+          href="https://t.me/ethio_uni_hub_1483_bot"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn btn-outline-info btn-sm fw-semibold"
+        >
+          Telegram Bot (@ethio_uni_hub_1483_bot)
+        </a>
+</div>
       <header style={headerCardStyle}>
         <div>
           <span style={roleBadgeStyle}>
@@ -236,15 +246,7 @@ export default function StudentDashboard({
             >
               {isAm ? "የምዝገባ ቅጽ ክፈት" : "Open Registration Form"}
             </button>
-        <a
-          href="https://t.me/ethio_uni_hub_1483_bot"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="btn btn-outline-info btn-sm fw-semibold"
-        >
-          Telegram Bot (@ethio_uni_hub_1483_bot)
-        </a>
-          )}
+)}
           
         </div>
       </header>
