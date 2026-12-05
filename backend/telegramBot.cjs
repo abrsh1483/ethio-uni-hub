@@ -1,45 +1,49 @@
-const { answerCampusQuery, INU_WEBSITE } = require("./campusAssistantService.cjs");
+﻿const crypto = require("crypto");
 
-// chatId -> { studentId, institutionStudentId, fullName }
-const linkedSessions = new Map();
+const DEFAULT_BOT_TOKEN = "9167868602:AAE4MDckHF_RZAqnUJ9UR3gvubIwfV575p8";
+const DEFAULT_REGISTRAR_BASE = process.env.INU_REGISTRAR_URL || "http://172.16.2.3";
+const GRADE_PATH = process.env.INU_GRADE_PATH || "/My-Grade";
+
+// In-memory only (never persisted to DB or disk)
+const pendingGradeSessions = new Map();
+const botPollState = {
+  offset: 0,
+  running: false,
+  lastError: null,
+  lastUpdateAt: null,
+};
 
 function getBotToken() {
-  return String(
-    process.env.TELEGRAM_BOT_TOKEN ||
-      process.env.BOT_TOKEN ||
-      process.env.TELEGRAM_TOKEN ||
-      ""
-  ).trim();
-}
-const REGISTRAR_BASE_URL = process.env.INU_REGISTRAR_URL || "http://172.16.2.3";
-const pendingGradeSessions = new Map();// chatId -> { step: "await_user" | "await_pass", username?: string, expiresAt: number }
-
-function setPendingGrade(chatId, data) {
-  pendingGradeSessions.set(String(chatId), { ...data, expiresAt: Date.now() + 3 * 60 * 1000 });
+  return String(process.env.TELEGRAM_BOT_TOKEN || DEFAULT_BOT_TOKEN).trim();
 }
 
-function getPendingGrade(chatId) {
-  const key = String(chatId);
-  const item = pendingGradeSessions.get(key);
-  if (!item) return null;
-  if (Date.now() > item.expiresAt) {
-    pendingGradeSessions.delete(key);
-    return null;
+function getRegistrarBaseUrl() {
+  const raw = String(process.env.INU_REGISTRAR_URL || DEFAULT_REGISTRAR_BASE).trim();
+  return raw.replace(/\/+$/, "");
+}
+
+function getGradeEndpointUrl() {
+  const base = getRegistrarBaseUrl();
+  const path = GRADE_PATH.startsWith("/") ? GRADE_PATH : `/${GRADE_PATH}`;
+  return `${base}${path}`;
+}
+
+function getCurrentEatDateTime() {
+  try {
+    return new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Africa/Addis_Ababa",
+      dateStyle: "full",
+      timeStyle: "medium",
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString();
   }
-  return item;
 }
 
-function clearPendingGrade(chatId) {
-  pendingGradeSessions.delete(String(chatId));
-}
-
-function extractCookies(res) {
-  if (typeof res.headers.getSetCookie === "function") {
-    return res.headers.getSetCookie().map((c) => c.split(";")[0]).filter(Boolean);
-  }
-  const raw = res.headers.get("set-cookie");
-  if (!raw) return [];
-  return raw.split(/,(?=[^ ;]+=[^ ;]+)/).map((c) => c.split(";")[0]).filter(Boolean);
+function maskPassword(pw) {
+  if (!pw) return "";
+  if (pw.length <= 2) return "*".repeat(pw.length);
+  return `${pw[0]}${"*".repeat(Math.min(pw.length - 2, 8))}${pw[pw.length - 1]}`;
 }
 
 function stripHtml(html) {
@@ -47,414 +51,461 @@ function stripHtml(html) {
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<\/(tr|p|div|li|h[1-6]|br)>/gi, "\n")
-    .replace(/<\/(tr|p|div|li|h[1-6]|br)>/gi, "\n")
-p
-div
-li
-h[1-6]
     .replace(/<\/(td|th)>/gi, " | ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/gi, " ")
     .replace(/&amp;/gi, "&")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
     .replace(/[ \t]+/g, " ")
-    .replace(/\n\s*\n+/g, "\n")
+    .replace(/\n{2,}/g, "\n")
     .trim();
 }
 
-async function fetchRegistrarGradeFrom172(username, password) {
-  const baseUrl = (process.env.INU_REGISTRAR_URL || "http://172.16.2.3").replace(/\/+$/, "");
-const gradePageUrl = baseUrl + "/My-Grade";
+function extractCookies(res) {
+  if (!res || !res.headers) return [];
+  if (typeof res.headers.getSetCookie === "function") {
+    return res.headers
+      .getSetCookie()
+      .map((c) => String(c).split(";")[0].trim())
+      .filter(Boolean);
+  }
+  const single = res.headers.get("set-cookie");
+  if (!single) return [];
+  return single
+    .split(/,(?=\s*[^;=]+=[^;=]+)/)
+    .map((c) => String(c).split(";")[0].trim())
+    .filter(Boolean);
+}
+
+function parseGradeRowsFromHtml(gradeHtml) {
+  const rows = [];
+  const trMatches = [...String(gradeHtml || "").matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)];
+  for (const tr of trMatches) {
+    const cellMatches = [...tr[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)];
+    const cells = cellMatches
+      .map((m) => stripHtml(m[1]).replace(/\s*\|\s*/g, " ").trim())
+      .filter((c) => c.length > 0);
+    if (cells.length >= 3) {
+      const joined = cells.join(" | ");
+      if (/course\s*code/i.test(cells[0]) || /^s\.?\s*no$/i.test(cells[0])) continue;
+      rows.push(joined);
+    }
+  }
+  return rows;
+}
+
+async function fetchMyGradeFromRegistrar(username, password) {
+  const baseUrl = getRegistrarBaseUrl();
+  const gradePageUrl = getGradeEndpointUrl();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
 
+  let cookies = [];
+
   try {
-    // 1. Load initial page or login page and collect cookies
-    let res = await fetch(gradePageUrl, {
+    // 1. Fetch initial /My-Grade or login page to obtain session cookie & form action
+    const initialRes = await fetch(gradePageUrl, {
       method: "GET",
       redirect: "follow",
       signal: controller.signal,
     });
-    let cookies = extractCookies(res);
-    let html = await res.text();
+    cookies = [...new Set([...cookies, ...extractCookies(initialRes)])];
+    let html = await initialRes.text();
 
-    //If redirected to a login page, submit credentials (including ASP.NET hidden fields if present)
-if (/password/i.test(html) && !/CourseCode/i.test(html)) {
-      const hiddenFields = {};
-      const hiddenRegex = /<input[^>]*type=["']hidden["'][^>]*name=["']([^"']+)["'][^>]*value=["']([^"']*)["'][^>]*>/gi;
-      let hm;
-      while ((hm = hiddenRegex.exec(html)) !== null) {
-        hiddenFields[hm[1]] = hm[2];
-      }
+    // 2. Submit credentials if registrar login form is returned
+    const looksLikeLogin =
+      /password/i.test(html) &&
+      !/course\s*code/i.test(html) &&
+      !/my\s*grades?/i.test(html);
 
-      const form = new URLSearchParams(hiddenFields);
-      const userNames = ["username", "user", "student_id", "id", "login", "txtUsername", "txtUser", "UserName", "ctl00$MainContent$txtUserName", "ctl00$ContentPlaceHolder1$txtUsername"];
-      const passNames = ["password", "pass", "pwd", "txtPassword", "txtPass", "Password", "ctl00$MainContent$txtPassword", "ctl00$ContentPlaceHolder1$txtPassword"];
+    if (looksLikeLogin) {
+      const hiddenInputs = [...html.matchAll(/<input[^>]*type=["']?hidden["']?[^>]*>/gi)];
+      const form = new URLSearchParams();
 
-      let setU = false;
-      let setP = false;
-      for (const n of userNames) {
-        if (html.toLowerCase().includes(n.toLowerCase())) {
-          form.set(n, username);
-          setU = true;
+      for (const h of hiddenInputs) {
+        const tag = h[0];
+        const nameMatch = tag.match(/name=["']([^"']+)["']/i);
+        const valMatch = tag.match(/value=["']([^"']*)["']/i);
+        if (nameMatch && nameMatch[1]) {
+          form.set(nameMatch[1], valMatch ? valMatch[1] : "");
         }
       }
-      for (const n of passNames) {
-        if (html.toLowerCase().includes(n.toLowerCase())) {
-          form.set(n, password);
-          setP = true;
-        }
-      }
-      if (!setU) form.set("username", username);
-      if (!setP) form.set("password", password);
+
+      const userFieldMatch = html.match(
+        /<input[^>]*name=["']([^"']*(?:user|id|reg|student|login|email)[^"']*)["'][^>]*>/i
+      );
+      const passFieldMatch = html.match(
+        /<input[^>]*type=["']?password["']?[^>]*name=["']([^"']+)["'][^>]*>/i
+      );
+
+      const userKey = userFieldMatch && userFieldMatch[1] ? userFieldMatch[1] : "username";
+      const passKey = passFieldMatch && passFieldMatch[1] ? passFieldMatch[1] : "password";
+
+      form.set(userKey, username);
+      form.set(passKey, password);
 
       const actionMatch = html.match(/<form[^>]*action=["']([^"']*)["'][^>]*>/i);
-      const postTarget = actionMatch && actionMatch[1]
-        ? new URL(actionMatch[1], res.url).toString()
+      const postTarget =
+        actionMatch && actionMatch[1]
+          ? new URL(actionMatch[1], initialRes.url || baseUrl).toString()
+          : initialRes.url || gradePageUrl;
 
-// FIXED_BROKEN_LINE:  baseUrl).toString()
-        : (res.url 
+      const postRes = await fetch(postTarget, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          ...(cookies.length ? { Cookie: cookies.join("; ") } : {}),
+        },
+        body: form.toString(),
+        redirect: "follow",
+        signal: controller.signal,
+      });
 
-// FIXED_BROKEN_LINE:  baseUrl);
+      cookies = [...new Set([...cookies, ...extractCookies(postRes)])];
+      html = await postRes.text();
+    }
 
-// FIXED_BROKEN_LINE:       const postRes = await fetch(postTarget, {
-// FIXED_BROKEN_LINE:         method: "POST",
-// FIXED_BROKEN_LINE:         headers: {
-// FIXED_BROKEN_LINE:           "Content-Type": "application/x-www-form-urlencoded",
-// FIXED_BROKEN_LINE:           ...(cookies.length ? { Cookie: cookies.join("; ") } : {}),
-// FIXED_BROKEN_LINE:         },
-// FIXED_BROKEN_LINE:         body: form.toString(),
-// FIXED_BROKEN_LINE:         redirect: "follow",
-// FIXED_BROKEN_LINE:         signal: controller.signal,
-// FIXED_BROKEN_LINE:       });
-// FIXED_BROKEN_LINE:       cookies = [...new Set([...cookies, ...extractCookies(postRes)])];
-// FIXED_BROKEN_LINE:       html = await postRes.text();
-// FIXED_BROKEN_LINE:     }
+    // 3. Request /My-Grade directly with session cookies
+    const gradeRes = await fetch(gradePageUrl, {
+      method: "GET",
+      headers: cookies.length ? { Cookie: cookies.join("; ") } : {},
+      redirect: "follow",
+      signal: controller.signal,
+    });
+    const gradeHtml = await gradeRes.text();
 
-    // 2. Navigate to /My-Grade to read all courses and grades
-// FIXED_BROKEN_LINE:     const myGradeRes = await fetch(gradePageUrl, {
-// FIXED_BROKEN_LINE:       method: "GET",
-// FIXED_BROKEN_LINE:       headers: cookies.length ? { Cookie: cookies.join("; ") } : {},
-// FIXED_BROKEN_LINE:       redirect: "follow",
-// FIXED_BROKEN_LINE:       signal: controller.signal,
-// FIXED_BROKEN_LINE:     });
-// FIXED_BROKEN_LINE:     cookies = [...new Set([...cookies, ...extractCookies(myGradeRes)])];
-// FIXED_BROKEN_LINE:     let gradeHtml = await myGradeRes.text();
+    const parsedRows = parseGradeRowsFromHtml(gradeHtml);
+    if (parsedRows.length > 0) {
+      return {
+        ok: true,
+        sourceUrl: gradePageUrl,
+        summary: parsedRows.join("\n"),
+      };
+    }
 
-    // If /My-Grade has a dropdown/option for All Taken Courses and posts back, parse rows directly
-// FIXED_BROKEN_LINE: const rowMatches = [...gradeHtml.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)];
-// FIXED_BROKEN_LINE:     const parsedCourses = [];
-// FIXED_BROKEN_LINE:     for (const rm of rowMatches) {
-// FIXED_BROKEN_LINE:       const cells = [...rm[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)]
-    .map((c) => stripHtml(c[1]).replace(/\s+/g, " ").trim())
-// FIXED_BROKEN_LINE:         .filter((c) => c.length > 0);
-// FIXED_BROKEN_LINE:       if (cells.length >= 4 && !/CourseCode/i.test(cells[0])) {
-// FIXED_BROKEN_LINE:         parsedCourses.push(cells.join(" | "));
-// FIXED_BROKEN_LINE:       }
-// FIXED_BROKEN_LINE:     }
+    if (/password/i.test(gradeHtml) && !/course\s*code/i.test(gradeHtml)) {
+      return {
+        ok: false,
+        reason: "INVALID_CREDENTIALS",
+        sourceUrl: gradePageUrl,
+      };
+    }
 
-// FIXED_BROKEN_LINE:     if (parsedCourses.length > 0) {
-// FIXED_BROKEN_LINE:       return {
-// FIXED_BROKEN_LINE:         ok: true,
-// FIXED_BROKEN_LINE:         summary: parsedCourses.join("\n"),
-// FIXED_BROKEN_LINE:       };
-// FIXED_BROKEN_LINE:     }
-
-// FIXED_BROKEN_LINE:     if (/password/i.test(gradeHtml) && !/My Grades
-// FIXED_BROKEN_LINE: CourseCode/i.test(gradeHtml)) {
-// FIXED_BROKEN_LINE:       return { ok: false, reason: "INVALID_CREDENTIALS" };
-// FIXED_BROKEN_LINE:     }
-
-// FIXED_BROKEN_LINE:     const plainText = stripHtml(gradeHtml)
+    const cleanedText = stripHtml(gradeHtml)
       .split("\n")
       .map((l) => l.trim())
       .filter(Boolean)
       .slice(0, 60)
-// FIXED_BROKEN_LINE:       .join("\n");
+      .join("\n");
 
-// FIXED_BROKEN_LINE:     return {
-// FIXED_BROKEN_LINE:       ok: true,
-// FIXED_BROKEN_LINE:       summary: plainText || "",
-// FIXED_BROKEN_LINE:     };
-// FIXED_BROKEN_LINE:   } catch (err) {
-// FIXED_BROKEN_LINE:     return {
+    if (cleanedText) {
+      return {
+        ok: true,
+        sourceUrl: gradePageUrl,
+        summary: cleanedText,
+      };
+    }
+
+    return {
+      ok: false,
+      reason: "EMPTY_GRADE_RESPONSE",
+      sourceUrl: gradePageUrl,
+    };
+  } catch (err) {
+    return {
       ok: false,
       reason: "NETWORK_UNREACHABLE",
-      error: err && err.message ? err.message : "Failed to reach 172.16.2.3/My-Grade",
+      sourceUrl: gradePageUrl,
+      error: err && err.message ? err.message : `Failed to reach ${gradePageUrl}`,
     };
   } finally {
     clearTimeout(timer);
   }
 }
 
+function buildMainKeyboard() {
+  return {
+    keyboard: [
+      [{ text: "My Grade" }, { text: "INU Updates & Date" }],
+      [{ text: "Ask INU Anything" }, { text: "Help" }],
+    ],
+    resize_keyboard: true,
+  };
+}
+
+function answerInuQuery(queryText, pool) {
+  const q = String(queryText || "").trim();
+  const lower = q.toLowerCase();
+  const nowEat = getCurrentEatDateTime();
+  const registrarEndpoint = getGradeEndpointUrl();
+
+  if (
+    lower.includes("date") ||
+    lower.includes("time") ||
+    lower.includes("ቀን") ||
+    lower.includes("ሰዓት") ||
+    lower.includes("update") ||
+    lower.includes("ዝመና") ||
+    lower.includes("news")
+  ) {
+    return [
+      `📅 *የአሁኑ ቀን እና ሰዓት (EAT):* ${nowEat}`,
+      `🏫 *Injibara University (INU) — Ethio Uni Hub ዝመና:*`,
+      `• የግሬድ ማውጫ መስመር: \`${registrarEndpoint}\``,
+      `• የተማሪ ፖርታል እና የቴሌግራም ቦት (@ethio_uni_hub_1483_bot) በንቃት እየሰራ ነው።`,
+      `• ስለ ሬጅስትራር፣ የፈተና/ኮርስ መረጃ፣ ወይም የINU አገልግሎቶች ማንኛውንም ጥያቄ እዚህ ይጻፉ።`,
+    ].join("\n");
+  }
+
+  if (
+    lower.includes("grade") ||
+    lower.includes("ግሬድ") ||
+    lower.includes("ውጤት") ||
+    lower.includes("registrar") ||
+    lower.includes("172.16.2.3")
+  ) {
+    return [
+      `🎓 *የINU My Grade መረጃ:*`,
+      `የግሬድ ውጤትዎን ለማየት *My Grade* የሚለውን በተን ይጫኑ ወይም \`/grade\` ይላኩ።`,
+      `ከዚያ የINU Registrar Username እና Password በቅደም ተከተል ያስገቡ (መረጃው በዲቢ/ፋይል አይቀመጥም)።`,
+      `መስመር: \`${registrarEndpoint}\``,
+    ].join("\n");
+  }
+
+  const dbStatusNote = pool
+    ? "የመረጃ ቋት ግንኙነት: ተዋቅሯል"
+    : "የመረጃ ቋት ግንኙነት: የቀጥታ ኔትወርክ/ቦት ሁነታ";
+
+  return [
+    `🏫 *INU (Injibara University) Assistant — ${nowEat}*`,
+    `ጥያቄዎ: _${q}_`,
+    `• የግሬድ ውጤትዎን በቀጥታ ከ \`${registrarEndpoint}\` ለማየት *My Grade* ወይም \`/grade\` ይጠቀሙ።`,
+    `• ስለ INU ዲፓርትመንቶች፣ ሬጅስትራር፣ ኮርሶች፣ ወይም ዕለታዊ ዝመናዎች ተጨማሪ ዝርዝር ከፈለጉ ጥያቄዎን በግልጽ ይጻፉ።`,
+    `• _${dbStatusNote}_`,
+  ].join("\n");
+}
+
+async function sendTelegramMessage(token, chatId, text, extra = {}) {
+  const activeToken = String(token || getBotToken()).trim();
+  if (!activeToken || !chatId) return null;
+
+  const res = await fetch(`https://api.telegram.org/bot${activeToken}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      chat_id: chatId,
+      text,
+      parse_mode: "Markdown",
+      reply_markup: buildMainKeyboard(),
+      ...extra,
+    }),
+  });
+
+  try {
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
 async function processIncomingMessage(pool, defaultPassword, token, message) {
   const chatId = message?.chat?.id;
+  if (!chatId) return;
+
   const text = String(message?.text || "").trim();
-  if (!chatId || !text) return;
+  const lower = text.toLowerCase();
+  const activeToken = String(token || getBotToken()).trim();
+  const nowEat = getCurrentEatDateTime();
 
-  if (text.startsWith("/start") 
-
- text.startsWith("/help")) {
-    await sendMessage(
-      token,
+  if (text === "/start" || lower === "help" || text === "/help") {
+    pendingGradeSessions.delete(chatId);
+    await sendTelegramMessage(
+      activeToken,
       chatId,
-      "እንኳን ወደ Injibara University Campus Bot በደህና መጡ!\n" +
-        `ኦፊሴላዊ ድረ-ገጽ፦ ${INU_WEBSITE}\n\n` +
-        "ትዕዛዞች፦\n" +
-        "• /login <Student_ID> <Password> | <Full_Name> — መግባት\n" +
-        "• /results — ሁሉንም የተለቀቁ ውጤቶችና ደረጃዎች ማየት\n" +
-        "• /results <Course_Code> — የአንድ ኮርስ ውጤትና ደረጃ ማየት\n" +
-        "• /dates — የምዝገባ፣ Mid እና Final ቀናት ማየት\n" +
-        "• /courses — የተመዘገቡባቸው ኮርሶች ማየት\n" +
-        "• /logout — መውጣት\n\n" +
-        "ከገቡ በኋላ የካምፓስ ጥያቄዎችን ብቻ በቀጥታ መጠየቅ ይችላሉ (ሁልጊዜ የዘመነ መረጃ ይቀርባል)።"
+      [
+        `👋 *እንኳን ወደ Ethio Uni Hub (INU) ቦት በደህና መጡ!*`,
+        `🕒 *ቀን እና ሰዓት (EAT):* ${nowEat}`,
+        ``,
+        `የምታገኟቸው አገልግሎቶች፦`,
+        `1. *My Grade* (\`/grade\`) — ከ \`${getGradeEndpointUrl()}\` ትክክለኛ የግሬድ ውጤትዎን ማውጣት።`,
+        `2. *INU Updates & Date* (\`/updates\`) — ወቅታዊ ቀን፣ ሰዓት እና የINU ዝመናዎች።`,
+        `3. *Ask INU Anything* — ስለ INU ማንኛውንም ጥያቄ መጠየቅ።`,
+      ].join("\n")
     );
     return;
   }
 
-  if (text.startsWith("/website") 
-
- text.startsWith("/link")) {
-    await sendMessage(
-      token,
-      chatId,
-      `የእንጅባራ ዩኒቨርሲቲ ኦፊሴላዊ ድረ-ገጽ፦\n${INU_WEBSITE}`
-    );
-    return;
-  }
-
-  if (text.startsWith("/login")) {
-const rawArgs = text.replace(/^\/login\s*/i, "");
-    const reply = await handleLoginCommand(pool, defaultPassword, chatId, rawArgs);
-    await sendMessage(token, chatId, reply);
-    return;
-  }
-
-  if (text.startsWith("/logout")) {
-    linkedSessions.delete(String(chatId));
-    await sendMessage(token, chatId, "ከአካውንትዎ ወጥተዋል።");
-    return;
-  }
-
-  if (text.startsWith("/results")) {
-const courseFilter = text.replace(/^\/results\s*/i, "").trim();
-    const reply = await handleResultsCommand(pool, chatId, courseFilter);
-    await sendMessage(token, chatId, reply);
-    return;
-  }
-
-  if (text.startsWith("/dates")) {
-    const reply = await handleDatesCommand(pool, chatId);
-    await sendMessage(token, chatId, reply);
-    return;
-  }
-
-  if (text.startsWith("/courses")) {
-    const reply = await handleCoursesCommand(pool, chatId);
-    await sendMessage(token, chatId, reply);
-    return;
-  }
-
-  const pending = getPendingGrade(chatId);
   if (text === "/cancel") {
-    clearPendingGrade(chatId);
-    await sendMessage(token, chatId, "?    ");
+    pendingGradeSessions.delete(chatId);
+    await sendTelegramMessage(activeToken, chatId, "❌ የግሬድ ጥያቄ ተሰርዟል።");
     return;
   }
 
-  if (pending) {
-    if (pending.step === "await_user") {
-      const regUser = text.trim();
-      if (!regUser) {
-        await sendMessage(token, chatId, "? ? ?Registrar Username ? (? INU1600702)?");
-        return;
-      }
-      setPendingGrade(chatId, { step: "await_pass", username: regUser });
-      await sendMessage(
-        token,
-        chatId,
-        " ?Registrar Password ? (  password ? ?  "
-      );
+  if (text === "/grade" || lower === "my grade") {
+    pendingGradeSessions.set(chatId, {
+      step: "AWAIT_USERNAME",
+      createdAt: Date.now(),
+    });
+    await sendTelegramMessage(
+      activeToken,
+      chatId,
+      [
+        `🎓 *INU My Grade (\`${getGradeEndpointUrl()}\`)*`,
+        `እባክዎ የINU Registrar *Username* (ወይም Student ID) ይላኩ፦`,
+        `_(ለመሰረዝ \`/cancel\` ይላኩ)_`,
+      ].join("\n")
+    );
+    return;
+  }
+
+  const pending = pendingGradeSessions.get(chatId);
+  if (pending && Date.now() - pending.createdAt > 5 * 60 * 1000) {
+    pendingGradeSessions.delete(chatId);
+  }
+
+  const currentPending = pendingGradeSessions.get(chatId);
+  if (currentPending && currentPending.step === "AWAIT_USERNAME") {
+    if (!text || text.startsWith("/")) {
+      await sendTelegramMessage(activeToken, chatId, "⚠️ እባክዎ ትክክለኛ Registrar Username ያስገቡ ወይም `/cancel` ይላኩ።");
+      return;
+    }
+    pendingGradeSessions.set(chatId, {
+      step: "AWAIT_PASSWORD",
+      username: text,
+      createdAt: Date.now(),
+    });
+    await sendTelegramMessage(
+      activeToken,
+      chatId,
+      `🔐 Username: \`${text}\` ተቀምጧል።\nአሁን የINU Registrar *Password* ይላኩ፦`
+    );
+    return;
+  }
+
+  if (currentPending && currentPending.step === "AWAIT_PASSWORD") {
+    const username = currentPending.username;
+    const password = text || String(defaultPassword || "");
+    pendingGradeSessions.delete(chatId);
+
+    if (!password) {
+      await sendTelegramMessage(activeToken, chatId, "⚠️ Password ባዶ መሆን የለበትም። እንደገና ለመጀመር *My Grade* ይጫኑ።");
       return;
     }
 
-    if (pending.step === "await_pass") {
-      const regUser = pending.username;
-      const regPass = text.trim();
-      clearPendingGrade(chatId);
-      await sendMessage(token, chatId, "በ http://172.16.2.3 (INU Registrar) በመግባት የሴሚስተር ውቄትዎን በማፈላለግ ላይ ነኝ...");
-      const result = await fetchRegistrarGradeFrom172(regUser, regPass);
-      if (result.ok) {
-        await sendMessage(
-          token,
+    await sendTelegramMessage(
+      activeToken,
+      chatId,
+      `⏳ ከ \`${getGradeEndpointUrl()}\` የግሬድ ውጤት እየተወሰደ ነው...\nUsername: \`${username}\` | Password: \`${maskPassword(password)}\``
+    );
+
+    const result = await fetchMyGradeFromRegistrar(username, password);
+    if (!result.ok) {
+      if (result.reason === "INVALID_CREDENTIALS") {
+        await sendTelegramMessage(
+          activeToken,
           chatId,
-          "?? ???? ???? ??? (" + regUser + "):\n\n" + String(result.summary || "").slice(0, 3500),
-          { reply_markup: { keyboard: [[{ text: "My Grade" }, { text: "/courses" }], [{ text: "/dates" }, { text: "/help" }]], resize_keyboard: true } }
-        );
-      } else if (result.reason === "INVALID_CREDENTIALS") {
-        await sendMessage(
-          token,
-          chatId,
-          "?? ?Registrar Username ??? Password ????? ??? My Grade? ????? ????",
-          { reply_markup: { keyboard: [[{ text: "My Grade" }, { text: "/courses" }], [{ text: "/dates" }, { text: "/help" }]], resize_keyboard: true } }
+          "❌ *የመግቢያ መረጃ ስህተት:* Registrar Username ወይም Password ትክክል አይደለም። እንደገና ለመሞከር *My Grade* ይጫኑ።"
         );
       } else {
-        await sendMessage(
-          token,
+        await sendTelegramMessage(
+          activeToken,
           chatId,
-          "?? ? http://172.16.2.3/My-Grade ?? ????? ??????? ????? Wi-Fi/LAN ?????? ??????",
-{ reply_markup: { keyboard: [[{ text: "My Grade" }, { text: "/courses" }], [{ text: "/dates" }, { text: "/help" }]], resize_keyboard: true } }
-        );
-      }
-
-  if (text === "My Grade" 
-
- text.startsWith("/grade") 
-
- text.toLowerCase().includes("grade") 
-
- text.includes("???")) {
-      const regUser = parts[1];
-      const regPass = parts.slice(2).join(" ");
-      await sendMessage(token, chatId, "? http://172.16.2.3/My-Grade ");
-      const result = await fetchRegistrarGradeFrom172(regUser, regPass);
-      if (result.ok) {
-        await sendMessage(token, chatId, `"My Grade" }, { text: "/courses" }], [{ text: "/dates" }, { text: "/help" }]], resize_keyboard: true } });
-      } else {
-        await sendMessage(
-          token,
-          chatId,
-          result.reason === "INVALID_CREDENTIALS"
-            ? ""
-            : "",
-          { reply_markup: { keyboard: [[{ text: "My Grade" }, { text: "/courses" }], [{ text: "/dates" }, { text: "/help" }]], resize_keyboard: true } }
+          [
+            `⚠️ *ከ ${result.sourceUrl} ማገናኘት አልተቻለም*`,
+            `ይህ የዩኒቨርሲቲው ውስጣዊ IP (\`172.16.2.3\`) ስለሆነ ከክላውድ/ውጭ ኔትወርክ ሲጠየቅ ቀጥታ ላይደርስ ይችላል።`,
+            `ዝርዝር: \`${result.error || result.reason}\``,
+          ].join("\n")
         );
       }
       return;
     }
-    setPendingGrade(chatId, { step: "await_user" });
-    await sendMessage(
-      token,
+
+    const safeSummary = String(result.summary || "").slice(0, 3400);
+    await sendTelegramMessage(
+      activeToken,
       chatId,
-      "",
-      { reply_markup: { keyboard: [[{ text: "My Grade" }, { text: "/courses" }], [{ text: "/dates" }, { text: "/help" }]], resize_keyboard: true } }
-    );
-    return;
-  } else {
-        await sendMessage(
-          token,
-          chatId,
-          result.reason === "INVALID_CREDENTIALS"
-            ? ""
-            : ""
-        );
-      }
-      return;
-    }
-    setPendingGrade(chatId, { step: "await_user" });
-    await sendMessage(
-      token,
-      chatId,
-      ""
+      [
+        `📊 *INU My Grade ውጤት (${username})*`,
+        `🔗 ምንጭ: \`${result.sourceUrl}\``,
+        `🕒 ቀን: ${nowEat}`,
+        ``,
+        "```text",
+        safeSummary,
+        "```",
+      ].join("\n")
     );
     return;
   }
 
+  if (text === "/updates" || lower === "inu updates & date") {
+    await sendTelegramMessage(activeToken, chatId, answerInuQuery("inu updates and date", pool));
+    return;
+  }
 
-  // ተማሪው መግባቱን ማረጋገጥ እና የዘመነ የዳታቤዝ መረጃ መውሰድ
-  const freshStudent = await getAuthenticatedStudent(pool, chatId);
-  if (!freshStudent) {
-    await sendMessage(
-      token,
+  if (lower === "ask inu anything") {
+    await sendTelegramMessage(
+      activeToken,
       chatId,
-      "እባክዎ መጀመሪያ በ Student ID፣ Password እና Full Name ይግቡ፦\n" +
-        "/login <Student_ID> <Password> | <Full_Name>"
+      `💬 ስለ INU ማንኛውንም ጥያቄዎን ወይም ዝመና የሚፈልጉትን ርዕስ እዚህ ይጻፉ።\n🕒 *ቀን እና ሰዓት (EAT):* ${nowEat}`
     );
     return;
   }
 
-  if (!isCampusOnlyQuery(text)) {
-    await sendMessage(
-      token,
-      chatId,
-      "ይህ ቦት ከInjibara University ካምፓስ፣ ከምዝገባ/ፈተና ቀናት እና ከውጤቶችዎ ጋር የተያያዙ የዘመነ መረጃዎችን ብቻ ይመልሳል።"
-    );
-    return;
-  }
-
-  const aiReply = await answerCampusQuery({
-    pool,
-    prompt: text,
-    student: freshStudent,
-    forcedLang: null,
-  });
-  await sendMessage(token, chatId, aiReply);
+  const replyText = answerInuQuery(text || "INU general update", pool);
+  await sendTelegramMessage(activeToken, chatId, replyText);
 }
 
-async function pollLoop(pool, defaultPassword, token, offset = 0) {
-  let nextOffset = offset;
-  while (true) {
-    try {
-      const updates = await telegramApi(token, "getUpdates", {
-        offset: nextOffset,
-        timeout: 25,
-        allowed_updates: ["message"],
-      });
-
-      if (Array.isArray(updates)) {
-        for (const upd of updates) {
-          nextOffset = Number(upd.update_id) + 1;
-          if (upd.message) {
-            await processIncomingMessage(pool, defaultPassword, token, upd.message);
-          }
-        }
-      }
-    } catch (err) {
-      console.error("Telegram bot polling error:", err.message);
-      await new Promise((r) => setTimeout(r, 4000));
-    }
-  }
-}
-
-function normalizeBotOptions(poolOrOptions, defaultPassword = "stud123") {
-  if (poolOrOptions && typeof poolOrOptions.query === "function") {
-    return { pool: poolOrOptions, defaultPassword };
-  }
-  if (poolOrOptions && typeof poolOrOptions === "object") {
-    return {
-      pool: poolOrOptions.pool,
-      defaultPassword: poolOrOptions.defaultPassword 
-
- defaultPassword,
-    };
-  }
-  return { pool: null, defaultPassword };
-}
-
-function startTelegramBot(poolOrOptions, defaultPassword = "stud123") {
+function startTelegramBotPolling(pool, defaultPassword) {
   const token = getBotToken();
   if (!token) {
-    console.warn("TELEGRAM_BOT_TOKEN not set in .env — Telegram bot disabled.");
+    console.warn("[telegramBot] No TELEGRAM_BOT_TOKEN found; polling skipped.");
     return;
   }
+  if (botPollState.running) return;
+  botPollState.running = true;
 
-  const { pool, defaultPassword: resolvedDefaultPassword } = normalizeBotOptions(
-    poolOrOptions,
-    defaultPassword
-  );
+  const pollLoop = async () => {
+    while (botPollState.running) {
+      try {
+        const res = await fetch(
+          `https://api.telegram.org/bot${token}/getUpdates?timeout=25&offset=${botPollState.offset}`,
+          { signal: AbortSignal.timeout(32000) }
+        );
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.result)) {
+          botPollState.lastError = null;
+          for (const update of data.result) {
+            botPollState.offset = Number(update.update_id) + 1;
+            botPollState.lastUpdateAt = new Date().toISOString();
+            if (update.message) {
+              await processIncomingMessage(pool, defaultPassword, token, update.message);
+            }
+          }
+        }
+      } catch (err) {
+        botPollState.lastError = err && err.message ? err.message : "Polling error";
+        await new Promise((r) => setTimeout(r, 4000));
+      }
+    }
+  };
 
-  if (!pool 
-
- typeof pool.query !== "function") {
-    console.warn("Telegram bot skipped: valid MySQL pool was not provided.");
-    return;
-  }
-
-  console.log("Starting Injibara University Telegram Bot...");
-  pollLoop(pool, resolvedDefaultPassword, token, 0).catch((err) => {
-    console.error("Telegram bot fatal error:", err.message);
-  });
+  pollLoop();
 }
 
-module.exports = { startTelegramBot };
+function generateLinkCode() {
+  return crypto.randomBytes(3).toString("hex").toUpperCase();
+}
+
+module.exports = {
+  getBotToken,
+  getRegistrarBaseUrl,
+  getGradeEndpointUrl,
+  fetchMyGradeFromRegistrar,
+  processIncomingMessage,
+  startTelegramBotPolling,
+  generateLinkCode,
+  sendTelegramMessage,
+};
