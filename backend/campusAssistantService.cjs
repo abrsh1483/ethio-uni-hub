@@ -1,5 +1,6 @@
 const INU_WEBSITE = String(process.env.INU_WEBSITE_URL || "https://www.inu.edu.et").replace(/\/+$/, "");
-const INU_TG_CHANNEL = String(process.env.INU_TG_CHANNEL || "injiuniversity").replace(/^@/, "");
+const INU_TG_CHANNEL = String(process.env.INU_TG_CHANNEL || "injiuniversity").replace(/^https?:\/\/t\.me\/(?:s\/)?/i, "").replace(/^@/, "").replace(/\/+$/, "");
+const INU_FACEBOOK_URL = String(process.env.INU_FACEBOOK_URL || "https://web.facebook.com/Injiuni/?_rdc=1&_rdr#").trim();
 const REGISTRAR_URL = String(process.env.INU_REGISTRAR_URL || "http://172.16.2.3").replace(/\/+$/, "");
 
 const INU_LOCAL_DATA = [
@@ -192,6 +193,30 @@ async function fetchInuWebsiteDirect() {
   }
 }
 
+
+async function fetchFacebookDirect() {
+  try {
+    const res = await fetch(INU_FACEBOOK_URL, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      },
+      signal: AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined,
+    });
+    if (!res.ok) return "";
+    const html = await res.text();
+    const clean = html
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 2000);
+    return clean ? `[INU Facebook (${INU_FACEBOOK_URL})]: ${clean}` : "";
+  } catch {
+    return "";
+  }
+}
+
 async function fetchTelegramDirect() {
   try {
     const res = await fetch(`https://t.me/s/${INU_TG_CHANNEL}`, {
@@ -301,10 +326,11 @@ async function answerCampusQuery({ pool = null, prompt = "", student = null, for
   }
 
   const outsideLocal = !isInLocalData(q);
-  const [dbCtx, inuWebCtx, tgCtx, googleCtx] = await Promise.all([
+  const [dbCtx, inuWebCtx, tgCtx, fbCtx, googleCtx] = await Promise.all([
     fetchDatabaseContext(pool, q, student),
     fetchInuWebsiteDirect(),
     fetchTelegramDirect(),
+    fetchFacebookDirect(),
     fetchGoogleSearchDirect(q),
   ]);
 
@@ -312,6 +338,7 @@ async function answerCampusQuery({ pool = null, prompt = "", student = null, for
     dbCtx,
     outsideLocal ? "" : INU_LOCAL_DATA,
     inuWebCtx,
+    fbCtx,
     googleCtx,
     tgCtx,
   ]
@@ -333,5 +360,6 @@ module.exports = {
   answerCampusQuery,
   getGoogleMapsUrl,
   INU_WEBSITE,
+  INU_FACEBOOK_URL,
   REGISTRAR_URL,
 };
