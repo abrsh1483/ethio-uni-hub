@@ -19,6 +19,18 @@ export default function StudentDashboard({
   const isAm = lang === "am";
 
   const [tab, setTab] = useState("courses");
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const moreMenuRef = useRef(null);
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    const onDocClick = (e) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target)) {
+        setMoreMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [moreMenuOpen]);
   const [courses, setCourses] = useState([]);
   const [registrations, setRegistrations] = useState([]);
   const [resultsData, setResultsData] = useState({

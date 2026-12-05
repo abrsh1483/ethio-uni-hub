@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 const API_BASE = ENV_ORIGIN || "";
@@ -148,11 +148,42 @@ function getLocalCampusAnswer(question, isAm) {
   return null;
 }
 
+function getAiStorageKey(student) {
+  const id = String(student?.institution_student_id || student?.student_id || student?.id || "guest").trim().toUpperCase();
+  return `ethio_uni_campus_ai_history_${id}`;
+}
+
+function loadSavedMessages(student) {
+  try {
+    const raw = localStorage.getItem(getAiStorageKey(student));
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function CampusAiAssistant({ isAm = false, student = null }) {
   const [prompt, setPrompt] = useState("");
-  const [messages, setMessages] = useState([]);
+  const [messages, setMessages] = useState(() => loadSavedMessages(student));
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
+  useEffect(() => {
+    setMessages(loadSavedMessages(student));
+  }, [student?.institution_student_id, student?.student_id, student?.id]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(getAiStorageKey(student), JSON.stringify(messages));
+    } catch {}
+  }, [messages, student?.institution_student_id, student?.student_id, student?.id]);
+
+  const clearChatHistory = () => {
+    setMessages([]);
+    try {
+      localStorage.removeItem(getAiStorageKey(student));
+    } catch {}
+  };
 
   const token =
     localStorage.getItem("ethio_uni_token") ||
@@ -162,7 +193,9 @@ export default function CampusAiAssistant({ isAm = false, student = null }) {
   const speakText = (text) => {
     if (!("speechSynthesis" in window) || !text) return;
     window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
+    const cleanSpoken = String(text || "").replace(/[*_`#]+/g, "");
+    const utter = new SpeechSynthesisUtterance(cleanSpoken);
+    utter.lang = isAm ? "am-ET" : "en-US";
     utter.lang = /[\u1200-\u137F]/.test(text) ? "am-ET" : "en-US";
     window.speechSynthesis.speak(utter);
   };
@@ -180,6 +213,7 @@ export default function CampusAiAssistant({ isAm = false, student = null }) {
     }
 
     const recognition = new SpeechRecognition();
+    recognition.lang = isAm ? "am-ET" : "en-US";
     recognition.lang = isAm ? "am-ET" : "en-US";
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
@@ -228,7 +262,7 @@ export default function CampusAiAssistant({ isAm = false, student = null }) {
         data.answer ||
         (isAm ? "መልስ ማግኘት አልተቻለም።" : "No answer returned.");
 
-      setMessages([{ question: q, answer: replyText }]);
+      setMessages((prev) => [...prev, { question: q, answer: replyText, time: new Date().toLocaleTimeString() }]);
       speakText(replyText);
     } catch {
       const fallbackMsg =
@@ -236,7 +270,7 @@ export default function CampusAiAssistant({ isAm = false, student = null }) {
         (isAm
           ? "የኔትወርክ ስህተት ተከስቷል።"
           : "Network error while contacting Campus AI.");
-      setMessages([{ question: q, answer: fallbackMsg }]);
+      setMessages((prev) => [...prev, { question: q, answer: fallbackMsg, time: new Date().toLocaleTimeString() }]);
       if (localCampusMatch) speakText(localCampusMatch);
     } finally {
       setLoading(false);
@@ -291,7 +325,13 @@ export default function CampusAiAssistant({ isAm = false, student = null }) {
 
       {messages.length > 0 && (
         <div className="mb-3">
-          {messages.map((m, idx) => (
+          <div className="d-flex justify-content-between align-items-center mb-2">
+  <small style={{ opacity: 0.8 }}>{isAm ? "\u12e8\u1270\u1240\u1218\u1321 \u1295\u130d\u130d\u122d (Saved)" : "Saved Chat History"} ({messages.length})</small>
+  <button type="button" onClick={clearChatHistory} style={{ fontSize: 12, padding: "3px 10px", borderRadius: 6, border: "1px solid #ef4444", background: "transparent", color: "#fca5a5", cursor: "pointer" }}>
+    {isAm ? "\u1273\u122a\u12ae \u12a0\u1325\u12f3" : "Clear History"}
+  </button>
+</div>
+{messages.map((m, idx) => (
             <div
               key={idx}
               className="p-3 rounded-3"
