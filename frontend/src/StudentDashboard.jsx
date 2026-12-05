@@ -359,7 +359,8 @@ const [moreMenuOpen, setMoreMenuOpen] = useState(false);
 {tab === "courses" && (
   <div className="card bg-dark text-light border-secondary p-4 shadow-sm mt-3">
     <div className="d-flex flex-wrap justify-content-between align-items-start gap-3 border-bottom border-secondary pb-3 mb-4">
-      <div>
+      {tab === "courses" && (
+<div>
         <h5 className="text-info fw-bold mb-1">
           {isAm
             ? "?????? ?????? ???? ?????? ?? ??? ???? ???"
@@ -371,6 +372,7 @@ const [moreMenuOpen, setMoreMenuOpen] = useState(false);
             : "Please fill out your details accurately and upload your passport-size photo."}
         </small>
       </div>
+)}
 
       <div className="text-center">
         <div
