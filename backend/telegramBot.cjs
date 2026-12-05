@@ -242,107 +242,119 @@ try {
   campusService = require("./campusAssistantService.cjs");
 } catch {}
 
-async function answerInuQuery(queryText, pool) {
+async function askAiChatbotForTelegram(queryText, pool) {
   const q = String(queryText || "").trim();
-  const lower = q.toLowerCase();
   const nowEat = getCurrentEatDateTime();
   const registrarEndpoint = getGradeEndpointUrl();
 
+  // 1. Try campusAssistantService.answerCampusQuery first (supports sync/async)
   if (campusService && typeof campusService.answerCampusQuery === "function") {
     try {
-      const rawAnswer = await campusService.answerCampusQuery(q, pool);
-      const dynamicAnswer = typeof rawAnswer === "object" && rawAnswer !== null
-        ? (rawAnswer.answer || rawAnswer.text || rawAnswer.message || JSON.stringify(rawAnswer))
-        : String(rawAnswer || "");
-      const trimmed = dynamicAnswer.trim();
+      const res = await campusService.answerCampusQuery(q, pool);
+      const text = typeof res === "object" && res !== null
+        ? (res.reply || res.answer || res.text || res.message || "")
+        : String(res || "");
+      const cleaned = text.trim();
       if (
-        trimmed &&
-        trimmed !== "[object Promise]" &&
-        !/^welcome!s*ask any question about injibara university/i.test(trimmed)
+        cleaned &&
+        cleaned !== "[object Promise]" &&
+        !/^welcome!\s*ask any question about injibara university/i.test(cleaned)
       ) {
-        return `${trimmed}\n\nDate & Time (EAT): ${nowEat}`;
+        return `${cleaned}\n\nDate & Time (EAT): ${nowEat}`;
       }
     } catch {}
   }
 
-  if (
-    lower.includes("library") ||
-    lower.includes("??-?????") ||
-    lower.includes("?? ?????") ||
-    lower.includes("book") ||
-    lower.includes("study") ||
-    lower.includes("read")
-  ) {
+  // 1b. Call local /api/ai/chat endpoint if running in same process/server
+  try {
+    const localPort = Number(process.env.PORT || 5000);
+    const chatRes = await fetch(`http://127.0.0.1:${localPort}/api/ai/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: q, prompt: q, query: q }),
+      signal: AbortSignal.timeout(12000),
+    });
+    if (chatRes.ok) {
+      const chatData = await chatRes.json();
+      const chatText = String(
+        chatData?.reply || chatData?.answer || chatData?.text || chatData?.message || ""
+      ).trim();
+      if (
+        chatText &&
+        chatText !== "[object Promise]" &&
+        !/^welcome!\s*ask any question about injibara university/i.test(chatText)
+      ) {
+        return `${chatText}\n\nDate & Time (EAT): ${nowEat}`;
+      }
+    }
+  } catch {}
+
+  // 2. Try Gemini API directly if GEMINI_API_KEY is configured in environment
+  const geminiKey = String(process.env.GEMINI_API_KEY || "").trim();
+  if (geminiKey) {
+    try {
+      const model = String(process.env.GEMINI_MODEL || "gemini-2.5-flash").trim();
+      const prompt = [
+        "You are the official AI assistant for Ethio Uni Hub and Injibara University (INU) in Ethiopia.",
+        "Answer clearly, accurately, and concisely in the same language as the user's question (English or Amharic).",
+        "Handle typos gracefully (e.g., 'librar' -> library, 'whre' -> where, 'inu' -> Injibara University).",
+        "If asked about grades, mention INU Registrar /My-Grade (http://172.16.2.3/My-Grade) via the 'My Grade' button or /grade.",
+        `Current Date & Time (EAT): ${nowEat}`,
+        `User Question: ${q}`,
+      ].join("\n");
+
+      const apiRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+          }),
+          signal: AbortSignal.timeout(15000),
+        }
+      );
+
+      if (apiRes.ok) {
+        const data = await apiRes.json();
+        const candidateText =
+          data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("").trim() || "";
+        if (candidateText) {
+          return `${candidateText}\n\nDate & Time (EAT): ${nowEat}`;
+        }
+      }
+    } catch {}
+  }
+
+  // 3. Fallback knowledge base supporting typos & general questions
+  const lower = q.toLowerCase();
+  if (/(librar|book|study)/i.test(lower)) {
     return [
-      "Injibara University (INU) Library Info:",
-      "- Location: Inside Injibara University main campus (Injibara, Awi Zone, Amhara Region, Ethiopia).",
-      "- Purpose: Provides reading halls, reference books, textbooks, digital/e-resources, and quiet study spaces for students, lecturers, and researchers.",
-      "- Tip: Check your department or campus library desk for current opening hours and borrowing rules.",
+      "Injibara University (INU) Library:",
+      "- Located inside Injibara University main campus (Injibara, Awi Zone, Amhara Region, Ethiopia).",
+      "- Offers reading halls, textbooks, reference materials, and study spaces for students and staff.",
       `Date & Time (EAT): ${nowEat}`,
     ].join("\n");
   }
 
-  if (
-    lower.includes("what is inu") ||
-    lower.includes("about inu") ||
-    lower.includes("injibara university") ||
-    lower.includes("where is inu") ||
-    lower.includes("location") ||
-    lower.includes("where") ||
-    lower.includes("??") ||
-    lower.includes("???? ??")
-  ) {
+  if (/(inu|injibara|where|what|usa|ethiopia|??|????)/.test(lower)) {
     return [
-      "Injibara University (INU) Overview:",
-      "- Full Name: Injibara University (INU) ? public higher education institution in Ethiopia.",
-      "- Location: Injibara town, Awi Zone, Amhara Region, Ethiopia (official site: https://www.inu.edu.et).",
-      "- Academics & Campus: Offers undergraduate and postgraduate programs across colleges/faculties (such as Computing/IT, Engineering, Natural & Computational Sciences, Business & Economics, Agriculture, Social Sciences, Health, etc.), supported by campus libraries, dormitories, dining, clinic, and student portals.",
-      `Date & Time (EAT): ${nowEat}`,
-    ].join("\n");
-  }
-
-  if (
-    lower.includes("date") ||
-    lower.includes("time") ||
-    lower.includes("??") ||
-    lower.includes("???") ||
-    lower.includes("update") ||
-    lower.includes("???") ||
-    lower.includes("news")
-  ) {
-    return [
-      `Date & Time (EAT): ${nowEat}`,
-      "Injibara University (INU) ? Ethio Uni Hub Status:",
-      `- Registrar Grade Endpoint: ${registrarEndpoint}`,
-      "- Portal & Telegram Bot (@ethio_uni_hub_1483_bot) are active.",
-      "- Ask any question about INU (library, departments, registrar, grades, admissions, or campus life).",
-    ].join("\n");
-  }
-
-  if (
-    lower.includes("grade") ||
-    lower.includes("???") ||
-    lower.includes("???") ||
-    lower.includes("registrar") ||
-    lower.includes("172.16.2.3")
-  ) {
-    return [
-      "INU My Grade Service:",
-      "- Tap 'My Grade' or send /grade to fetch your taken courses and grades.",
-      "- Enter your INU Registrar Username and Password step by step (never saved to DB or disk).",
-      `- Endpoint: ${registrarEndpoint} (accessible on INU campus network/LAN/VPN or local server).`,
+      "Injibara University (INU) & General Info:",
+      "- Injibara University (INU) is a public university in Injibara, Awi Zone, Amhara Region, Ethiopia (https://www.inu.edu.et).",
+      `- Registrar grade lookup endpoint: ${registrarEndpoint} (use 'My Grade' or /grade).`,
       `Date & Time (EAT): ${nowEat}`,
     ].join("\n");
   }
 
   return [
-    `Injibara University (INU) Assistant`,
-    `Your Question: ${q || "INU general inquiry"}`,
-    "- INU is a public university located in Injibara, Awi Zone, Amhara Region, Ethiopia (https://www.inu.edu.et).",
-    `- For grades via ${registrarEndpoint}, tap 'My Grade' or send /grade.`,
-    "- Ask specific questions (e.g., library, departments, registrar, grades, date/updates) for targeted details.",
-    `Date & Time (EAT): ${nowEat}`,
+    `INU AI Assistant (${nowEat})`,
+    `Question: ${q}`,
+    "- Ask about Injibara University (INU), library, academics, updates/date, or use 'My Grade' / /grade for grades.",
   ].join("\n");
+}
+
+async function answerInuQuery(queryText, pool) {
+  return askAiChatbotForTelegram(queryText, pool);
 }
 
 async function sendTelegramMessage(token, chatId, text, extra = {}) {
