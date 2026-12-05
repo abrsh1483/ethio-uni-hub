@@ -1,9 +1,10 @@
 const INU_WEBSITE = process.env.INU_WEBSITE_URL || "https://www.inu.edu.et";
 
-const INU_CAMPUS_KNOWLEDGE = `
-Injibara University (\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272) - Public University in Injibara, Awi Zone, Amhara Region, Ethiopia.
-Official Website: ${INU_WEBSITE}
-`;
+const INU_CAMPUS_KNOWLEDGE = [
+  "Injibara University (INU) is a public university in Injibara, Awi Zone, Amhara Region, Ethiopia.",
+  "Official Website: " + INU_WEBSITE,
+  "Motto: Explore Your Potential!"
+].join("\n");
 
 async function fetchLiveInuWebsiteSnippet() {
   try {
@@ -20,7 +21,7 @@ async function fetchLiveInuWebsiteSnippet() {
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 1200);
-    return cleaned ? `\n[Live INU Web]: ${cleaned}` : "";
+    return cleaned ? "\n[Live INU Web]: " + cleaned : "";
   } catch {
     return "";
   }
@@ -31,20 +32,20 @@ async function fetchLiveCampusDbData(pool, student) {
 
   if (student && typeof student === "object") {
     const profileBits = [
-      student.full_name ? `Name: ${student.full_name}` : "",
-      student.institution_student_id ? `Student ID: ${student.institution_student_id}` : "",
-      student.student_id ? `DB ID: ${student.student_id}` : "",
-      student.department ? `Department: ${student.department}` : "",
-      student.year ? `Year: ${student.year}` : "",
-      student.semester ? `Semester: ${student.semester}` : "",
-      student.role ? `Role: ${student.role}` : "Role: Student",
+      student.full_name ? "Name: " + student.full_name : "",
+      student.institution_student_id ? "Student ID: " + student.institution_student_id : "",
+      student.student_id ? "DB ID: " + student.student_id : "",
+      student.department ? "Department: " + student.department : "",
+      student.year ? "Year: " + student.year : "",
+      student.semester ? "Semester: " + student.semester : "",
+      student.role ? "Role: " + student.role : "Role: Student",
     ].filter(Boolean);
     if (profileBits.length) {
-      parts.push(`[Logged-in User Info]: ${profileBits.join(", ")}`);
+      parts.push("[Logged-in User Info]: " + profileBits.join(", "));
     }
   }
 
-  if (!pool) return parts.length ? `\n${parts.join("\n")}` : "";
+  if (!pool) return parts.length ? "\n" + parts.join("\n") : "";
 
   try {
     const [newsRows] = await Promise.race([
@@ -55,19 +56,15 @@ async function fetchLiveCampusDbData(pool, student) {
     if (Array.isArray(newsRows) && newsRows.length > 0) {
       parts.push(
         "[Latest Campus News]: " +
-          newsRows.map((n) => `${n.title}: ${String(n.content || "").slice(0, 120)}`).join(" | ")
+          newsRows.map((n) => (n.title || "") + ": " + String(n.content || "").slice(0, 120)).join(" | ")
       );
     }
 
-    const sid = Number(student?.student_id);
+    const sid = Number(student && student.student_id);
     if (Number.isInteger(sid) && sid > 0) {
       const [gradeRows] = await Promise.race([
         pool.query(
-          `SELECT g.mid_score, g.assignment_score, g.final_score, g.score, g.grade, c.code, c.title
-           FROM grades g
-           LEFT JOIN courses c ON g.course_id = c.course_id
-           WHERE g.student_id = ? AND g.released_to_student = 1
-           ORDER BY g.grade_id DESC`,
+          "SELECT g.mid_score, g.assignment_score, g.final_score, g.score, g.grade, c.code, c.title FROM grades g LEFT JOIN courses c ON g.course_id = c.course_id WHERE g.student_id = ? AND g.released_to_student = 1 ORDER BY g.grade_id DESC",
           [sid]
         ),
         new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 1500)),
@@ -79,62 +76,74 @@ async function fetchLiveCampusDbData(pool, student) {
             gradeRows
               .map(
                 (r) =>
-                  `${r.code || "COURSE"}: Mid ${r.mid_score ?? "-"}, Asg ${r.assignment_score ?? "-"}, Final ${r.final_score ?? "-"}, Total ${r.score ?? "-"} (${r.grade || "-"})`
+                  (r.code || "COURSE") +
+                  ": Mid " + (r.mid_score ?? "-") +
+                  ", Asg " + (r.assignment_score ?? "-") +
+                  ", Final " + (r.final_score ?? "-") +
+                  ", Total " + (r.score ?? "-") +
+                  " (" + (r.grade || "-") + ")"
               )
               .join(" | ")
         );
       }
     }
   } catch (err) {
-    console.error("DB lookup error:", err.message);
+    console.error("DB lookup error:", err && err.message ? err.message : err);
   }
 
-  return parts.length ? `\n${parts.join("\n")}` : "";
+  return parts.length ? "\n" + parts.join("\n") : "";
 }
 
-async function callGeminiFast(promptText, contextBlock, isAm) {
+async function callGeminiFast(promptText, contextBlock, hasEthiopic) {
   const apiKey = String(process.env.GEMINI_API_KEY || "").trim();
   if (!apiKey) return null;
 
-  const model = String(process.env.GEMINI_MODEL || "gemini-2.5-flash").trim();
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const preferred = String(process.env.GEMINI_MODEL || "").trim();
+  const models = [...new Set([preferred, "gemini-2.5-flash", "gemini-2.0-flash"].filter(Boolean))];
 
   const langInstruction = hasEthiopic
-    ? "The user asked in Amharic. You MUST write your entire response in clear, natural Amharic."
-    : "The user asked in English. You MUST write your entire response in clear, natural English. Do NOT write the response in Amharic unless the user asked in Amharic.";
+    ? "The user wrote in Amharic. Reply strictly in clear, natural Amharic."
+    : "The user wrote in English. Reply strictly in clear, natural English. Do NOT write in Amharic.";
 
   const promptBody = [
-    `You are the fast, accurate AI assistant for Injibara University (INU, ${INU_WEBSITE}).`,
-    "Answer any question about Injibara University (academics, dorms, library, cafeteria, clinic, gates, news, admissions, rules, or the logged-in student's profile/ID/grades from context) accurately and without delay.",
+    "You are the fast, helpful AI assistant for Injibara University (INU, " + INU_WEBSITE + ").",
+    "Answer any question clearly and accurately?including Injibara University facts, campus life, academics, news, general questions, or the logged-in student's profile/ID/grades from context.",
     langInstruction,
     contextBlock,
-    `Question: ${promptText}`,
+    "Question: " + promptText,
   ]
     .filter(Boolean)
     .join("\n");
 
-  for (const useSearch of [true, false]) {
-    try {
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: promptBody }] }],
-          ...(useSearch ? { tools: [{ google_search: {} }] } : {}),
-        }),
-        signal: AbortSignal.timeout ? AbortSignal.timeout(6500) : undefined,
-      });
-      const data = await res.json().catch(() => ({}));
-      const text = data?.candidates?.[0]?.content?.parts
-        ?.map((p) => p?.text || "")
-        .join("")
-        .trim();
+  for (const model of models) {
+    const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(apiKey);
+    for (const useSearch of [true, false]) {
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: promptBody }] }],
+            ...(useSearch ? { tools: [{ google_search: {} }] } : {}),
+          }),
+          signal: AbortSignal.timeout ? AbortSignal.timeout(7000) : undefined,
+        });
+        const data = await res.json().catch(() => ({}));
+        const text =
+          data &&
+          data.candidates &&
+          data.candidates[0] &&
+          data.candidates[0].content &&
+          Array.isArray(data.candidates[0].content.parts)
+            ? data.candidates[0].content.parts.map((p) => (p && p.text) || "").join("").trim()
+            : "";
 
-      if (res.ok && text) {
-        return text;
+        if (res.ok && text) {
+          return text;
+        }
+      } catch (err) {
+        console.error("Gemini attempt failed (" + model + ", search=" + useSearch + "):", err && err.message ? err.message : err);
       }
-    } catch (err) {
-      console.error("Gemini fast attempt failed:", err.message);
     }
   }
 
@@ -149,11 +158,10 @@ async function answerCampusQuery({
 } = {}) {
   const cleanPrompt = String(prompt || "").trim();
   const hasEthiopic = /[\u1200-\u137F]/.test(cleanPrompt);
-  const isAm = hasEthiopic || forcedLang === "am";
 
   if (!cleanPrompt) {
-    return forcedLang === "am"
-      ? "???? ??? ??! ?? ????? ?????? (INU) ?????? ??? ????? (" + INU_WEBSITE + ")"
+    return hasEthiopic || forcedLang === "am"
+      ? "እንኳን ደህና መጠ! ስለ እንጅባራ ዩኒቨርሲቲ (INU) ማንኛውንም ጥያቅ ይጠይቅ፡" + " (" + INU_WEBSITE + ")"
       : "Welcome! Ask any question about Injibara University (INU). (" + INU_WEBSITE + ")";
   }
 
@@ -162,18 +170,18 @@ async function answerCampusQuery({
     fetchLiveCampusDbData(pool, student),
   ]);
 
-  const combinedContext = `${INU_CAMPUS_KNOWLEDGE}${liveWebInfo}${liveDbInfo}`.trim();
+  const combinedContext = (INU_CAMPUS_KNOWLEDGE + liveWebInfo + liveDbInfo).trim();
 
-  const aiReply = await callGeminiFast(cleanPrompt, combinedContext, isAm);
+  const aiReply = await callGeminiFast(cleanPrompt, combinedContext, hasEthiopic);
   if (aiReply) return aiReply;
 
   if (liveDbInfo) {
-    return `${liveDbInfo.trim()}\n\n\u12e8\u12e9\u1292\u1268\u122d\u1232\u1272\u12cd \u12f5\u1228-\u1308\u133d\u1365 ${INU_WEBSITE}`;
+    return liveDbInfo.trim() + "\n\n" + INU_WEBSITE;
   }
 
   return hasEthiopic
-    ? "???? ??? ??? ???? ??????? ???? ??? ?????\n" + INU_WEBSITE
-    : "Unable to fetch a live response right now. Please try again.\n" + INU_WEBSITE;
+    ? "በአሁኑ ሰዓት የዩራ ሠተ መረጃ መማልት አልተቸሀም፡ እባከዎ ድግመና ይሞከሩ፡" + "\n" + INU_WEBSITE
+    : "Unable to fetch a live answer right now. Please check GEMINI_API_KEY or try again.\n" + INU_WEBSITE;
 }
 
 module.exports = {
