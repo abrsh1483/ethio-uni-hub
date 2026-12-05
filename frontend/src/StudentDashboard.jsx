@@ -236,6 +236,14 @@ export default function StudentDashboard({
             >
               {isAm ? "የምዝገባ ቅጽ ክፈት" : "Open Registration Form"}
             </button>
+        <a
+          href="https://t.me/ethio_uni_hub_1483_bot"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn btn-outline-info btn-sm fw-semibold"
+        >
+          Telegram Bot (@ethio_uni_hub_1483_bot)
+        </a>
           )}
           
         </div>
