@@ -236,6 +236,7 @@ function App() {
   const [staffCodeInput, setStaffCodeInput] = React.useState("");
   const [passwordInput, setPasswordInput] = React.useState("");
   const [lang, setLang] = useState("am");
+  const isAm = (typeof lang !== "undefined" ? lang : "am") === "am";
   const t = TEXT[lang] === TEXT.en ? TEXT.en : TEXT.am;
 
   const [studentUser, setStudentUser] = useState(getInitialStudent);
