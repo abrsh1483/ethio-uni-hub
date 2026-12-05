@@ -236,8 +236,23 @@ function buildMainKeyboard() {
   };
 }
 
+
+let campusService = null;
+try {
+  campusService = require("./campusAssistantService.cjs");
+} catch {}
+
 function answerInuQuery(queryText, pool) {
   const q = String(queryText || "").trim();
+  if (campusService && typeof campusService.answerCampusQuery === "function") {
+    try {
+      const dynamicAnswer = campusService.answerCampusQuery(q, pool);
+      if (dynamicAnswer && String(dynamicAnswer).trim()) {
+        const nowEat = getCurrentEatDateTime();
+        return `${dynamicAnswer}\n\n?? *?? ?? ??? (EAT):* ${nowEat}`;
+      }
+    } catch {}
+  }
   const lower = q.toLowerCase();
   const nowEat = getCurrentEatDateTime();
   const registrarEndpoint = getGradeEndpointUrl();
@@ -505,6 +520,7 @@ module.exports = {
   getGradeEndpointUrl,
   fetchMyGradeFromRegistrar,
   processIncomingMessage,
+  startTelegramBot: startTelegramBotPolling,
   startTelegramBotPolling,
   generateLinkCode,
   sendTelegramMessage,
