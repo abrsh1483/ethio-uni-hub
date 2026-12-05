@@ -454,7 +454,7 @@ async function fetchRegistrarGradeFrom172(username, password) {
     const afterHtml = await authRes.text();
 
     // Detect if still on login page or invalid credentials
-    const stillLogin = /login|sign in|password/i.test(afterHtml) && !/grade|gpa|cgpa|course|semester|transcript|???/i.test(afterHtml);
+    const stillLogin = /login|sign in|password/i.test(afterHtml) && !/grade|gpa|cgpa|course|semester|transcript/i.test(afterHtml);
     if (stillLogin) {
       return {
         ok: false,
@@ -465,7 +465,7 @@ async function fetchRegistrarGradeFrom172(username, password) {
     // Try common grade/result endpoints on 172.16.2.3 if main post page doesn't show grade table yet
     let combinedText = stripHtml(afterHtml);
     const candidatePaths = ["/grades", "/grade", "/result", "/results", "/semester", "/transcript", "/student/grades", "/student/results"];
-    if (!/(A\+|A-|A|B\+|B-|B|C\+|C-|C|D|F|GPA|CGPA|???)/i.test(combinedText)) {
+    if (!/(A\+|A-|A|B\+|B-|B|C\+|C-|C|D|F|GPA|CGPA)/i.test(combinedText)) {
       for (const sub of candidatePaths) {
         try {
           const subUrl = new URL(sub, REGISTRAR_BASE_URL).toString();
@@ -477,7 +477,7 @@ async function fetchRegistrarGradeFrom172(username, password) {
           });
           if (subRes.ok) {
             const subTxt = stripHtml(await subRes.text());
-            if (/(A\+|A-|A|B\+|B-|B|C\+|C-|C|D|F|GPA|CGPA|???)/i.test(subTxt)) {
+            if (/(A\+|A-|A|B\+|B-|B|C\+|C-|C|D|F|GPA|CGPA)/i.test(subTxt)) {
               combinedText = subTxt;
               break;
             }
@@ -494,7 +494,7 @@ async function fetchRegistrarGradeFrom172(username, password) {
 
     return {
       ok: true,
-      summary: lines.join("\n") || "????? ??? ?? ?????? ?? ???? ??? ???????",
+      summary: lines.join("\n") || "??  ??  ?? ?  ?",
     };
   } catch (err) {
     return {
@@ -574,7 +574,7 @@ async function processIncomingMessage(pool, defaultPassword, token, message) {
   const pending = getPendingGrade(chatId);
   if (text === "/cancel") {
     clearPendingGrade(chatId);
-    await sendMessage(token, chatId, "???? ??? ?????? ?????? ?? /grade ??? ????? ???? ?????");
+    await sendMessage(token, chatId, "?    ?? /grade  ?? ? ??");
     return;
   }
 
@@ -582,14 +582,14 @@ async function processIncomingMessage(pool, defaultPassword, token, message) {
     if (pending.step === "await_user") {
       const regUser = text.trim();
       if (!regUser) {
-        await sendMessage(token, chatId, "???? ??????? ?Registrar Username ???? (???? INU1600702)?");
+        await sendMessage(token, chatId, "? ? ?Registrar Username ? (? INU1600702)?");
         return;
       }
       setPendingGrade(chatId, { step: "await_pass", username: regUser });
       await sendMessage(
         token,
         chatId,
-        "??? ?Registrar Password ???? (?????? ??? password ??????? ???? ??? ?? ??? ?? ????? ????? /cancel ???)?"
+        " ?Registrar Password ? (  password ? ?  ??  ?? ?? ?? /cancel )?"
       );
       return;
     }
@@ -598,47 +598,47 @@ async function processIncomingMessage(pool, defaultPassword, token, message) {
       const regUser = pending.username;
       const regPass = text.trim();
       clearPendingGrade(chatId);
-      await sendMessage(token, chatId, "? http://172.16.2.3 (INU Registrar) ????? ?????? ????? ?????? ?? ??...");
+      await sendMessage(token, chatId, "? http://172.16.2.3 (INU Registrar) ??  ??  ?? ??...");
       const result = await fetchRegistrarGradeFrom172(regUser, regPass);
       if (result.ok) {
         await sendMessage(
           token,
           chatId,
-          `?? ?????? ??? (${regUser}) ? 172.16.2.3:\n\n${result.summary.slice(0, 3200)}`
+          `??   (${regUser}) ? 172.16.2.3:\n\n${result.summary.slice(0, 3200)}`
         );
       } else if (result.reason === "INVALID_CREDENTIALS") {
         await sendMessage(
           token,
           chatId,
-          "?? ? http://172.16.2.3 ???? ??????? ???? ?Registrar Username ?? Password ???? ?????? ?????? /grade ???? ????? ?????"
+          "?? ? http://172.16.2.3 ? ? ? ?Registrar Username ?? Password ?   /grade ? ?? ??"
         );
       } else {
         await sendMessage(
           token,
           chatId,
-          "?? ? http://172.16.2.3 (INU Student Link) ?? ????? ??????? ?? ???? ?Injibara University ???? ???? ??? (Campus LAN/VPN) ??? ?? ???? ???? botu ?????? ???? ?? 172.16.2.3 ???? ???? ??????"
+          "?? ? http://172.16.2.3 (INU Student Link) ?? ?? ? ?? ? ?Injibara University ? ?  (Campus LAN/VPN)  ?? ? ? botu  ? ?? 172.16.2.3 ? ? "
         );
       }
       return;
     }
   }
 
-  if (text.startsWith("/grade") || /?????? ???|??? ???|semester grade|my grade/i.test(text)) {
+  if (text.startsWith("/grade") || / | |semester grade|my grade/i.test(text)) {
     const parts = text.trim().split(/\s+/);
     if (parts.length >= 3 && parts[0] === "/grade") {
       const regUser = parts[1];
       const regPass = parts.slice(2).join(" ");
-      await sendMessage(token, chatId, "? http://172.16.2.3 ????? ????? ?????? ?? ??...");
+      await sendMessage(token, chatId, "? http://172.16.2.3 ?? ??  ?? ??...");
       const result = await fetchRegistrarGradeFrom172(regUser, regPass);
       if (result.ok) {
-        await sendMessage(token, chatId, `?? ?????? ??? (${regUser}):\n\n${result.summary.slice(0, 3200)}`);
+        await sendMessage(token, chatId, `??   (${regUser}):\n\n${result.summary.slice(0, 3200)}`);
       } else {
         await sendMessage(
           token,
           chatId,
           result.reason === "INVALID_CREDENTIALS"
-            ? "?? ?Registrar Username ??? Password ????? ???"
-            : "?? http://172.16.2.3 ?????? (????? ???? ???/VPN ???????)?"
+            ? "?? ?Registrar Username  Password ?? "
+            : "?? http://172.16.2.3  (?? ? /VPN ?)?"
         );
       }
       return;
@@ -647,7 +647,7 @@ async function processIncomingMessage(pool, defaultPassword, token, message) {
     await sendMessage(
       token,
       chatId,
-      "?? ?????? ????? ? http://172.16.2.3 (INU Registrar) ????? ???? ?Registrar Username ???? (????? /cancel):"
+      "??  ?? ? http://172.16.2.3 (INU Registrar) ?? ? ?Registrar Username ? (?? /cancel):"
     );
     return;
   }
