@@ -1,3 +1,4 @@
+const inuLiveData = require("./inuLiveDataService.cjs");
 require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
@@ -1794,7 +1795,79 @@ async function startServer() {
     console.error("Startup DB setup error:", err.message);
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
+  
+app.post("/api/assessments/publish", async (req, res) => {
+  try {
+    const {
+      studentId,
+      studentName = "",
+      courseCode,
+      courseTitle = "",
+      midScore = "Pending",
+      assignmentScore = "Pending",
+      finalScore = "Pending",
+      totalScore = "Pending",
+      letterGrade = "-",
+      instructorName = "",
+    } = req.body || {};
+    if (!studentId || !courseCode) {
+      return res.status(400).json({ error: "studentId and courseCode are required" });
+    }
+    if (typeof pool !== "undefined" && pool) {
+      await inuLiveData.ensureAssessmentTables(pool);
+      await pool.query(
+        `INSERT INTO inu_course_assessments
+          (student_id, student_name, course_code, course_title, mid_score, assignment_score, final_score, total_score, letter_grade, instructor_name, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NOW())
+         ON CONFLICT (student_id, course_code) DO UPDATE SET
+          student_name = EXCLUDED.student_name,
+          course_title = EXCLUDED.course_title,
+          mid_score = EXCLUDED.mid_score,
+          assignment_score = EXCLUDED.assignment_score,
+          final_score = EXCLUDED.final_score,
+          total_score = EXCLUDED.total_score,
+          letter_grade = EXCLUDED.letter_grade,
+          instructor_name = EXCLUDED.instructor_name,
+          updated_at = NOW()`,
+        [
+          String(studentId).trim().toUpperCase(),
+          String(studentName).trim(),
+          String(courseCode).trim().toUpperCase(),
+          String(courseTitle).trim(),
+          String(midScore),
+          String(assignmentScore),
+          String(finalScore),
+          String(totalScore),
+          String(letterGrade),
+          String(instructorName).trim(),
+        ]
+      );
+    }
+    return res.json({ ok: true, studentId, courseCode });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || "Failed to publish assessment" });
+  }
+});
+
+app.get("/api/assessments/lookup", async (req, res) => {
+  try {
+    const studentId = String(req.query.studentId || "").trim().toUpperCase();
+    const courseCode = String(req.query.courseCode || "").trim().toUpperCase();
+    if (!studentId || !courseCode) {
+      return res.status(400).json({ error: "studentId and courseCode query params are required" });
+    }
+    const text = await inuLiveData.lookupStudentCourseAssessment(typeof pool !== "undefined" ? pool : null, {
+      studentId: studentId.startsWith("INU") ? studentId : "INU" + studentId,
+      rawId: studentId,
+      courseCode: courseCode.replace(/[-\s]+/g, ""),
+    });
+    return res.json({ ok: true, result: text });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || "Lookup failed" });
+  }
+});
+
+app.listen(PORT, "0.0.0.0", () => {
     console.log(`Server listening on port ${PORT}`);
     if (process.env.TELEGRAM_BOT_TOKEN && typeof startTelegramBot === "function") {
       console.log("Starting Injibara University Telegram Bot...");
