@@ -855,68 +855,6 @@ function App() {
           </section>
         </main>
       )}
-                <div style={{ fontSize: "clamp(0.95rem, 3vw, 1.15rem)", fontWeight: 800, letterSpacing: 1.5, color: "#ffffff" }}>WELCOME</div>
-                <div style={{ fontSize: 11, color: "#bae6fd", marginTop: 2 }}>{isAm ? "\u12a5\u1295\u12f5\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272" : "Injibara University"}</div>
-              </div>
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, padding: 4, borderRadius: 999, background: "rgba(7,15,30,0.95)", border: "1px solid rgba(56,189,248,0.22)", marginBottom: 18 }}>
-              <button type="button" onClick={() => setLoginTab("student")} style={{ padding: "8px 10px", borderRadius: 999, border: "none", fontWeight: 700, fontSize: "clamp(0.78rem, 2.5vw, 0.88rem)", cursor: "pointer", background: loginTab === "student" ? "linear-gradient(90deg, #0284c7, #0ea5e9)" : "transparent", color: loginTab === "student" ? "#ffffff" : "#cbd5e1", transition: "all 0.2s ease" }}>
-                {isAm ? "\u12e8\u1270\u121b\u122a \u1218\u130d\u1262\u12eb" : "Student Login"}
-              </button>
-              <button type="button" onClick={() => setLoginTab("staff")} style={{ padding: "8px 10px", borderRadius: 999, border: "none", fontWeight: 700, fontSize: "clamp(0.78rem, 2.5vw, 0.88rem)", cursor: "pointer", background: loginTab === "staff" ? "linear-gradient(90deg, #0284c7, #0ea5e9)" : "transparent", color: loginTab === "staff" ? "#ffffff" : "#cbd5e1", transition: "all 0.2s ease" }}>
-                {isAm ? "\u12a0\u1235\u1270\u121b\u122a / \u1230\u122b\u1270\u129b" : "Staff / Teacher"}
-              </button>
-            </div>
-            {loginTab === "student" ? (
-              <form onSubmit={handleStudentLogin} style={{ display: "grid", gap: 14 }}>
-                <div style={{ textAlign: "center" }}>
-                  <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#e2e8f0", marginBottom: 6 }}>
-                    {isAm ? "\u12e8\u1270\u121b\u122a \u1218\u1208\u12eb ID" : "Student ID"}
-                  </label>
-                  <input type="text" value={studentIdInput} onChange={(e) => setStudentIdInput(e.target.value)} placeholder="INU1600702" required style={{ width: "100%", padding: "11px 18px", borderRadius: 999, background: "#061124", color: "#f8fafc", border: "1px solid rgba(148,163,184,0.28)", textAlign: "center", outline: "none" }} />
-                </div>
-                <div style={{ textAlign: "center" }}>
-                  <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#e2e8f0", marginBottom: 6 }}>
-                    {isAm ? "\u1219\u1209 \u1235\u121d / \u12e8\u12ed\u120b\u134d \u1243\u120d" : "Full Name / Password"}
-                  </label>
-                  <input type="password" value={studentPassInput} onChange={(e) => setStudentPassInput(e.target.value)} placeholder={isAm ? "\u12e8\u12ed\u120b\u134d \u1243\u120d \u12eb\u1235\u130d\u1261" : "Password"} required style={{ width: "100%", padding: "11px 18px", borderRadius: 999, background: "#061124", color: "#f8fafc", border: "1px solid rgba(148,163,184,0.28)", textAlign: "center", outline: "none" }} />
-                </div>
-                {studentErr && <div style={{ color: "#fca5a5", fontSize: 13, textAlign: "center" }}>{studentErr}</div>}
-                <button type="submit" disabled={studentLoading} style={{ width: "100%", padding: "11px 18px", borderRadius: 999, border: "none", background: "linear-gradient(90deg, #0284c7, #2563eb)", color: "#ffffff", fontWeight: 700, fontSize: 14, cursor: "pointer", boxShadow: "0 8px 20px rgba(2,132,199,0.4)" }}>
-                  {studentLoading ? (isAm ? "\u12a5\u12e8\u1308\u1263 \u1290\u12cd..." : "Logging in...") : (isAm ? "\u121d\u130d\u1262\u12eb (Login)" : "Login")}
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={handleStaffLogin} style={{ display: "grid", gap: 12 }}>
-                <div style={{ textAlign: "center" }}>
-                  <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#e2e8f0", marginBottom: 6 }}>{t.role}</label>
-                  <select value={staffRoleInput} onChange={(e) => setStaffRoleInput(e.target.value)} style={{ width: "100%", padding: "10px 16px", borderRadius: 999, background: "#061124", color: "#f8fafc", border: "1px solid rgba(148,163,184,0.28)", textAlign: "center" }}>
-                    <option value="teacher">Teacher</option>
-                    <option value="head">Department Head</option>
-                    <option value="dean">Dean</option>
-                    <option value="staff">Staff / Registrar</option>
-                    <option value="admin">Admin</option>
-                  </select>
-                </div>
-                <div style={{ textAlign: "center" }}>
-                  <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#e2e8f0", marginBottom: 6 }}>{t.staffCode}</label>
-                  <input type="text" value={staffCodeInput} onChange={(e) => setStaffCodeInput(e.target.value)} required style={{ width: "100%", padding: "10px 16px", borderRadius: 999, background: "#061124", color: "#f8fafc", border: "1px solid rgba(148,163,184,0.28)", textAlign: "center" }} />
-                </div>
-                <div style={{ textAlign: "center" }}>
-                  <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#e2e8f0", marginBottom: 6 }}>{t.password}</label>
-                  <input type="password" value={staffPassInput} onChange={(e) => setStaffPassInput(e.target.value)} required style={{ width: "100%", padding: "10px 16px", borderRadius: 999, background: "#061124", color: "#f8fafc", border: "1px solid rgba(148,163,184,0.28)", textAlign: "center" }} />
-                </div>
-                {staffErr && <div style={{ color: "#fca5a5", fontSize: 13, textAlign: "center" }}>{staffErr}</div>}
-                <button type="submit" disabled={staffLoading} style={{ width: "100%", padding: "11px 18px", borderRadius: 999, border: "none", background: "linear-gradient(90deg, #16a34a, #22c55e)", color: "#ffffff", fontWeight: 700, cursor: "pointer" }}>
-                  {staffLoading ? t.loading : t.enter}
-                </button>
-              </form>
-            )}
-          </section>
-        </main>
-      )}
-      )}
-
       {activePage === "dashboard" && (
         <main style={{ maxWidth: 1160, margin: "0 auto", padding: "24px 16px" }}>
           {renderRoleDashboard()}
