@@ -145,8 +145,8 @@ async function askGeminiWithEnvAndSearch(promptText, contextBlock, am) {
   const envModel = String(process.env.GEMINI_MODEL || "").trim();
   const models = [...new Set([envModel, "gemini-2.5-flash", "gemini-2.0-flash"].filter(Boolean))];
   const langRule = am
-    ? "The user asked in Amharic. Answer strictly in clear, natural Amharic."
-    : "The user asked in English. Answer strictly in clear, natural English.";
+    ? "The user asked in Amharic. Answer strictly in clear, natural Amharic. Give the direct answer directly in the AI chat?do NOT tell the user to visit a website, click a page, or contact an office instead of answering."
+    : "The user asked in English. Answer strictly in clear, natural English. Give the direct answer directly in the AI chat?do NOT tell the user to visit a website, check a page, or contact an office instead of answering.";
 
   const fullPrompt = [
     "You are the bilingual AI assistant for Injibara University (INU) and Ethio Uni Hub.",
@@ -212,7 +212,7 @@ async function answerCampusQuery({ pool = null, prompt = "", student = null, for
   const aiAnswer = await askGeminiWithEnvAndSearch(q, combinedContext, am);
 
   if (aiAnswer) {
-    const cleanAi = String(aiAnswer).replace(/\?Google Maps \?\?\?[^\n]*/g, "");
+    const cleanAi = cleanDirectAiChatReply(String(aiAnswer).replace(/\?Google Maps \?\?\?[^\n]*/g, ""));
     return `${cleanAi}\n\n${mapLine}`;
   }
 
@@ -251,6 +251,30 @@ function buildDynamicGoogleMapsLink(queryText) {
     return "https://www.google.com/maps/search/?api=1&query=Injibara+University+Cafeteria+Injibara";
   }
   return "https://www.google.com/maps/search/?api=1&query=Injibara+University+Injibara+Ethiopia";
+}
+
+
+function cleanDirectAiChatReply(text) {
+  let out = String(text || "").trim();
+  if (!out) return "";
+
+  const lines = out.split("\n").filter((line) => {
+    const l = line.trim();
+    if (!l) return true;
+    const isRedirect =
+      l.includes("??????") ||
+      l.includes("??? ????") ||
+      l.includes("????? ????") ||
+      l.includes("????? ????") ||
+      l.includes("???? ?????") ||
+      l.toLowerCase().includes("visit the official website") ||
+      l.toLowerCase().includes("you can check") ||
+      l.toLowerCase().includes("please visit");
+    return !isRedirect;
+  });
+
+  out = lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  return out || String(text || "").trim();
 }
 
 module.exports = {
