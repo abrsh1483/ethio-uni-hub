@@ -242,14 +242,17 @@ try {
   campusService = require("./campusAssistantService.cjs");
 } catch {}
 
-function answerInuQuery(queryText, pool) {
+async function answerInuQuery(queryText, pool) {
   const q = String(queryText || "").trim();
   if (campusService && typeof campusService.answerCampusQuery === "function") {
     try {
-      const dynamicAnswer = campusService.answerCampusQuery(q, pool);
-      if (dynamicAnswer && String(dynamicAnswer).trim()) {
+      const rawAnswer = await campusService.answerCampusQuery(q, pool);
+      const dynamicAnswer = typeof rawAnswer === "object" && rawAnswer !== null
+        ? (rawAnswer.answer || rawAnswer.text || rawAnswer.message || JSON.stringify(rawAnswer))
+        : String(rawAnswer || "");
+      if (dynamicAnswer.trim() && dynamicAnswer.trim() !== "[object Promise]") {
         const nowEat = getCurrentEatDateTime();
-        return `${dynamicAnswer}\n\n?? *?? ?? ??? (EAT):* ${nowEat}`;
+        return `${dynamicAnswer.trim()}\n\nDate & Time (EAT): ${nowEat}`;
       }
     } catch {}
   }
@@ -304,6 +307,9 @@ function answerInuQuery(queryText, pool) {
 }
 
 async function sendTelegramMessage(token, chatId, text, extra = {}) {
+  if (text && typeof text.then === "function") text = await text;
+  if (typeof text === "object" && text !== null) text = text.text || text.message || JSON.stringify(text);
+  text = String(text || "");
   const activeToken = String(token || getBotToken()).trim();
   if (!activeToken || !chatId) return null;
 
@@ -313,7 +319,7 @@ async function sendTelegramMessage(token, chatId, text, extra = {}) {
     body: JSON.stringify({
       chat_id: chatId,
       text,
-      parse_mode: "Markdown",
+      // Plain text avoids Markdown asterisk/underscore collision
       reply_markup: buildMainKeyboard(),
       ...extra,
     }),
@@ -456,7 +462,7 @@ async function processIncomingMessage(pool, defaultPassword, token, message) {
   }
 
   if (text === "/updates" || lower === "inu updates & date") {
-    await sendTelegramMessage(activeToken, chatId, answerInuQuery("inu updates and date", pool));
+    await sendTelegramMessage(activeToken, chatId, await answerInuQuery("inu updates and date", pool));
     return;
   }
 
@@ -469,7 +475,7 @@ async function processIncomingMessage(pool, defaultPassword, token, message) {
     return;
   }
 
-  const replyText = answerInuQuery(text || "INU general update", pool);
+  const replyText = await answerInuQuery(text || "INU general update", pool);
   await sendTelegramMessage(activeToken, chatId, replyText);
 }
 
