@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState, useRef } from "react";
+import CampusAiAssistant from "./CampusAiAssistant.jsx";
 import { apiFetch } from "./api";
 
 function countFGrades(results = []) {
@@ -448,23 +449,66 @@ export default function StudentDashboard({
         </div>
       )}
 
-      {tab === "ai" && (
+            {tab === "ai" && (
+        <CampusAiAssistant isAm={isAm} student={student} />
+      )}
+
+      {tab === "status" && (
         <div style={cardStyle}>
-          <h3 style={sectionHeading}>
-            {isAm ? "የካምፓስ AI ረዳት" : "Campus AI Assistant"}
-          </h3>
-          <form onSubmit={askAi} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <input
-              style={{ ...inputStyle, flex: "1 1 260px" }}
-              placeholder={isAm ? "ጥያቄዎን ይጻፉ..." : "Ask a question..."}
-              value={aiPrompt}
-              onChange={(e) => setAiPrompt(e.target.value)}
-            />
-            <button type="submit" style={primaryBtn}>
-              {isAm ? "ላክ" : "Send"}
-            </button>
-          </form>
-          {aiReply && <div style={subBoxStyle}>{aiReply}</div>}
+          <h3 style={sectionHeading}>{isAm ? "My Status (\u12e8\u1270\u121b\u122a \u1201\u1294\u1273)" : "My Status"}</h3>
+          <p style={{ margin: "6px 0" }}><strong>{isAm ? "\u1235\u121d:" : "Name:"}</strong> {student?.full_name || student?.name || "-"}</p>
+          <p style={{ margin: "6px 0" }}><strong>Student ID:</strong> {student?.institution_student_id || student?.student_id || "-"}</p>
+          <p style={{ margin: "6px 0" }}><strong>Status:</strong> {student?.status || (isAm ? "\u1295\u1243 (Active)" : "Active")}</p>
+        </div>
+      )}
+
+      {tab === "grade" && (
+        <div style={cardStyle}>
+          <h3 style={sectionHeading}>{isAm ? "My Grade (\u12e8\u12cd\u1324\u1275 \u1218\u1228\u1303)" : "My Grade"}</h3>
+          {Array.isArray(results) && results.length > 0 ? (
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+                <thead>
+                  <tr style={{ borderBottom: "1px solid #334155", textAlign: "left" }}>
+                    <th style={{ padding: 8 }}>{isAm ? "\u12ae\u122d\u1235" : "Course"}</th>
+                    <th style={{ padding: 8 }}>Mid</th>
+                    <th style={{ padding: 8 }}>Final</th>
+                    <th style={{ padding: 8 }}>Total</th>
+                    <th style={{ padding: 8 }}>Grade</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {results.map((r, i) => (
+                    <tr key={r.id || i} style={{ borderBottom: "1px solid #1e293b" }}>
+                      <td style={{ padding: 8 }}>{r.course_title || r.course_code || r.title || "-"}</td>
+                      <td style={{ padding: 8 }}>{r.mid_exam ?? r.mid ?? "-"}</td>
+                      <td style={{ padding: 8 }}>{r.final_exam ?? r.final ?? "-"}</td>
+                      <td style={{ padding: 8 }}>{r.total ?? "-"}</td>
+                      <td style={{ padding: 8 }}><strong>{r.grade || "-"}</strong></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p>{isAm ? "\u12e8\u1270\u1218\u12d8\u1308\u1260 \u12cd\u1324\u1275 \u12a0\u1208\u1270\u1308\u1208\u1338\u121d\u1361" : "No grade records found."}</p>
+          )}
+        </div>
+      )}
+
+      {tab === "dormitory" && (
+        <div style={cardStyle}>
+          <h3 style={sectionHeading}>{isAm ? "My Dormitory (\u12e8\u12f6\u122d\u121d \u1218\u1228\u1303)" : "My Dormitory"}</h3>
+          <p style={{ margin: "6px 0" }}><strong>{isAm ? "\u1265\u120e\u12ad (Block):" : "Block:"}</strong> {student?.dorm_block || student?.block || (isAm ? "\u1260\u1228\u1302\u1235\u1270\u122d\u122b\u122d \u12ed\u1270\u1218\u1228\u1223\u120d" : "Assigned by Registrar")}</p>
+          <p style={{ margin: "6px 0" }}><strong>{isAm ? "\u12ad\u134d\u120d (Room):" : "Room:"}</strong> {student?.dorm_room || student?.room || "-"}</p>
+        </div>
+      )}
+
+      {tab === "inu" && (
+        <div style={cardStyle}>
+          <h3 style={sectionHeading}>INU Web Site</h3>
+          <p style={{ margin: "8px 0" }}><a href="https://www.inu.edu.et" target="_blank" rel="noreferrer" style={{ color: "#38bdf8", fontWeight: 700 }}>https://www.inu.edu.et</a></p>
+          <p style={{ margin: "8px 0" }}><a href="https://ethio-uni-hub.onrender.com" target="_blank" rel="noreferrer" style={{ color: "#facc15", fontWeight: 600 }}>https://ethio-uni-hub.onrender.com</a></p>
         </div>
       )}
 

@@ -340,7 +340,12 @@ export default function CampusAiAssistant({ isAm = false, student = null }) {
                 border: "1px solid rgba(56, 189, 248, 0.2)",
               }}
             >
-              <div className="fw-bold text-warning mb-2">{m.question}</div>
+              <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+  <div className="fw-bold text-warning">{m.question}</div>
+  <button type="button" onClick={() => speakText(m.answer)} style={{ fontSize: 12, padding: "2px 8px", borderRadius: 6, border: "1px solid #38bdf8", background: "transparent", color: "#7dd3fc", cursor: "pointer" }}>
+    {isAm ? "\ud83d\udd0a \u12a0\u12f3\u1218\u1325" : "\ud83d\udd0a Speak"}
+  </button>
+</div>
               <div
                 style={{
                   whiteSpace: "pre-line",
