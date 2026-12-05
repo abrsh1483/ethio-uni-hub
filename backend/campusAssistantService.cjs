@@ -151,7 +151,9 @@ async function answerCampusQuery({
   const isAm = forcedLang === "am" || /[\u1200-\u137F]/.test(cleanPrompt) || true;
 
   if (!cleanPrompt) {
-    return `\u12a5\u1295\u12b3\u1295 \u12f0\u1205\u1293 \u1218\u1321! \u1235\u1208 \u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 (INU) \u121b\u1295\u129b\u12cd\u1295\u121d \u1325\u12eb\u1244 \u12ed\u1320\u12ed\u1241\u1361 (${INU_WEBSITE})`;
+    return isAm
+      ? `\u12a5\u1295\u12b3\u1295 \u12f0\u1205\u1293 \u1218\u1321! \u1235\u1208 \u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 (INU) \u121b\u1295\u129b\u12cd\u1295\u121d \u1325\u12eb\u1244 \u12ed\u1320\u12ed\u1241\u1361 (${INU_WEBSITE})`
+      : `Welcome! Ask any question about Injibara University (INU). (${INU_WEBSITE})`;
   }
 
   const [liveWebInfo, liveDbInfo] = await Promise.all([
@@ -168,7 +170,9 @@ async function answerCampusQuery({
     return `${liveDbInfo.trim()}\n\n\u12e8\u12e9\u1292\u1268\u122d\u1232\u1272\u12cd \u12f5\u1228-\u1308\u133d\u1365 ${INU_WEBSITE}`;
   }
 
-  return `\u1260\u12a0\u1201\u1291 \u1230\u12d3\u1275 \u1218\u120d\u1235 \u121b\u121d\u1323\u1275 \u12a0\u120d\u1270\u1278\u1200\u121d\u1361 \u12a5\u1263\u12ad\u12ce \u12f5\u130d\u1218\u1293 \u12ed\u121e\u12a8\u1229\u1361\n${INU_WEBSITE}`;
+  return isAm
+    ? `\u1260\u12a0\u1201\u1291 \u1230\u12d3\u1275 \u1218\u120d\u1235 \u121b\u121d\u1323\u1275 \u12a0\u120d\u1270\u1278\u1200\u121d\u1361 \u12a5\u1263\u12ad\u12ce \u12f5\u130d\u1218\u1293 \u12ed\u121e\u12a8\u1229\u1361\n${INU_WEBSITE}`
+    : `Unable to fetch a live response right now. Please try again.\n${INU_WEBSITE}`;
 }
 
 module.exports = {
