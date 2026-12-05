@@ -794,7 +794,9 @@ function App() {
               <div style={{ width: "clamp(150px, 44vw, 184px)", height: "clamp(150px, 44vw, 184px)", borderRadius: "50%", border: "3px solid #38bdf8", boxShadow: "0 0 26px rgba(56,189,248,0.45), inset 0 0 18px rgba(14,165,233,0.25)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 12, textAlign: "center", background: "rgba(7,17,34,0.9)" }}>
                 {!logoError && (
                   <img src="/inu-logo.png" alt="INU" onError={() => setLogoError(true)} style={{ width: 54, height: 54, objectFit: "contain", borderRadius: "50%", marginBottom: 6 }} />
-                )}
+          </section>
+        </main>
+      )}
                 <div style={{ fontSize: "clamp(0.95rem, 3vw, 1.15rem)", fontWeight: 800, letterSpacing: 1.5, color: "#ffffff" }}>WELCOME</div>
                 <div style={{ fontSize: 11, color: "#bae6fd", marginTop: 2 }}>{isAm ? "\u12a5\u1295\u12f5\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272" : "Injibara University"}</div>
               </div>
