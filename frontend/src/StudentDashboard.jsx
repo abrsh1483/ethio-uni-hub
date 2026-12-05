@@ -18,7 +18,7 @@ export default function StudentDashboard({
 }) {
 const isAm = lang === "am";
 
-  const [tab, setTab] = useState("");
+  const [tab, setTab] = useState("results");
 
   const [regPhoto, setRegPhoto] = useState("");
   const [regSubmitted, setRegSubmitted] = useState(false);
