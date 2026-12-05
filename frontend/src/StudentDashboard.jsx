@@ -272,8 +272,7 @@ const [moreMenuOpen, setMoreMenuOpen] = useState(false);
         </div>
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {onOpenRegistrarForm && (
-)}
+          
           
         </div>
       </header>
