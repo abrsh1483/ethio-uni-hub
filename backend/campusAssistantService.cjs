@@ -1,38 +1,13 @@
 const INU_WEBSITE = String(process.env.INU_WEBSITE_URL || "https://www.inu.edu.et").replace(/\/+$/, "");
-const INU_TG_CHANNEL = String(process.env.INU_TG_CHANNEL || "injiuniversity").replace(/^https?:\/\/t\.me\/(?:s\/)?/i, "").replace(/^@/, "").replace(/\/+$/, "");
+const INU_TG_CHANNEL = String(process.env.INU_TG_CHANNEL || "injiuniversity")
+  .replace(/^https?:\/\/t\.me\/(?:s\/)?/i, "")
+  .replace(/^@/, "")
+  .replace(/\/+$/, "");
 const INU_FACEBOOK_URL = String(process.env.INU_FACEBOOK_URL || "https://web.facebook.com/Injiuni/?_rdc=1&_rdr#").trim();
 const REGISTRAR_URL = String(process.env.INU_REGISTRAR_URL || "http://172.16.2.3").replace(/\/+$/, "");
 
-const INU_LOCAL_DATA = [
-  "Injibara University (INU) Local Campus Guide:",
-  "- Gates & Hours: 4 main gates (Lodge Gate is excluded/restricted for regular students). Regular students can enter and exit campus from 12:00 morning to 12:00 evening EAT.",
-  "- Cafes & Lounges: 2 student cafes directly north of the main square (Breakfast 1:00-2:30, Lunch 5:30-7:30, Dinner 10:30-12:30 EAT). 2 regular student lounges: Tedy Lounge (between male dorms 201, 203, and 2010) and the 2nd lounge (opposite the hall under construction, between classrooms and clinic), plus small breakfast spots.",
-  "- Student Clinic & Salon: 1 student clinic south of the library, with a shop and women's & men's beauty salons on the 1st floor. Service hours: 2:00-6:00 and 8:00-11:00; 24-hour emergency service.",
-  "- Library & Labs: 1 library north of the clinic (with Masters and computer rooms), open 2:00 morning to 10:00 night/early morning EAT. Most departments have labs used over 18 hours.",
-  "- Dorms, Laundry & Facilities: 8 male dorms and 5 female dorms; 4 laundries (2 female, 2 male); shoe-shine (listro) between male and female dorms; 4 classrooms; Administration building (small hall on 4th floor); 2 lecturer office buildings near Kidanemihret exit; parking and car wash; 1 ATM on the ground floor of the ICT building in front of the library.",
-  "- Registrar Portal: " + REGISTRAR_URL + "/My-Grade",
-  "- Official Website: " + INU_WEBSITE,
-  "- Official Telegram Channel: https://t.me/" + INU_TG_CHANNEL,
-].join("\n");
-
 function isAmharic(text) {
   return /[\u1200-\u137F]/.test(String(text || ""));
-}
-
-function isInLocalData(queryText) {
-  const q = String(queryText || "").trim();
-  const low = q.toLowerCase();
-  const keys = [
-    "??", "???", "??", "???", "????", "????", "??",
-    "????", "???", "??", "?????",
-    "?????", "?????", "????", "????", "??",
-    "???", "???", "????", "????", "??????", "???", "?????", "?????", "???", "atm", "ict",
-    "??", "????", "????", "??",
-    "cafe", "lounge", "breakfast", "lunch", "dinner",
-    "clinic", "salon", "emergency", "library", "librar", "lab",
-    "dorm", "laundry", "parking", "gate", "lodge", "exit", "entry"
-  ];
-  return keys.some((k) => q.includes(k) || low.includes(k));
 }
 
 function getLocalDirectReply(queryText, am) {
@@ -102,7 +77,7 @@ function cleanDirectAnswerText(text) {
         l.includes("????? ????") ||
         l.includes("????? ????") ||
         l.includes("???? ?????") ||
-        l.includes("????? ????? ??? ??????") ||
+        l.includes("???? ????") ||
         l.toLowerCase().includes("visit the official website") ||
         l.toLowerCase().includes("you can check") ||
         l.toLowerCase().includes("please visit")
@@ -171,6 +146,61 @@ async function fetchDatabaseContext(pool, queryText, student) {
   return parts.join("\n");
 }
 
+async function fetchInuFacebookDirect(queryText) {
+  const results = [];
+  const fbUrls = [
+    "https://mbasic.facebook.com/Injiuni",
+    INU_FACEBOOK_URL,
+  ];
+  for (const fbUrl of fbUrls) {
+    try {
+      const res = await fetch(fbUrl, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+          "Accept-Language": "am,en-US;q=0.9,en;q=0.8",
+        },
+        signal: AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined,
+      });
+      if (!res.ok) continue;
+      const html = await res.text();
+      const clean = html
+        .replace(/<script[\s\S]*?<\/script>/gi, " ")
+        .replace(/<style[\s\S]*?<\/style>/gi, " ")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 2200);
+      if (clean && !clean.toLowerCase().includes("log in to facebook")) {
+        results.push(`[1. INU Facebook (${fbUrl})]: ${clean}`);
+        break;
+      }
+    } catch {}
+  }
+
+  try {
+    const fbSearchQ = encodeURIComponent(`site:facebook.com/Injiuni ${String(queryText || "").trim()}`);
+    const res = await fetch(`https://www.google.com/search?q=${fbSearchQ}&hl=am`, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      },
+      signal: AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined,
+    });
+    if (res.ok) {
+      const html = await res.text();
+      const clean = html
+        .replace(/<script[\s\S]*?<\/script>/gi, " ")
+        .replace(/<style[\s\S]*?<\/style>/gi, " ")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 1800);
+      if (clean) results.push(`[1b. INU Facebook Search]: ${clean}`);
+    }
+  } catch {}
+
+  return results.join("\n");
+}
+
 async function fetchInuWebsiteDirect() {
   try {
     const res = await fetch(INU_WEBSITE, {
@@ -186,32 +216,8 @@ async function fetchInuWebsiteDirect() {
       .replace(/&#8211;|&ndash;|&#8212;|&mdash;/g, "-")
       .replace(/\s+/g, " ")
       .trim()
-      .slice(0, 4000);
-    return clean ? `[INU Website (${INU_WEBSITE})]: ${clean}` : "";
-  } catch {
-    return "";
-  }
-}
-
-
-async function fetchFacebookDirect() {
-  try {
-    const res = await fetch(INU_FACEBOOK_URL, {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-      },
-      signal: AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined,
-    });
-    if (!res.ok) return "";
-    const html = await res.text();
-    const clean = html
-      .replace(/<script[\s\S]*?<\/script>/gi, " ")
-      .replace(/<style[\s\S]*?<\/style>/gi, " ")
-      .replace(/<[^>]+>/g, " ")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 2000);
-    return clean ? `[INU Facebook (${INU_FACEBOOK_URL})]: ${clean}` : "";
+      .slice(0, 3500);
+    return clean ? `[2. INU Website (${INU_WEBSITE})]: ${clean}` : "";
   } catch {
     return "";
   }
@@ -229,8 +235,8 @@ async function fetchTelegramDirect() {
     const posts = matches
       .map((m) => m[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim())
       .filter(Boolean)
-      .slice(-4);
-    return posts.length ? `[Telegram @${INU_TG_CHANNEL}]: ${posts.join(" || ")}` : "";
+      .slice(-5);
+    return posts.length ? `[3. INU Telegram (@${INU_TG_CHANNEL})]: ${posts.join(" || ")}` : "";
   } catch {
     return "";
   }
@@ -239,7 +245,7 @@ async function fetchTelegramDirect() {
 async function fetchGoogleSearchDirect(queryText) {
   try {
     const encoded = encodeURIComponent(`Injibara University ${String(queryText || "").trim()}`);
-    const res = await fetch(`https://www.google.com/search?q=${encoded}&hl=en`, {
+    const res = await fetch(`https://www.google.com/search?q=${encoded}&hl=am`, {
       headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
       },
@@ -253,31 +259,27 @@ async function fetchGoogleSearchDirect(queryText) {
       .replace(/<[^>]+>/g, " ")
       .replace(/\s+/g, " ")
       .trim()
-      .slice(0, 2200);
-    return clean ? `[Google Search]: ${clean}` : "";
+      .slice(0, 2500);
+    return clean ? `[4. Google Search]: ${clean}` : "";
   } catch {
     return "";
   }
 }
 
-async function askGeminiDirect(promptText, contextBlock, am, isOutsideLocal) {
+async function askGeminiWithAllSources(promptText, contextBlock, am) {
   const apiKey = String(process.env.GEMINI_API_KEY || "").trim();
   if (!apiKey) return null;
 
   const envModel = String(process.env.GEMINI_MODEL || "").trim();
   const models = [...new Set([envModel, "gemini-2.5-flash", "gemini-2.0-flash"].filter(Boolean))];
   const langInstruction = am
-    ? "Respond strictly in clear, natural Amharic directly in the AI chat. Never tell the user to visit a website, check a page, or ask an office instead of answering directly."
-    : "Respond strictly in clear, natural English directly in the AI chat. Never tell the user to visit a website, check a page, or ask an office instead of answering directly.";
-
-  const sourceInstruction = isOutsideLocal
-    ? "This query is OUTSIDE localdata. Access and synthesize directly from the INU official website (" + INU_WEBSITE + "), Google Search results, and Gemini knowledge to return the most accurate direct answer."
-    : "Use the INU localdata and official INU sources accurately.";
+    ? "Respond strictly in clear, natural Amharic directly in the AI chat. Extract exact names, positions, and facts from the provided INU Facebook, INU Website, INU Telegram, and Google Search sources. Never tell the user to visit a page or ask an office instead of answering."
+    : "Respond strictly in clear, natural English directly in the AI chat. Extract exact names, positions, and facts from the provided INU Facebook, INU Website, INU Telegram, and Google Search sources. Never tell the user to visit a page or ask an office instead of answering.";
 
   const promptPayload = [
-    "You are the bilingual AI assistant for Injibara University (INU) and Ethio Uni Hub.",
+    "You are the official bilingual AI assistant for Injibara University (INU) and Ethio Uni Hub.",
     langInstruction,
-    sourceInstruction,
+    "Search priority order: 1) INU Facebook (Injiuni), 2) INU Website (inu.edu.et), 3) INU Telegram (@injiuniversity), 4) Google Search, 5) Gemini knowledge. Return the true factual answer directly to the user.",
     contextBlock,
     "User Question: " + promptText,
   ]
@@ -325,35 +327,25 @@ async function answerCampusQuery({ pool = null, prompt = "", student = null, for
     return `${localReply}\n\n${mapLine}`;
   }
 
-  const outsideLocal = !isInLocalData(q);
-  const [dbCtx, inuWebCtx, tgCtx, fbCtx, googleCtx] = await Promise.all([
+  const [dbCtx, fbCtx, webCtx, tgCtx, googleCtx] = await Promise.all([
     fetchDatabaseContext(pool, q, student),
+    fetchInuFacebookDirect(q),
     fetchInuWebsiteDirect(),
     fetchTelegramDirect(),
-    fetchFacebookDirect(),
     fetchGoogleSearchDirect(q),
   ]);
 
-  const contextBlock = [
-    dbCtx,
-    outsideLocal ? "" : INU_LOCAL_DATA,
-    inuWebCtx,
-    fbCtx,
-    googleCtx,
-    tgCtx,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+  const contextBlock = [dbCtx, fbCtx, webCtx, tgCtx, googleCtx].filter(Boolean).join("\n\n");
+  const aiReply = await askGeminiWithAllSources(q, contextBlock, am);
 
-  const aiReply = await askGeminiDirect(q, contextBlock, am, outsideLocal);
   if (aiReply) {
     const cleanText = cleanDirectAnswerText(String(aiReply).replace(/\?Google Maps \?\?\?[^\n]*/g, ""));
     return `${cleanText}\n\n${mapLine}`;
   }
 
   return am
-    ? `?INU ??-?? (${INU_WEBSITE}) ?? ?Google ??? "${q}" ?? ???? ????\n\n${mapLine}`
-    : `Direct response from INU website (${INU_WEBSITE}) and Google results for "${q}".\n\n${mapLine}`;
+    ? `?INU Facebook? INU ??-?? (${INU_WEBSITE})? Telegram (@${INU_TG_CHANNEL}) ?? Google ???? ??? ? "${q}" ???????\n\n${mapLine}`
+    : `No verified result found across INU Facebook, INU Website (${INU_WEBSITE}), Telegram (@${INU_TG_CHANNEL}), and Google for "${q}".\n\n${mapLine}`;
 }
 
 module.exports = {
@@ -361,5 +353,6 @@ module.exports = {
   getGoogleMapsUrl,
   INU_WEBSITE,
   INU_FACEBOOK_URL,
+  INU_TG_CHANNEL,
   REGISTRAR_URL,
 };
