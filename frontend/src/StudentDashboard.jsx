@@ -718,7 +718,395 @@ export default function StudentDashboard({
 
           
 
-      {err && <div style={dangerBanner}>{err}</div>}
+
+          <div className="card bg-dark text-light border-secondary p-4 shadow-sm">
+            <div className="d-flex flex-wrap justify-content-between align-items-start gap-3 border-bottom border-secondary pb-3 mb-4">
+              <div>
+                <h5 className="text-info fw-bold mb-1">
+                  {isAm
+                    ? "?????? ?????? ???? ?????? ?? ??? ???? ???"
+                    : "Injibara University Course Registration & Cost Sharing Form"}
+                </h5>
+                <small className="text-secondary">
+                  {isAm
+                    ? "???? ????? ????? ??? ?? ??? ???? ?????"
+                    : "Please fill out your details accurately and upload your passport-size photo."}
+                </small>
+              </div>
+
+              <div className="text-center">
+                <div
+                  style={{
+                    width: "110px",
+                    height: "130px",
+                    border: "2px dashed #38bdf8",
+                    borderRadius: "8px",
+                    overflow: "hidden",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    background: "#0f172a",
+                    margin: "0 auto 8px auto"
+                  }}
+                >
+                  {regPhoto ? (
+                    <img
+                      src={regPhoto}
+                      alt="Student"
+                      style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                    />
+                  ) : (
+                    <span className="small text-secondary px-2">
+                      {isAm ? "?? (Photo)" : "Photo"}
+                    </span>
+                  )}
+                </div>
+                <label className="btn btn-sm btn-outline-info mb-0" style={{ cursor: "pointer" }}>
+                  {isAm ? "?? ????" : "Upload Photo"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleRegPhotoChange}
+                    style={{ display: "none" }}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setRegSubmitted(true);
+              }}
+            >
+              <div className="row g-3">
+                <div className="col-md-6">
+                  <label className="form-label small">{isAm ? "1. ?? ?? (??? ???)" : "1. Full Name (including grandfather's name)"}</label>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm bg-dark text-light border-secondary"
+                    value={regForm.fullName}
+                    onChange={(e) => setRegForm({ ...regForm, fullName: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="col-md-3">
+                  <label className="form-label small">{isAm ? "?????? ??? (ID No.)" : "Identity No. (ID No.)"}</label>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm bg-dark text-light border-secondary"
+                    value={regForm.identityNo}
+                    onChange={(e) => setRegForm({ ...regForm, identityNo: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="col-md-3">
+                  <label className="form-label small">{isAm ? "2. ?? (Sex)" : "2. Sex"}</label>
+                  <select
+                    className="form-select form-select-sm bg-dark text-light border-secondary"
+                    value={regForm.sex}
+                    onChange={(e) => setRegForm({ ...regForm, sex: e.target.value })}
+                  >
+                    <option value="Male">{isAm ? "??? (Male)" : "Male"}</option>
+                    <option value="Female">{isAm ? "?? (Female)" : "Female"}</option>
+                  </select>
+                </div>
+
+                <div className="col-md-3">
+                  <label className="form-label small">{isAm ? "???? (Nationality)" : "Nationality"}</label>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm bg-dark text-light border-secondary"
+                    value={regForm.nationality}
+                    onChange={(e) => setRegForm({ ...regForm, nationality: e.target.value })}
+                  />
+                </div>
+                <div className="col-md-3">
+                  <label className="form-label small">{isAm ? "3. ????? ??/??/?.?" : "3. Date of Birth (D/M/Y)"}</label>
+                  <div className="d-flex gap-1">
+                    <input
+                      type="text"
+                      placeholder="DD"
+                      className="form-control form-control-sm bg-dark text-light border-secondary"
+                      value={regForm.dobDay}
+                      onChange={(e) => setRegForm({ ...regForm, dobDay: e.target.value })}
+                    />
+                    <input
+                      type="text"
+                      placeholder="MM"
+                      className="form-control form-control-sm bg-dark text-light border-secondary"
+                      value={regForm.dobMonth}
+                      onChange={(e) => setRegForm({ ...regForm, dobMonth: e.target.value })}
+                    />
+                    <input
+                      type="text"
+                      placeholder="YYYY"
+                      className="form-control form-control-sm bg-dark text-light border-secondary"
+                      value={regForm.dobYear}
+                      onChange={(e) => setRegForm({ ...regForm, dobYear: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label small">{isAm ? "4. ???? / ???? ?? ??" : "4. Mother's / Adopter's Full Name"}</label>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm bg-dark text-light border-secondary"
+                    value={regForm.motherFullName}
+                    onChange={(e) => setRegForm({ ...regForm, motherFullName: e.target.value })}
+                  />
+                </div>
+
+                <div className="col-md-3">
+                  <label className="form-label small">{isAm ? "??? (Region)" : "Region"}</label>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm bg-dark text-light border-secondary"
+                    value={regForm.region}
+                    onChange={(e) => setRegForm({ ...regForm, region: e.target.value })}
+                  />
+                </div>
+                <div className="col-md-3">
+                  <label className="form-label small">{isAm ? "?? (Zone)" : "Zone"}</label>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm bg-dark text-light border-secondary"
+                    value={regForm.zone}
+                    onChange={(e) => setRegForm({ ...regForm, zone: e.target.value })}
+                  />
+                </div>
+                <div className="col-md-3">
+                  <label className="form-label small">{isAm ? "??? (Woreda)" : "Woreda"}</label>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm bg-dark text-light border-secondary"
+                    value={regForm.woreda}
+                    onChange={(e) => setRegForm({ ...regForm, woreda: e.target.value })}
+                  />
+                </div>
+                <div className="col-md-3">
+                  <label className="form-label small">{isAm ? "??? (Kebele)" : "Kebele"}</label>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm bg-dark text-light border-secondary"
+                    value={regForm.kebele}
+                    onChange={(e) => setRegForm({ ...regForm, kebele: e.target.value })}
+                  />
+                </div>
+
+                <div className="col-md-4">
+                  <label className="form-label small">{isAm ? "??? (City/Town)" : "City/Town"}</label>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm bg-dark text-light border-secondary"
+                    value={regForm.cityTown}
+                    onChange={(e) => setRegForm({ ...regForm, cityTown: e.target.value })}
+                  />
+                </div>
+                <div className="col-md-4">
+                  <label className="form-label small">{isAm ? "??? ??? (Phone No.)" : "Phone No."}</label>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm bg-dark text-light border-secondary"
+                    value={regForm.phoneNo}
+                    onChange={(e) => setRegForm({ ...regForm, phoneNo: e.target.value })}
+                  />
+                </div>
+                <div className="col-md-4">
+                  <label className="form-label small">{isAm ? "5. ???? ?/?? ??" : "5. Preparatory School Name"}</label>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm bg-dark text-light border-secondary"
+                    value={regForm.preparatorySchool}
+                    onChange={(e) => setRegForm({ ...regForm, preparatorySchool: e.target.value })}
+                  />
+                </div>
+
+                <div className="col-md-4">
+                  <label className="form-label small">{isAm ? "6. ??? / ????" : "6. Faculty / College"}</label>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm bg-dark text-light border-secondary"
+                    value={regForm.collegeFaculty}
+                    onChange={(e) => setRegForm({ ...regForm, collegeFaculty: e.target.value })}
+                  />
+                </div>
+                <div className="col-md-4">
+                  <label className="form-label small">{isAm ? "?????? ??? (Department)" : "Department"}</label>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm bg-dark text-light border-secondary"
+                    value={regForm.department}
+                    onChange={(e) => setRegForm({ ...regForm, department: e.target.value })}
+                  />
+                </div>
+                <div className="col-md-2">
+                  <label className="form-label small">{isAm ? "??? (Year)" : "Year"}</label>
+                  <select
+                    className="form-select form-select-sm bg-dark text-light border-secondary"
+                    value={regForm.studyYear}
+                    onChange={(e) => setRegForm({ ...regForm, studyYear: e.target.value })}
+                  >
+                    <option value="1">I (1)</option>
+                    <option value="2">II (2)</option>
+                    <option value="3">III (3)</option>
+                    <option value="4">IV (4)</option>
+                    <option value="5">V (5)</option>
+                  </select>
+                </div>
+                <div className="col-md-2">
+                  <label className="form-label small">{isAm ? "?????" : "Semester"}</label>
+                  <select
+                    className="form-select form-select-sm bg-dark text-light border-secondary"
+                    value={regForm.semester}
+                    onChange={(e) => setRegForm({ ...regForm, semester: e.target.value })}
+                  >
+                    <option value="1">I</option>
+                    <option value="2">II</option>
+                  </select>
+                </div>
+
+                <div className="col-md-4">
+                  <label className="form-label small">{isAm ? "??????? ???? (Service Mode)" : "9. Service Demand Mode"}</label>
+                  <select
+                    className="form-select form-select-sm bg-dark text-light border-secondary"
+                    value={regForm.servicePaymentMode}
+                    onChange={(e) => setRegForm({ ...regForm, servicePaymentMode: e.target.value })}
+                  >
+                    <option value="In kind">{isAm ? "????? ?????? (In kind)" : "In kind"}</option>
+                    <option value="In cash">{isAm ? "??? ?? (In cash)" : "In cash"}</option>
+                  </select>
+                </div>
+                <div className="col-md-4">
+                  <label className="form-label small">{isAm ? "?????? ??????" : "Service Type"}</label>
+                  <select
+                    className="form-select form-select-sm bg-dark text-light border-secondary"
+                    value={regForm.serviceChoice}
+                    onChange={(e) => setRegForm({ ...regForm, serviceChoice: e.target.value })}
+                  >
+                    <option value="Food only">{isAm ? "???? ?? (Food only)" : "Food only"}</option>
+                    <option value="Boarding only">{isAm ? "???? ?? (Boarding only)" : "Boarding only"}</option>
+                    <option value="Food and Boarding">{isAm ? "????? ???? (Food and Boarding)" : "Food and Boarding"}</option>
+                  </select>
+                </div>
+                <div className="col-md-4">
+                  <label className="form-label small">{isAm ? "????? ?? (Advisor Name)" : "Advisor Name"}</label>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm bg-dark text-light border-secondary"
+                    value={regForm.advisorName}
+                    onChange={(e) => setRegForm({ ...regForm, advisorName: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="mt-4">
+                <div className="d-flex justify-content-between align-items-center mb-2">
+                  <h6 className="text-info mb-0">
+                    {isAm ? "?????? ???? ????? (Courses to Register)" : "Courses to Register"}
+                  </h6>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-info"
+                    onClick={addRegCourseRow}
+                  >
+                    {isAm ? "+ ??? ???" : "+ Add Course Row"}
+                  </button>
+                </div>
+                <div className="table-responsive">
+                  <table className="table table-dark table-bordered table-sm align-middle">
+                    <thead>
+                      <tr>
+                        <th>{isAm ? "???? ??? (Course Title)" : "Course Title"}</th>
+                        <th>{isAm ? "?? (Code)" : "Course Code"}</th>
+                        <th>CP</th>
+                        <th>Lec</th>
+                        <th>Lab</th>
+                        <th>Tut</th>
+                        <th>{isAm ? "??? (Category)" : "Category"}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {regForm.courses.map((c, i) => (
+                        <tr key={i}>
+                          <td>
+                            <input
+                              type="text"
+                              className="form-control form-control-sm bg-dark text-light border-secondary"
+                              value={c.title}
+                              onChange={(e) => updateRegCourse(i, "title", e.target.value)}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              type="text"
+                              className="form-control form-control-sm bg-dark text-light border-secondary"
+                              value={c.code}
+                              onChange={(e) => updateRegCourse(i, "code", e.target.value)}
+                            />
+                          </td>
+                          <td style={{ width: "65px" }}>
+                            <input
+                              type="text"
+                              className="form-control form-control-sm bg-dark text-light border-secondary"
+                              value={c.cp}
+                              onChange={(e) => updateRegCourse(i, "cp", e.target.value)}
+                            />
+                          </td>
+                          <td style={{ width: "65px" }}>
+                            <input
+                              type="text"
+                              className="form-control form-control-sm bg-dark text-light border-secondary"
+                              value={c.lec}
+                              onChange={(e) => updateRegCourse(i, "lec", e.target.value)}
+                            />
+                          </td>
+                          <td style={{ width: "65px" }}>
+                            <input
+                              type="text"
+                              className="form-control form-control-sm bg-dark text-light border-secondary"
+                              value={c.lab}
+                              onChange={(e) => updateRegCourse(i, "lab", e.target.value)}
+                            />
+                          </td>
+                          <td style={{ width: "65px" }}>
+                            <input
+                              type="text"
+                              className="form-control form-control-sm bg-dark text-light border-secondary"
+                              value={c.tut}
+                              onChange={(e) => updateRegCourse(i, "tut", e.target.value)}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              type="text"
+                              className="form-control form-control-sm bg-dark text-light border-secondary"
+                              value={c.category}
+                              onChange={(e) => updateRegCourse(i, "category", e.target.value)}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="mt-3 d-flex align-items-center gap-3">
+                <button type="submit" className="btn btn-info fw-semibold px-4">
+                  {isAm ? "???? ???? (Submit Registration Form)" : "Submit Registration Form"}
+                </button>
+                {regSubmitted && (
+                  <span className="text-success small fw-semibold">
+                    {isAm
+                      ? "???? ?????? ?? ??? ???? ???? ???? ??? ???????"
+                      : "Your registration and cost-sharing form has been submitted successfully."}
+                  </span>
+                )}
+              </div>
+            </form>
+          </div>
+
 
       {tab === "courses" && (
         <div style={cardStyle}>
