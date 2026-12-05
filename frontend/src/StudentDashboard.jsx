@@ -70,7 +70,7 @@ export default function StudentDashboard({
       setResultsData(rData || { released: false, results: [], message: "" });
       setExams(Array.isArray(eData) ? eData : []);
     } catch (e) {
-      setErr(e.message || (isAm ? "መረጃ መጫን አልተቻለም።" : "Failed to load student data."));
+      setErr(e.message || (isAm ? "መረጃ መጫን አልተቻለም።" : "Failed to load user data."));
     }
   }, [isAm]);
 
@@ -83,7 +83,7 @@ export default function StudentDashboard({
       if (!activeExam) return;
       const currentExamId = activeExam.exam_id;
       try {
-        const res = await apiFetch(`/api/student/exams/${currentExamId}/submit`, {
+        const res = await apiFetch(`/api/user/exams/${currentExamId}/submit`, {
           method: "POST",
           body: JSON.stringify({
             answers,
@@ -164,7 +164,7 @@ export default function StudentDashboard({
     setMsg("");
     setErr("");
     try {
-      const res = await apiFetch(`/api/student/exams/${examId}/start`, {
+      const res = await apiFetch(`/api/user/exams/${examId}/start`, {
         method: "POST",
         body: JSON.stringify({ verification_code: verifyCode }),
       });
@@ -196,7 +196,7 @@ export default function StudentDashboard({
     setMsg("");
     setErr("");
     try {
-      const res = await apiFetch("/api/student/password", {
+      const res = await apiFetch("/api/user/password", {
         method: "PUT",
         body: JSON.stringify(passwords),
       });
@@ -450,15 +450,15 @@ export default function StudentDashboard({
       )}
 
             {tab === "ai" && (
-        <CampusAiAssistant isAm={isAm} student={student} />
+        <CampusAiAssistant isAm={isAm} user={user} />
       )}
 
       {tab === "status" && (
         <div style={cardStyle}>
           <h3 style={sectionHeading}>{isAm ? "My Status (\u12e8\u1270\u121b\u122a \u1201\u1294\u1273)" : "My Status"}</h3>
-          <p style={{ margin: "6px 0" }}><strong>{isAm ? "\u1235\u121d:" : "Name:"}</strong> {student?.full_name || student?.name || "-"}</p>
-          <p style={{ margin: "6px 0" }}><strong>Student ID:</strong> {student?.institution_student_id || student?.student_id || "-"}</p>
-          <p style={{ margin: "6px 0" }}><strong>Status:</strong> {student?.status || (isAm ? "\u1295\u1243 (Active)" : "Active")}</p>
+          <p style={{ margin: "6px 0" }}><strong>{isAm ? "\u1235\u121d:" : "Name:"}</strong> {user?.full_name || user?.name || "-"}</p>
+          <p style={{ margin: "6px 0" }}><strong>Student ID:</strong> {user?.institution_student_id || user?.student_id || "-"}</p>
+          <p style={{ margin: "6px 0" }}><strong>Status:</strong> {user?.status || (isAm ? "\u1295\u1243 (Active)" : "Active")}</p>
         </div>
       )}
 
@@ -499,8 +499,8 @@ export default function StudentDashboard({
       {tab === "dormitory" && (
         <div style={cardStyle}>
           <h3 style={sectionHeading}>{isAm ? "My Dormitory (\u12e8\u12f6\u122d\u121d \u1218\u1228\u1303)" : "My Dormitory"}</h3>
-          <p style={{ margin: "6px 0" }}><strong>{isAm ? "\u1265\u120e\u12ad (Block):" : "Block:"}</strong> {student?.dorm_block || student?.block || (isAm ? "\u1260\u1228\u1302\u1235\u1270\u122d\u122b\u122d \u12ed\u1270\u1218\u1228\u1223\u120d" : "Assigned by Registrar")}</p>
-          <p style={{ margin: "6px 0" }}><strong>{isAm ? "\u12ad\u134d\u120d (Room):" : "Room:"}</strong> {student?.dorm_room || student?.room || "-"}</p>
+          <p style={{ margin: "6px 0" }}><strong>{isAm ? "\u1265\u120e\u12ad (Block):" : "Block:"}</strong> {user?.dorm_block || user?.block || (isAm ? "\u1260\u1228\u1302\u1235\u1270\u122d\u122b\u122d \u12ed\u1270\u1218\u1228\u1223\u120d" : "Assigned by Registrar")}</p>
+          <p style={{ margin: "6px 0" }}><strong>{isAm ? "\u12ad\u134d\u120d (Room):" : "Room:"}</strong> {user?.dorm_room || user?.room || "-"}</p>
         </div>
       )}
 
