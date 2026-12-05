@@ -10,6 +10,27 @@ function countFGrades(results = []) {
   }).length;
 }
 
+
+  const tabBtn = (active) => ({
+    padding: "10px 18px",
+    borderRadius: "10px",
+    border: active ? "1px solid #38bdf8" : "1px solid rgba(56, 189, 248, 0.35)",
+    background: active
+      ? "linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%)"
+      : "rgba(15, 23, 42, 0.88)",
+    color: active ? "#ffffff" : "#e0f2fe",
+    fontWeight: active ? 700 : 600,
+    fontSize: "0.95rem",
+    cursor: "pointer",
+    boxShadow: active
+      ? "0 6px 18px rgba(14, 165, 233, 0.45)"
+      : "0 2px 8px rgba(0, 0, 0, 0.35)",
+    transition: "all 0.18s ease",
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "6px"
+  });
+
 export default function StudentDashboard({
   user,
   onLogout,
@@ -280,25 +301,25 @@ const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   <button type="button" onClick={() => setTab("results")}
     type="button"
     className={`btn btn-sm ${tab === "results" ? "btn-info fw-semibold" : "btn-outline-info"}`}
-  >
+   style={tabBtn(tab === "results")}>
     {isAm ? "ውጤት ይመለከቱ" : "View Results"}
   </button>
   <button type="button" onClick={() => setTab("exams")}
     type="button"
     className={`btn btn-sm ${tab === "exams" ? "btn-info fw-semibold" : "btn-outline-info"}`}
-  >
+   style={tabBtn(tab === "exams")}>
     {isAm ? "ኦንላይን ፈተና" : "Online Exams"}
   </button>
   <button type="button" onClick={() => setTab("ai")}
     type="button"
     className={`btn btn-sm ${tab === "ai" ? "btn-info fw-semibold" : "btn-outline-info"}`}
-  >
+   style={tabBtn(tab === "ai")}>
     {isAm ? "AI ረዳት" : "Campus AI"}
   </button>
   <button type="button" onClick={() => setTab("password")}
     type="button"
     className={`btn btn-sm ${tab === "password" ? "btn-info fw-semibold" : "btn-outline-info"}`}
-  >
+   style={tabBtn(tab === "password")}>
     {isAm ? "የይለፍ ቃል ቀይር" : "Change Password"}
   </button>
 </div>
