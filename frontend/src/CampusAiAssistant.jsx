@@ -165,6 +165,7 @@ function loadSavedMessages(student) {
 
 export default function CampusAiAssistant({ isAm = false, student = null }) {
   const [prompt, setPrompt] = useState("");
+  const promptRef = useRef(null);
   const [messages, setMessages] = useState(() => loadSavedMessages(student));
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
