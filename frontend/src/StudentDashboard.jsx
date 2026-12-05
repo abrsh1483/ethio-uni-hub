@@ -276,7 +276,32 @@ const [moreMenuOpen, setMoreMenuOpen] = useState(false);
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 18 }}>
 
-
+<div className="d-flex flex-wrap gap-2 mb-3">
+  <button
+    type="button"
+    className={`btn btn-sm ${tab === "results" ? "btn-info fw-semibold" : "btn-outline-info"}`}
+  >
+    {isAm ? "ውጤት ይመለከቱ" : "View Results"}
+  </button>
+  <button
+    type="button"
+    className={`btn btn-sm ${tab === "exams" ? "btn-info fw-semibold" : "btn-outline-info"}`}
+  >
+    {isAm ? "ኦንላይን ፈተና" : "Online Exams"}
+  </button>
+  <button
+    type="button"
+    className={`btn btn-sm ${tab === "ai" ? "btn-info fw-semibold" : "btn-outline-info"}`}
+  >
+    {isAm ? "AI ረዳት" : "Campus AI"}
+  </button>
+  <button
+    type="button"
+    className={`btn btn-sm ${tab === "password" ? "btn-info fw-semibold" : "btn-outline-info"}`}
+  >
+    {isAm ? "የይለፍ ቃል ቀይር" : "Change Password"}
+  </button>
+</div>
 
 
 
@@ -293,22 +318,7 @@ const [moreMenuOpen, setMoreMenuOpen] = useState(false);
       </div>
 
 
-      
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 14, marginBottom: 18 }}>
-        <button type="button" onClick={() => setTab("results")} style={tabBtn(tab === "results")}>
-          {isAm ? "\u12cd\u1324\u1275 \u12ed\u1218\u1208\u12a8\u1271" : "View Results"}
-        </button>
-        <button type="button" onClick={() => setTab("exams")} style={tabBtn(tab === "exams")}>
-          {isAm ? "\u12a6\u1295\u120b\u12ed\u1295 \u1348\u1270\u1293" : "Online Exams"}
-        </button>
-        <button type="button" onClick={() => setTab("ai")} style={tabBtn(tab === "ai")}>
-          {isAm ? "AI \u1228\u12f3\u1275" : "Campus AI"}
-        </button>
-        <button type="button" onClick={() => setTab("password")} style={tabBtn(tab === "password")}>
-          {isAm ? "\u12e8\u12ed\u1208\u134d \u1243\u120d \u1240\u12ed\u122d" : "Change Password"}
-        </button>
-      </div>
-{tab === "results" && (
+      {tab === "results" && (
         <div style={cardStyle}>
           <h3 style={sectionHeading}>
             {isAm ? "የሴሚስተር ውጤቶች" : "Semester Results"}
@@ -383,7 +393,159 @@ const [moreMenuOpen, setMoreMenuOpen] = useState(false);
                       {ex.title} ({ex.duration_minutes}{" "}
                       {isAm ? "ደቂቃ" : "mins"})
                     </span>
-                    
+                    <button type="button" onClick={() => startExam(ex.exam_id)} style={primaryBtn}>
+                      {isAm ? "ፈተና ጀምር" : "Start Exam"}
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          ) : (
+            <div style={subBoxStyle}>
+              <h3 style={sectionHeading}>
+                {activeExam.title} (Screen Exits: {tabExits}/3)
+              </h3>
+              {(activeExam.questions || []).map((q, qIdx) => {
+                const keyIdx = q.index ?? qIdx;
+                return (
+                  <div key={keyIdx} style={{ marginBottom: 14 }}>
+                    <p style={{ color: "#f8fafc", marginBottom: 6 }}>
+                      {keyIdx + 1}. {q.prompt}
+                    </p>
+                    {q.type === "blank" ? (
+                      <input
+                        value={answers[keyIdx] || ""}
+                        onChange={(e) =>
+                          setAnswers({ ...answers, [keyIdx]: e.target.value })
+                        }
+                        style={{ ...inputStyle, maxWidth: 360 }}
+                      />
+                    ) : (
+                      ["A", "B", "C", "D"].map((opt) => (
+                        <label
+                          key={opt}
+                          style={{
+                            display: "block",
+                            marginBottom: 4,
+                            color: "#e2e8f0",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <input
+                            type="radio"
+                            name={`q_${keyIdx}`}
+                            checked={answers[keyIdx] === opt}
+                            onChange={() =>
+                              setAnswers({ ...answers, [keyIdx]: opt })
+                            }
+                          />{" "}
+                          {opt}. {q[`option_${opt.toLowerCase()}`]}
+                        </label>
+                      ))
+                    )}
+                  </div>
+                );
+              })}
+              <button type="button" onClick={() => submitExam(false)} style={primaryBtn}>
+                {isAm ? "ፈተና አስረክብ (Submit)" : "Submit Exam"}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+            {tab === "ai" && (
+        <CampusAiAssistant isAm={isAm} user={user} />
+      )}
+
+      {tab === "status" && (
+        <div style={cardStyle}>
+          <h3 style={sectionHeading}>{isAm ? "My Status (\u12e8\u1270\u121b\u122a \u1201\u1294\u1273)" : "My Status"}</h3>
+          <p style={{ margin: "6px 0" }}><strong>{isAm ? "\u1235\u121d:" : "Name:"}</strong> {user?.full_name || user?.name || "-"}</p>
+          <p style={{ margin: "6px 0" }}><strong>Student ID:</strong> {user?.institution_student_id || user?.student_id || "-"}</p>
+          <p style={{ margin: "6px 0" }}><strong>Status:</strong> {user?.status || (isAm ? "\u1295\u1243 (Active)" : "Active")}</p>
+        </div>
+      )}
+
+      {tab === "grade" && (
+        <div style={cardStyle}>
+          <h3 style={sectionHeading}>{isAm ? "My Grade (\u12e8\u12cd\u1324\u1275 \u1218\u1228\u1303)" : "My Grade"}</h3>
+          {Array.isArray(results) && results.length > 0 ? (
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+                <thead>
+                  <tr style={{ borderBottom: "1px solid #334155", textAlign: "left" }}>
+                    <th style={{ padding: 8 }}>{isAm ? "\u12ae\u122d\u1235" : "Course"}</th>
+                    <th style={{ padding: 8 }}>Mid</th>
+                    <th style={{ padding: 8 }}>Final</th>
+                    <th style={{ padding: 8 }}>Total</th>
+                    <th style={{ padding: 8 }}>Grade</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {results.map((r, i) => (
+                    <tr key={r.id || i} style={{ borderBottom: "1px solid #1e293b" }}>
+                      <td style={{ padding: 8 }}>{r.course_title || r.course_code || r.title || "-"}</td>
+                      <td style={{ padding: 8 }}>{r.mid_exam ?? r.mid ?? "-"}</td>
+                      <td style={{ padding: 8 }}>{r.final_exam ?? r.final ?? "-"}</td>
+                      <td style={{ padding: 8 }}>{r.total ?? "-"}</td>
+                      <td style={{ padding: 8 }}><strong>{r.grade || "-"}</strong></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p>{isAm ? "\u12e8\u1270\u1218\u12d8\u1308\u1260 \u12cd\u1324\u1275 \u12a0\u1208\u1270\u1308\u1208\u1338\u121d\u1361" : "No grade records found."}</p>
+          )}
+        </div>
+      )}
+
+      {tab === "dormitory" && (
+        <div style={cardStyle}>
+          <h3 style={sectionHeading}>{isAm ? "My Dormitory (\u12e8\u12f6\u122d\u121d \u1218\u1228\u1303)" : "My Dormitory"}</h3>
+          <p style={{ margin: "6px 0" }}><strong>{isAm ? "\u1265\u120e\u12ad (Block):" : "Block:"}</strong> {user?.dorm_block || user?.block || (isAm ? "\u1260\u1228\u1302\u1235\u1270\u122d\u122b\u122d \u12ed\u1270\u1218\u1228\u1223\u120d" : "Assigned by Registrar")}</p>
+          <p style={{ margin: "6px 0" }}><strong>{isAm ? "\u12ad\u134d\u120d (Room):" : "Room:"}</strong> {user?.dorm_room || user?.room || "-"}</p>
+        </div>
+      )}
+
+      {tab === "inu" && (
+        <div style={cardStyle}>
+          <h3 style={sectionHeading}>INU Web Site</h3>
+          <p style={{ margin: "8px 0" }}><a href="https://www.inu.edu.et" target="_blank" rel="noreferrer" style={{ color: "#38bdf8", fontWeight: 700 }}>https://www.inu.edu.et</a></p>
+          <p style={{ margin: "8px 0" }}><a href="https://ethio-uni-hub.onrender.com" target="_blank" rel="noreferrer" style={{ color: "#facc15", fontWeight: 600 }}>https://ethio-uni-hub.onrender.com</a></p>
+        </div>
+      )}
+
+      {tab === "password" && (
+        <form onSubmit={changePassword} style={{ ...cardStyle, maxWidth: 440 }}>
+          <h3 style={sectionHeading}>
+            {isAm ? "የይለፍ ቃል መቀየሪያ" : "Change Password"}
+          </h3>
+          <div style={{ display: "grid", gap: 10 }}>
+            <input
+              type="password"
+              placeholder={isAm ? "የአሁኑ የይለፍ ቃል" : "Current Password"}
+              value={passwords.current_password}
+              onChange={(e) =>
+                setPasswords({ ...passwords, current_password: e.target.value })
+              }
+              style={inputStyle}
+              required
+            />
+            <input
+              type="password"
+              placeholder={isAm ? "አዲስ የይለፍ ቃል" : "New Password"}
+              value={passwords.new_password}
+              onChange={(e) =>
+                setPasswords({ ...passwords, new_password: e.target.value })
+              }
+              style={inputStyle}
+              required
+            />
+            <button type="submit" style={primaryBtn}>
+              {isAm ? "አዘምን" : "Update Password"}
+            </button>
           </div>
         </form>
       )}
