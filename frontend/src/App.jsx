@@ -773,8 +773,6 @@ function App() {
               <p style={{ color: "#e2e8f0", lineHeight: 1.7, margin: 0 }}>{t.servicesText}</p>
             </section>
           </div>
-
-          {renderRoleDashboard()}
         </main>
       )}
 
