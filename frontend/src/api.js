@@ -34,29 +34,52 @@ export async function apiFetch(endpoint, options = {}) {
   const isFormData =
     typeof FormData !== "undefined" && options.body instanceof FormData;
 
+  const timeoutMs = Number(options.timeoutMs ?? 25000);
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer =
+    controller && timeoutMs > 0
+      ? setTimeout(() => controller.abort(), timeoutMs)
+      : null;
+
   const headers = {
     ...(isFormData ? {} : { "Content-Type": "application/json" }),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(options.headers || {}),
   };
 
-  const res = await fetch(`${API_BASE}${normalizedEndpoint}`, {
-    ...options,
-    headers,
-  });
+  try {
+    const res = await fetch(`${API_BASE}${normalizedEndpoint}`, {
+      ...options,
+      headers,
+      ...(controller ? { signal: controller.signal } : {}),
+    });
 
-  const data = await res.json().catch(() => ({}));
+    const data = await res.json().catch(() => ({}));
 
-  if (!res.ok) {
-    const message =
-      data?.error || data?.message || `Request failed (${res.status})`;
-    const error = new Error(message);
-    error.status = res.status;
-    error.data = data;
-    throw error;
+    if (!res.ok) {
+      const message =
+        data?.error || data?.message || `Request failed (${res.status})`;
+      const error = new Error(message);
+      error.status = res.status;
+      error.data = data;
+      throw error;
+    }
+
+    return data;
+  } catch (err) {
+    if (err && err.name === "AbortError") {
+      const timeoutErr = new Error("Server did not respond in time. Please try again.");
+      timeoutErr.isNetwork = true;
+      timeoutErr.isTimeout = true;
+      throw timeoutErr;
+    }
+    if (err && !err.status) {
+      err.isNetwork = true;
+    }
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
-
-  return data;
 }
 
 export { API_BASE };

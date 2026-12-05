@@ -179,27 +179,52 @@ function getInitialStaff() {
 async function postAuthWithRetry(endpoints, payload) {
   let lastNetworkErr = null;
   let lastNonOk = null;
+
   for (const url of endpoints) {
-    try {
-      const res = await apiFetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) {
-        return { ok: true, data, status: res.status };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const data = await apiFetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          timeoutMs: 25000,
+        });
+        return { ok: true, data: data || {}, status: 200 };
+      } catch (err) {
+        const status = Number(err?.status || 0);
+        if (status === 400 || status === 401 || status === 403) {
+          return {
+            ok: false,
+            data: err?.data || { error: err?.message || "" },
+            status,
+          };
+        }
+        if (status === 404 || status === 502 || status === 503 || status === 504) {
+          lastNonOk = {
+            ok: false,
+            data: err?.data || { error: err?.message || "" },
+            status,
+          };
+          break;
+        }
+        lastNetworkErr = err;
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, 800));
+        }
       }
-      if (res.status !== 404 && res.status !== 502 && res.status !== 503) {
-        return { ok: false, data, status: res.status };
-      }
-      lastNonOk = { ok: false, data, status: res.status };
-    } catch (err) {
-      lastNetworkErr = err;
     }
   }
-  if (lastNonOk) return lastNonOk;
-  return { ok: false, networkError: true, err: lastNetworkErr, data: {} };
+
+  if (lastNonOk && lastNonOk.status !== 404) return lastNonOk;
+  if (lastNetworkErr) {
+    return {
+      ok: false,
+      networkError: true,
+      err: lastNetworkErr,
+      data: { error: lastNetworkErr?.message || "" },
+    };
+  }
+  return lastNonOk || { ok: false, networkError: true, data: {} };
 }
 
 function App() {
@@ -334,12 +359,14 @@ function App() {
     setStudentErr("");
     setStudentLoading(true);
     try {
+      const cleanId = studentIdInput.trim();
+      const cleanPass = studentPassInput.trim();
       const result = await postAuthWithRetry(
-        ["/api/auth/student/login", "/api/student/login", "/auth/student/login"],
+        ["/api/students/login", "/api/auth/login"],
         {
-          institution_student_id: studentIdInput.trim(),
-          student_id: studentIdInput.trim(),
-          password: studentPassInput.trim()
+          institution_student_id: cleanId,
+          student_id: cleanId,
+          password: cleanPass,
         }
       );
       if (!result.ok) {
@@ -358,9 +385,9 @@ function App() {
       }
       const userObj = {
         institution_student_id:
-          data.student?.institution_student_id || data.user?.institution_student_id || studentIdInput.trim(),
-        full_name: data.student?.full_name || data.user?.full_name || studentIdInput.trim() || "Student",
-        role: "student"
+          data.student?.institution_student_id || data.user?.institution_student_id || cleanId,
+        full_name: data.student?.full_name || data.user?.full_name || cleanId || "Student",
+        role: "student",
       };
       safeSetStorage("ethio_uni_student", JSON.stringify(userObj));
       safeRemoveStorage("ethio_uni_staff");
@@ -373,6 +400,8 @@ function App() {
       setStudentLoading(false);
     }
   }
+
+
 
   async function handleStaffLogin(e) {
     e.preventDefault();

@@ -1,17 +1,15 @@
 import "dotenv/config";
 import TelegramBot from "node-telegram-bot-api";
 
-const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
-const API_BASE = String(process.env.API_BASE_URL || "https://ethio-uni-hub.onrender.com/api").replace(/\/+$/, "");
+const BOT_TOKEN = String(process.env.TELEGRAM_BOT_TOKEN || process.env.BOT_TOKEN || "").trim();
+const API_BASE = String(process.env.API_BASE || process.env.BACKEND_URL || "https://ethio-uni-hub.onrender.com/api").replace(/\/+$/, "");
 
 if (!BOT_TOKEN) {
-  console.error("TELEGRAM_BOT_TOKEN is missing in .env");
+  console.error("Missing TELEGRAM_BOT_TOKEN");
   process.exit(1);
 }
 
 const bot = new TelegramBot(BOT_TOKEN, { polling: true });
-const sessions = new Map();
-
 const MAIN_MENU_KEYBOARD = {
   reply_markup: {
     keyboard: [
@@ -25,6 +23,8 @@ const MAIN_MENU_KEYBOARD = {
   },
 };
 
+const sessions = new Map();
+
 function getSession(chatId) {
   if (!sessions.has(chatId)) {
     sessions.set(chatId, { step: "IDLE", studentId: null, token: null, student: null });
@@ -35,37 +35,48 @@ function getSession(chatId) {
 async function loginStudentOnlyIdAndPassword(studentId, password) {
   const cleanId = String(studentId || "").trim().toUpperCase();
   const cleanPass = String(password || "").trim();
+  const urls = [
+    `${API_BASE}/students/login`,
+    `${API_BASE}/auth/student/login`,
+    `${API_BASE}/auth/login`,
+  ];
 
-  const res = await fetch(`${API_BASE}/students/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      institution_student_id: cleanId,
-      password: cleanPass,
-    }),
-  });
-
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.error || data.message || "???? ID ??? Password ???? ??????");
+  let lastErr = new Error("\u12e8\u1270\u121b\u122a \u1218\u1273\u12c8\u1242\u12eb (ID) \u12a5\u1293 \u12e8\u12ed\u1208\u134d \u1243\u120d \u1275\u12ad\u12ad\u120d \u12a0\u12ed\u12f0\u1209\u121d\u1361");
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          institution_student_id: cleanId,
+          student_id: cleanId,
+          password: cleanPass,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        return {
+          token: data.token || null,
+          student: data.student || data.user || { institution_student_id: cleanId },
+        };
+      }
+      lastErr = new Error(data.error || data.message || "\u12e8\u1270\u121b\u122a \u1218\u1273\u12c8\u1242\u12eb (ID) \u12a5\u1293 \u12e8\u12ed\u1208\u134d \u1243\u120d \u1275\u12ad\u12ad\u120d \u12a0\u12ed\u12f0\u1209\u121d\u1361");
+    } catch (err) {
+      lastErr = err;
+    }
   }
-
-  return {
-    token: data.token || "",
-    student: data.student || data.user || { institution_student_id: cleanId },
-  };
+  throw lastErr;
 }
 
-async function fetchCourseAssessmentByCode(courseCode, session) {
+async function fetchCourseAssessmentByCode(courseCode, session = {}) {
   const code = String(courseCode || "").trim().toUpperCase();
   const headers = {
     "Content-Type": "application/json",
     ...(session.token ? { Authorization: `Bearer ${session.token}` } : {}),
   };
-
   const urls = [
     `${API_BASE}/assessments/course/${encodeURIComponent(code)}?studentId=${encodeURIComponent(session.studentId || "")}`,
-    `${API_BASE}/students/${encodeURIComponent(session.studentId || "")}/assessments?courseCode=${encodeURIComponent(code)}`,
+    `${API_BASE}/assessments?courseCode=${encodeURIComponent(code)}&studentId=${encodeURIComponent(session.studentId || "")}`,
   ];
 
   for (const url of urls) {
@@ -77,8 +88,8 @@ async function fetchCourseAssessmentByCode(courseCode, session) {
         if (item && (item.mid_exam !== undefined || item.final_exam !== undefined || item.assignment !== undefined || item.course_code)) {
           return {
             courseCode: item.course_code || code,
-            courseTitle: item.course_title || item.title || "?????? ???",
-            teacherName: item.teacher_name || item.instructor_name || "???? ????",
+            courseTitle: item.course_title || item.title || "\u12e8\u12ae\u122d\u1235 \u122d\u12d5\u1235",
+            teacherName: item.teacher_name || item.instructor_name || "\u1218\u121d\u1205\u122d \u12a0\u120d\u1270\u1308\u1208\u1338\u121d",
             midExam: item.mid_exam ?? "-",
             finalExam: item.final_exam ?? "-",
             assignment: item.assignment ?? "-",
@@ -91,8 +102,8 @@ async function fetchCourseAssessmentByCode(courseCode, session) {
 
   return {
     courseCode: code,
-    courseTitle: "?????? ???",
-    teacherName: "???? ????",
+    courseTitle: "\u12e8\u12ae\u122d\u1235 \u122d\u12d5\u1235",
+    teacherName: "\u1218\u121d\u1205\u122d \u12a0\u120d\u1270\u1308\u1208\u1338\u121d",
     midExam: "-",
     finalExam: "-",
     assignment: "-",
@@ -109,7 +120,7 @@ async function promptLogin(chatId) {
 
   await bot.sendMessage(
     chatId,
-    "???? ?? Injibara University (Ethio Uni Hub) Telegram Bot ???? ??!\n\n????? **Student ID** ?? ???? (?? ?? ???????)?\n???? `INU1600723`",
+    "\u12a5\u1295\u12b3\u1295 \u12c8\u12f0 Injibara University (Ethio Uni Hub) Telegram Bot \u1260\u12f0\u1205\u1293 \u1218\u1321!\n\n\u12a5\u1263\u12ad\u12ce **Student ID** \u12eb\u1235\u130b\u1261 (\u1208\u121d\u1233\u120c `INU1600702`)",
     { parse_mode: "Markdown" }
   );
 }
@@ -131,11 +142,11 @@ bot.onText(/\/login(?:\s+(\S+)\s+(\S+))?/, async (msg, match) => {
       s.student = auth.student;
       await bot.sendMessage(
         chatId,
-        `???? ??? ?????! (ID: *${s.studentId}*)\n??? ??? **Main Menu** ??????? ?????`,
+        `\u1260\u1270\u1233\u12ab \u1201\u1294\u1273 \u1308\u1265\u1270\u12cb\u120d! (ID: *${s.studentId}*)\n\u12a8\u1273\u127d \u12ab\u1208\u12cd **Main Menu** \u12ed\u121d\u1228\u1321\u1362`,
         { parse_mode: "Markdown", ...MAIN_MENU_KEYBOARD }
       );
     } catch (err) {
-      await bot.sendMessage(chatId, `???? ??????? ${err.message}`);
+      await bot.sendMessage(chatId, `\u1218\u130d\u1263\u1275 \u12a0\u120d\u1270\u1233\u12ab\u121d\u1362 ${err.message}`);
     }
     return;
   }
@@ -153,7 +164,7 @@ bot.on("message", async (msg) => {
   if (s.step === "WAIT_ID") {
     s.studentId = text.toUpperCase();
     s.step = "WAIT_PASSWORD";
-    await bot.sendMessage(chatId, `ID *${s.studentId}* ??????? ??? **Password** ?????`, {
+    await bot.sendMessage(chatId, `ID *${s.studentId}* \u1270\u1240\u121d\u1327\u12cb\u120d\u1361 \u12a5\u1263\u12ad\u12ce **Password** \u12eb\u1235\u130b\u1261\u1362`, {
       parse_mode: "Markdown",
     });
     return;
@@ -167,14 +178,14 @@ bot.on("message", async (msg) => {
       s.student = auth.student;
       await bot.sendMessage(
         chatId,
-        `???? ??? ??! (ID: *${s.studentId}*)\n**Main Menu**?`,
+        `\u1260\u1270\u1233\u12ab \u1201\u1294\u1273 \u1308\u1265\u1270\u12cb\u120d! (ID: *${s.studentId}*)\n\u12a8\u1273\u127d \u12ab\u1208\u12cd **Main Menu** \u12ed\u121d\u1228\u1321\u1362`,
         { parse_mode: "Markdown", ...MAIN_MENU_KEYBOARD }
       );
     } catch (err) {
       s.step = "WAIT_ID";
       await bot.sendMessage(
         chatId,
-        `????? ${err.message}\n???? **Student ID** ????? ?????`,
+        `\u1235\u1205\u1270\u1275\u1362 ${err.message}\n\u12a5\u1263\u12ad\u12ce **Student ID** \u12a5\u1295\u12f0\u1308\u1293 \u12eb\u1235\u130b\u1261\u1362`,
         { parse_mode: "Markdown" }
       );
     }
@@ -210,7 +221,7 @@ bot.on("message", async (msg) => {
     case "Home":
       await bot.sendMessage(
         chatId,
-        "*Home - Injibara University*\nExplore Your Creative Potentials! (????? ????!)\n???? ??? ???? *My Course* ????",
+        "*Home - Injibara University*\n\u12eb\u1208\u1205\u1295 \u12a5\u121d\u1245 \u12a0\u1245\u121d \u1208\u12ed\u1270\u1205 \u1270\u1320\u1240\u121d!\n\u12cd\u1234\u1270 \u1208\u121b\u12ed\u1275 *My Course* \u12ed\u132b\u1291\u1361",
         { parse_mode: "Markdown", ...MAIN_MENU_KEYBOARD }
       );
       break;
@@ -219,7 +230,7 @@ bot.on("message", async (msg) => {
       s.step = "WAIT_COURSE_CODE";
       await bot.sendMessage(
         chatId,
-        "*My Course*\n???? ?????? **Course Code** ???? (???? `CS201`) ?*Mid Exam*? *Final* ?? *Assignment* ????? ?????",
+        "*My Course*\n\u12a5\u1263\u12ad\u12ce \u12e8\u12ae\u122d\u1235 \u12ae\u12f5 (**Course Code**) \u12eb\u1235\u130b\u1261 (\u1208\u121d\u1233\u120c `CS201`) *Mid Exam*\u1361 *Final* \u12a5\u1293 *Assignment* \u1208\u121b\u12ed\u1275\u1362",
         { parse_mode: "Markdown" }
       );
       break;
@@ -234,7 +245,7 @@ bot.on("message", async (msg) => {
     case "My Grade":
       await bot.sendMessage(
         chatId,
-        `*My Grade*\nStudent ID: *${s.studentId}*\n???? Mid/Final/Assignment ?Course Code ???? *My Course* ????`,
+        `*My Grade*\nStudent ID: *${s.studentId}*\n\u12e8Mid/Final/Assignment \u12cd\u1234\u1270 \u1260Course Code \u1208\u121b\u12ed\u1275 *My Course* \u12ed\u132b\u1291\u1361`,
         { parse_mode: "Markdown", ...MAIN_MENU_KEYBOARD }
       );
       break;
@@ -276,7 +287,7 @@ bot.on("message", async (msg) => {
       break;
 
     case "Logout":
-      await bot.sendMessage(chatId, "????? ?????? ????? ????? /start ????", {
+      await bot.sendMessage(chatId, "\u12c8\u1275\u1270\u12cb\u120d\u1361 \u12a5\u1295\u12f0\u1308\u1293 \u1208\u1218\u1300\u1218\u122d /start \u12ed\u132b\u1291\u1361", {
         reply_markup: { remove_keyboard: true },
       });
       await promptLogin(chatId);
@@ -296,7 +307,7 @@ bot.on("message", async (msg) => {
           { parse_mode: "Markdown", ...MAIN_MENU_KEYBOARD }
         );
       } else {
-        await bot.sendMessage(chatId, "?**Main Menu** ???? ??? **My Course** ????", {
+        await bot.sendMessage(chatId, "\u12a5\u1263\u12ad\u12ce **Main Menu** \u12ed\u1320\u1240\u1219 \u12c8\u12ed\u121d **My Course** \u12ed\u132b\u1291\u1361", {
           parse_mode: "Markdown",
           ...MAIN_MENU_KEYBOARD,
         });
