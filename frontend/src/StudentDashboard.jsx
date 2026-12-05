@@ -271,10 +271,7 @@ const [moreMenuOpen, setMoreMenuOpen] = useState(false);
           </p>
         </div>
 
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          
-          
-        </div>
+        
       </header>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 18 }}>
@@ -314,18 +311,10 @@ const [moreMenuOpen, setMoreMenuOpen] = useState(false);
 
 
 
-        <button type="button" onClick={() => setTab("results")} style={tabBtn(tab === "results")}>
-          {isAm ? "ውጤት ይመልከቱ" : "View Results"}
-        </button>
-        <button type="button" onClick={() => setTab("exams")} style={tabBtn(tab === "exams")}>
-          {isAm ? "ኦንላይን ፈተና" : "Online Exams"}
-        </button>
-        <button type="button" onClick={() => setTab("ai")} style={tabBtn(tab === "ai")}>
-          {isAm ? "AI ረዳት" : "Campus AI"}
-        </button>
-        <button type="button" onClick={() => setTab("password")} style={tabBtn(tab === "password")}>
-          {isAm ? "የይለፍ ቃል ቀይር" : "Change Password"}
-        </button>
+        
+        
+        
+        
       </div>
 
 
