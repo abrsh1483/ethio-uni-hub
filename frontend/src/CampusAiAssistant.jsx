@@ -213,8 +213,8 @@ export default function CampusAiAssistant({ isAm = false, student = null }) {
     }
 
     const recognition = new SpeechRecognition();
-    recognition.lang = isAm ? "am-ET" : "en-US";
-    recognition.lang = isAm ? "am-ET" : "en-US";
+    recognition.lang = "am-ET";
+    recognition.lang = "am-ET";
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
 
