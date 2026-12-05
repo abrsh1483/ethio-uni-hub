@@ -228,6 +228,11 @@ async function postAuthWithRetry(endpoints, payload) {
 }
 
 function App() {
+  const [loginRole, setLoginRole] = React.useState("student");
+  const [studentIdInput, setStudentIdInput] = React.useState("");
+  const [staffRoleInput, setStaffRoleInput] = React.useState("registrar");
+  const [staffCodeInput, setStaffCodeInput] = React.useState("");
+  const [passwordInput, setPasswordInput] = React.useState("");
   const [lang, setLang] = useState("am");
   const t = TEXT[lang] === TEXT.en ? TEXT.en : TEXT.am;
 
@@ -790,24 +795,108 @@ function App() {
             </div>
 
             {loginTab === "student" ? (
-              <form onSubmit={handleStudentLogin} style={{ display: "grid", gap: 12 }}>
-                <div>
-                  <label style={glowLabelStyle}>{t.studentId}</label>
-                  <input type="text" value={studentIdInput} onChange={(e) => setStudentIdInput(e.target.value)} style={glowInputStyle} required />
-                </div>
-                <div>
-                  <label style={glowLabelStyle}>{t.password}</label>
-                  <input type="password" value={studentPassInput} onChange={(e) => setStudentPassInput(e.target.value)} style={glowInputStyle} required />
-                </div>
-                {studentErr && <div style={{ color: "#fca5a5", fontSize: 13 }}>{studentErr}</div>}
-                <button
-                  type="submit"
-                  disabled={studentLoading}
-                  style={{ background: "#0284c7", color: "#fff", border: "none", padding: "10px 16px", borderRadius: 10, fontWeight: 700, cursor: "pointer" }}
-                >
-                  {studentLoading ? t.loading : t.enter}
-                </button>
-              </form>
+              <form
+    onSubmit={(e) => {
+      e.preventDefault();
+      const payload =
+        loginRole === "student"
+          ? { role: "student", student_id: studentIdInput.trim(), id: studentIdInput.trim(), password: passwordInput }
+          : { role: staffRoleInput, staff_role: staffRoleInput, staff_code: staffCodeInput.trim(), code: staffCodeInput.trim(), password: passwordInput };
+      if (typeof onLoginSubmit === "function") {
+        onLoginSubmit(payload, e);
+      } else if (typeof handleLoginSubmit === "function") {
+        handleLoginSubmit(e, payload);
+      }
+    }}
+  >
+    {loginRole === "student" ? (
+      <>
+        <div className="mb-3 text-center">
+          <label className="form-label small fw-semibold" style={{ color: "#e2e8f0" }}>
+            {isAm ? "???? ID" : "Student ID"}
+          </label>
+          <input
+            type="text"
+            className="form-control rounded-pill px-4 py-2 text-center"
+            style={{ background: "#0b1526", color: "#f8fafc", border: "1px solid #1e293b" }}
+            value={studentIdInput}
+            onChange={(e) => setStudentIdInput(e.target.value)}
+            required
+          />
+        </div>
+
+        <div className="mb-4 text-center">
+          <label className="form-label small fw-semibold" style={{ color: "#e2e8f0" }}>
+            {isAm ? "???? ?? (Password)" : "Password"}
+          </label>
+          <input
+            type="password"
+            className="form-control rounded-pill px-4 py-2 text-center"
+            style={{ background: "#0b1526", color: "#f8fafc", border: "1px solid #1e293b" }}
+            value={passwordInput}
+            onChange={(e) => setPasswordInput(e.target.value)}
+            required
+          />
+        </div>
+      </>
+    ) : (
+      <>
+        <div className="mb-3 text-center">
+          <label className="form-label small fw-semibold" style={{ color: "#e2e8f0" }}>
+            {isAm ? "?? (Role)" : "Role"}
+          </label>
+          <select
+            className="form-select rounded-pill px-4 py-2 text-center"
+            style={{ background: "#0b1526", color: "#f8fafc", border: "1px solid #1e293b" }}
+            value={staffRoleInput}
+            onChange={(e) => setStaffRoleInput(e.target.value)}
+          >
+            <option value="registrar">{isAm ? "?????? (Registrar)" : "Registrar"}</option>
+            <option value="dean">{isAm ? "?? (Dean)" : "Dean"}</option>
+            <option value="department_head">{isAm ? "?????? ??? ??? (Department Head)" : "Department Head"}</option>
+            <option value="instructor">{isAm ? "???? (Instructor)" : "Instructor"}</option>
+            <option value="admin">{isAm ? "?????? (Admin)" : "Admin"}</option>
+          </select>
+        </div>
+
+        <div className="mb-3 text-center">
+          <label className="form-label small fw-semibold" style={{ color: "#e2e8f0" }}>
+            {isAm ? "????? ?? (Staff Code)" : "Staff Code"}
+          </label>
+          <input
+            type="text"
+            className="form-control rounded-pill px-4 py-2 text-center"
+            style={{ background: "#0b1526", color: "#f8fafc", border: "1px solid #1e293b" }}
+            value={staffCodeInput}
+            onChange={(e) => setStaffCodeInput(e.target.value)}
+            required
+          />
+        </div>
+
+        <div className="mb-4 text-center">
+          <label className="form-label small fw-semibold" style={{ color: "#e2e8f0" }}>
+            {isAm ? "???? ?? (Password)" : "Password"}
+          </label>
+          <input
+            type="password"
+            className="form-control rounded-pill px-4 py-2 text-center"
+            style={{ background: "#0b1526", color: "#f8fafc", border: "1px solid #1e293b" }}
+            value={passwordInput}
+            onChange={(e) => setPasswordInput(e.target.value)}
+            required
+          />
+        </div>
+      </>
+    )}
+
+    <button
+      type="submit"
+      className="btn w-100 rounded-pill py-2 fw-semibold"
+      style={{ background: "linear-gradient(90deg, #0284c7, #2563eb)", color: "#fff", border: "none" }}
+    >
+      {isAm ? "?? (Login)" : "Login"}
+    </button>
+  </form>
             ) : (
               <form onSubmit={handleStaffLogin} style={{ display: "grid", gap: 12 }}>
                 <div>
