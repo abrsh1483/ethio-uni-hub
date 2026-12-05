@@ -277,25 +277,25 @@ const [moreMenuOpen, setMoreMenuOpen] = useState(false);
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 18 }}>
 
 <div className="d-flex flex-wrap gap-2 mb-3">
-  <button
+  <button type="button" onClick={() => setTab("results")}
     type="button"
     className={`btn btn-sm ${tab === "results" ? "btn-info fw-semibold" : "btn-outline-info"}`}
   >
     {isAm ? "ውጤት ይመለከቱ" : "View Results"}
   </button>
-  <button
+  <button type="button" onClick={() => setTab("exams")}
     type="button"
     className={`btn btn-sm ${tab === "exams" ? "btn-info fw-semibold" : "btn-outline-info"}`}
   >
     {isAm ? "ኦንላይን ፈተና" : "Online Exams"}
   </button>
-  <button
+  <button type="button" onClick={() => setTab("ai")}
     type="button"
     className={`btn btn-sm ${tab === "ai" ? "btn-info fw-semibold" : "btn-outline-info"}`}
   >
     {isAm ? "AI ረዳት" : "Campus AI"}
   </button>
-  <button
+  <button type="button" onClick={() => setTab("password")}
     type="button"
     className={`btn btn-sm ${tab === "password" ? "btn-info fw-semibold" : "btn-outline-info"}`}
   >
