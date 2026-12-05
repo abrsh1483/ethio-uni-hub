@@ -244,65 +244,104 @@ try {
 
 async function answerInuQuery(queryText, pool) {
   const q = String(queryText || "").trim();
+  const lower = q.toLowerCase();
+  const nowEat = getCurrentEatDateTime();
+  const registrarEndpoint = getGradeEndpointUrl();
+
   if (campusService && typeof campusService.answerCampusQuery === "function") {
     try {
       const rawAnswer = await campusService.answerCampusQuery(q, pool);
       const dynamicAnswer = typeof rawAnswer === "object" && rawAnswer !== null
         ? (rawAnswer.answer || rawAnswer.text || rawAnswer.message || JSON.stringify(rawAnswer))
         : String(rawAnswer || "");
-      if (dynamicAnswer.trim() && dynamicAnswer.trim() !== "[object Promise]") {
-        const nowEat = getCurrentEatDateTime();
-        return `${dynamicAnswer.trim()}\n\nDate & Time (EAT): ${nowEat}`;
+      const trimmed = dynamicAnswer.trim();
+      if (
+        trimmed &&
+        trimmed !== "[object Promise]" &&
+        !/^welcome!s*ask any question about injibara university/i.test(trimmed)
+      ) {
+        return `${trimmed}\n\nDate & Time (EAT): ${nowEat}`;
       }
     } catch {}
   }
-  const lower = q.toLowerCase();
-  const nowEat = getCurrentEatDateTime();
-  const registrarEndpoint = getGradeEndpointUrl();
+
+  if (
+    lower.includes("library") ||
+    lower.includes("??-?????") ||
+    lower.includes("?? ?????") ||
+    lower.includes("book") ||
+    lower.includes("study") ||
+    lower.includes("read")
+  ) {
+    return [
+      "Injibara University (INU) Library Info:",
+      "- Location: Inside Injibara University main campus (Injibara, Awi Zone, Amhara Region, Ethiopia).",
+      "- Purpose: Provides reading halls, reference books, textbooks, digital/e-resources, and quiet study spaces for students, lecturers, and researchers.",
+      "- Tip: Check your department or campus library desk for current opening hours and borrowing rules.",
+      `Date & Time (EAT): ${nowEat}`,
+    ].join("\n");
+  }
+
+  if (
+    lower.includes("what is inu") ||
+    lower.includes("about inu") ||
+    lower.includes("injibara university") ||
+    lower.includes("where is inu") ||
+    lower.includes("location") ||
+    lower.includes("where") ||
+    lower.includes("??") ||
+    lower.includes("???? ??")
+  ) {
+    return [
+      "Injibara University (INU) Overview:",
+      "- Full Name: Injibara University (INU) ? public higher education institution in Ethiopia.",
+      "- Location: Injibara town, Awi Zone, Amhara Region, Ethiopia (official site: https://www.inu.edu.et).",
+      "- Academics & Campus: Offers undergraduate and postgraduate programs across colleges/faculties (such as Computing/IT, Engineering, Natural & Computational Sciences, Business & Economics, Agriculture, Social Sciences, Health, etc.), supported by campus libraries, dormitories, dining, clinic, and student portals.",
+      `Date & Time (EAT): ${nowEat}`,
+    ].join("\n");
+  }
 
   if (
     lower.includes("date") ||
     lower.includes("time") ||
-    lower.includes("ቀን") ||
-    lower.includes("ሰዓት") ||
+    lower.includes("??") ||
+    lower.includes("???") ||
     lower.includes("update") ||
-    lower.includes("ዝመና") ||
+    lower.includes("???") ||
     lower.includes("news")
   ) {
     return [
-      `📅 *የአሁኑ ቀን እና ሰዓት (EAT):* ${nowEat}`,
-      `🏫 *Injibara University (INU) — Ethio Uni Hub ዝመና:*`,
-      `• የግሬድ ማውጫ መስመር: \`${registrarEndpoint}\``,
-      `• የተማሪ ፖርታል እና የቴሌግራም ቦት (@ethio_uni_hub_1483_bot) በንቃት እየሰራ ነው።`,
-      `• ስለ ሬጅስትራር፣ የፈተና/ኮርስ መረጃ፣ ወይም የINU አገልግሎቶች ማንኛውንም ጥያቄ እዚህ ይጻፉ።`,
+      `Date & Time (EAT): ${nowEat}`,
+      "Injibara University (INU) ? Ethio Uni Hub Status:",
+      `- Registrar Grade Endpoint: ${registrarEndpoint}`,
+      "- Portal & Telegram Bot (@ethio_uni_hub_1483_bot) are active.",
+      "- Ask any question about INU (library, departments, registrar, grades, admissions, or campus life).",
     ].join("\n");
   }
 
   if (
     lower.includes("grade") ||
-    lower.includes("ግሬድ") ||
-    lower.includes("ውጤት") ||
+    lower.includes("???") ||
+    lower.includes("???") ||
     lower.includes("registrar") ||
     lower.includes("172.16.2.3")
   ) {
     return [
-      `🎓 *የINU My Grade መረጃ:*`,
-      `የግሬድ ውጤትዎን ለማየት *My Grade* የሚለውን በተን ይጫኑ ወይም \`/grade\` ይላኩ።`,
-      `ከዚያ የINU Registrar Username እና Password በቅደም ተከተል ያስገቡ (መረጃው በዲቢ/ፋይል አይቀመጥም)።`,
-      `መስመር: \`${registrarEndpoint}\``,
+      "INU My Grade Service:",
+      "- Tap 'My Grade' or send /grade to fetch your taken courses and grades.",
+      "- Enter your INU Registrar Username and Password step by step (never saved to DB or disk).",
+      `- Endpoint: ${registrarEndpoint} (accessible on INU campus network/LAN/VPN or local server).`,
+      `Date & Time (EAT): ${nowEat}`,
     ].join("\n");
   }
 
-  const dbStatusNote = pool
-    ? "የመረጃ ቋት ግንኙነት: ተዋቅሯል"
-    : "የመረጃ ቋት ግንኙነት: የቀጥታ ኔትወርክ/ቦት ሁነታ";
-
   return [
-    `🏫 *INU (Injibara University) Assistant — ${nowEat}*`,
-    `ጥያቄዎ: _${q}_`,
-    `• የግሬድ ውጤትዎን በቀጥታ ከ \`${registrarEndpoint}\` ለማየት *My Grade* ወይም \`/grade\` ይጠቀሙ።`,
-    `• ስለ INU ዲፓርትመንቶች፣ ሬጅስትራር፣ ኮርሶች፣ ወይም ዕለታዊ ዝመናዎች ተጨማሪ ዝርዝር ከፈለጉ ጥያቄዎን በግልጽ ይጻፉ።`,
-    `• _${dbStatusNote}_`,
+    `Injibara University (INU) Assistant`,
+    `Your Question: ${q || "INU general inquiry"}`,
+    "- INU is a public university located in Injibara, Awi Zone, Amhara Region, Ethiopia (https://www.inu.edu.et).",
+    `- For grades via ${registrarEndpoint}, tap 'My Grade' or send /grade.`,
+    "- Ask specific questions (e.g., library, departments, registrar, grades, date/updates) for targeted details.",
+    `Date & Time (EAT): ${nowEat}`,
   ].join("\n");
 }
 
