@@ -138,6 +138,8 @@ const TEXT = {
 };
 
 function normalizeRole(roleVal) {
+  const isAm = (typeof lang !== "undefined" ? lang : "am") === "am";
+
   const r = String(roleVal || "").trim().toLowerCase();
   if (r === "department_head" || r === "dept_head") return "head";
   if (r === "instructor" || r === "lecturer") return "teacher";

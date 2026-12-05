@@ -8,6 +8,8 @@ const API_BASE = ENV_ORIGIN
   : "/api";
 
 function getStoredToken() {
+  const isAm = true;
+
   return (
     localStorage.getItem("ethio_uni_token") ||
     localStorage.getItem("inu_token") ||

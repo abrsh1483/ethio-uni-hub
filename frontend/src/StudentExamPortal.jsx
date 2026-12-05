@@ -10,6 +10,8 @@ const API_BASE = ENV_ORIGIN
 const FIVE_MINUTES_MS = 5 * 60 * 1000;
 
 function getStoredToken() {
+  const isAm = true;
+
   return (
     localStorage.getItem("ethio_uni_token") ||
     localStorage.getItem("inu_token") ||
