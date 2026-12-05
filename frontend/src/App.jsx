@@ -780,113 +780,57 @@ function App() {
       )}
 
       {activePage === "login" && (
-        <main style={{ maxWidth: 520, margin: "32px auto", padding: "0 16px" }}>
-          <section style={cardStyle}>
-            <h2 style={cardTitleStyle}>{t.login}</h2>
-            <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-              <button type="button" onClick={() => setLoginTab("student")} style={navBtnStyle(loginTab === "student", "#0284c7")}>
-                {t.student}
-              </button>
-              <button type="button" onClick={() => setLoginTab("staff")} style={navBtnStyle(loginTab === "staff", "#16a34a")}>
-                {t.staff}
+        <main style={{ minHeight: "78vh", display: "flex", alignItems: "center", justifyContent: "center", padding: "24px 14px", background: "radial-gradient(circle at top, rgba(14,165,233,0.16), rgba(2,6,23,0.96) 70%)" }}>
+          <section style={{ width: "100%", maxWidth: 460, background: "linear-gradient(180deg, rgba(10,22,42,0.96), rgba(4,12,26,0.98))", border: "1px solid rgba(56,189,248,0.28)", borderRadius: 24, padding: "24px 20px", boxShadow: "0 20px 50px rgba(0,0,0,0.65), 0 0 28px rgba(14,165,233,0.15)" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 18 }}>
+              <span style={{ fontSize: "clamp(0.85rem, 2.8vw, 1rem)", fontWeight: 700, color: "#e2e8f0" }}>
+                {isAm ? "\u12a5\u1295\u12b3\u1295 \u12c8\u12f0 \u12a5\u1295\u12f5\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u1260\u12f0\u1205\u1293 \u1218\u1321" : "Welcome to Injibara University"}
+              </span>
+              <button type="button" onClick={() => setLang(isAm ? "en" : "am")} style={{ padding: "5px 12px", borderRadius: 999, border: "1px solid rgba(148,163,184,0.35)", background: "rgba(15,23,42,0.9)", color: "#f8fafc", fontSize: 12, fontWeight: 600, cursor: "pointer", flexShrink: 0 }}>
+                {isAm ? "English" : "\u12a0\u121b\u122d\u129b"}
               </button>
             </div>
-
-            {loginTab === "student" ? (
-              <form onSubmit={handleStudentLogin} style={{ display: "grid", gap: 12 }}>
-                {loginRole === "student" ? (
-                  <>
-                    <div className="mb-2 text-center">
-                      <label className="form-label small fw-semibold" style={{ color: "#e2e8f0" }}>
-                        {isAm ? "\u12e8\u1270\u121b\u122a \u1218\u1208\u12eb ID" : "Student ID"}
-                      </label>
-                      <input
-                        type="text"
-                        className="form-control rounded-pill px-4 py-2 text-center"
-                        style={{ background: "#0b1526", color: "#f8fafc", border: "1px solid #1e293b" }}
-                        value={studentIdInput}
-                        onChange={(e) => setStudentIdInput(e.target.value)}
-                        placeholder={isAm ? "\u1208\u121d\u1233\u120c INU1600702" : "e.g. INU1600702"}
-                        required
-                      />
-                    </div>
-                    <div className="mb-3 text-center">
-                      <label className="form-label small fw-semibold" style={{ color: "#e2e8f0" }}>
-                        {isAm ? "\u12e8\u12ed\u120b\u134d \u1243\u120d (Password)" : "Password"}
-                      </label>
-                      <input
-                        type="password"
-                        className="form-control rounded-pill px-4 py-2 text-center"
-                        style={{ background: "#0b1526", color: "#f8fafc", border: "1px solid #1e293b" }}
-                        value={studentPassInput}
-                        onChange={(e) => setStudentPassInput(e.target.value)}
-                        placeholder={isAm ? "\u12e8\u12ed\u120b\u134d \u1243\u120d \u12eb\u1235\u130d\u1261" : "Enter password"}
-                        required
-                      />
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="mb-2 text-center">
-                      <label className="form-label small fw-semibold" style={{ color: "#e2e8f0" }}>
-                        {isAm ? "\u121a\u1293 (Role)" : "Role"}
-                      </label>
-                      <select
-                        className="form-select rounded-pill px-4 py-2 text-center"
-                        style={{ background: "#0b1526", color: "#f8fafc", border: "1px solid #1e293b" }}
-                        value={staffRoleInput}
-                        onChange={(e) => setStaffRoleInput(e.target.value)}
-                      >
-                        <option value="registrar">{isAm ? "\u1228\u1304\u1235\u122b\u122d (Registrar)" : "Registrar"}</option>
-                        <option value="dean">{isAm ? "\u12f2\u1295 (Dean)" : "Dean"}</option>
-                        <option value="department_head">{isAm ? "\u12e8\u12f2\u1353\u122d\u1275\u1218\u1295\u1275 \u1205\u120b\u134b\u134a (Department Head)" : "Department Head"}</option>
-                        <option value="instructor">{isAm ? "\u1218\u121d\u1205\u122d (Instructor)" : "Instructor"}</option>
-                        <option value="admin">{isAm ? "\u12a0\u12f5\u121a\u1295 (Admin)" : "Admin"}</option>
-                      </select>
-                    </div>
-                    <div className="mb-2 text-center">
-                      <label className="form-label small fw-semibold" style={{ color: "#e2e8f0" }}>
-                        {isAm ? "\u1230\u122b\u1270\u129b \u12a0\u1228\u1263\u12a0\u1275 (Staff Code)" : "Staff Code"}
-                      </label>
-                      <input
-                        type="text"
-                        className="form-control rounded-pill px-4 py-2 text-center"
-                        style={{ background: "#0b1526", color: "#f8fafc", border: "1px solid #1e293b" }}
-                        value={staffCodeInput}
-                        onChange={(e) => setStaffCodeInput(e.target.value)}
-                        required
-                      />
-                    </div>
-                    <div className="mb-3 text-center">
-                      <label className="form-label small fw-semibold" style={{ color: "#e2e8f0" }}>
-                        {isAm ? "\u12e8\u12ed\u120b\u134d \u1243\u120d (Password)" : "Password"}
-                      </label>
-                      <input
-                        type="password"
-                        className="form-control rounded-pill px-4 py-2 text-center"
-                        style={{ background: "#0b1526", color: "#f8fafc", border: "1px solid #1e293b" }}
-                        value={passwordInput}
-                        onChange={(e) => setPasswordInput(e.target.value)}
-                        required
-                      />
-                    </div>
-                  </>
+            <div style={{ display: "flex", justifyContent: "center", marginBottom: 20 }}>
+              <div style={{ width: "clamp(150px, 44vw, 184px)", height: "clamp(150px, 44vw, 184px)", borderRadius: "50%", border: "3px solid #38bdf8", boxShadow: "0 0 26px rgba(56,189,248,0.45), inset 0 0 18px rgba(14,165,233,0.25)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 12, textAlign: "center", background: "rgba(7,17,34,0.9)" }}>
+                {!logoError && (
+                  <img src="/inu-logo.png" alt="INU" onError={() => setLogoError(true)} style={{ width: 54, height: 54, objectFit: "contain", borderRadius: "50%", marginBottom: 6 }} />
                 )}
+                <div style={{ fontSize: "clamp(0.95rem, 3vw, 1.15rem)", fontWeight: 800, letterSpacing: 1.5, color: "#ffffff" }}>WELCOME</div>
+                <div style={{ fontSize: 11, color: "#bae6fd", marginTop: 2 }}>{isAm ? "\u12a5\u1295\u12f5\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272" : "Injibara University"}</div>
+              </div>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, padding: 4, borderRadius: 999, background: "rgba(7,15,30,0.95)", border: "1px solid rgba(56,189,248,0.22)", marginBottom: 18 }}>
+              <button type="button" onClick={() => setLoginTab("student")} style={{ padding: "8px 10px", borderRadius: 999, border: "none", fontWeight: 700, fontSize: "clamp(0.78rem, 2.5vw, 0.88rem)", cursor: "pointer", background: loginTab === "student" ? "linear-gradient(90deg, #0284c7, #0ea5e9)" : "transparent", color: loginTab === "student" ? "#ffffff" : "#cbd5e1", transition: "all 0.2s ease" }}>
+                {isAm ? "\u12e8\u1270\u121b\u122a \u1218\u130d\u1262\u12eb" : "Student Login"}
+              </button>
+              <button type="button" onClick={() => setLoginTab("staff")} style={{ padding: "8px 10px", borderRadius: 999, border: "none", fontWeight: 700, fontSize: "clamp(0.78rem, 2.5vw, 0.88rem)", cursor: "pointer", background: loginTab === "staff" ? "linear-gradient(90deg, #0284c7, #0ea5e9)" : "transparent", color: loginTab === "staff" ? "#ffffff" : "#cbd5e1", transition: "all 0.2s ease" }}>
+                {isAm ? "\u12a0\u1235\u1270\u121b\u122a / \u1230\u122b\u1270\u129b" : "Staff / Teacher"}
+              </button>
+            </div>
+            {loginTab === "student" ? (
+              <form onSubmit={handleStudentLogin} style={{ display: "grid", gap: 14 }}>
+                <div style={{ textAlign: "center" }}>
+                  <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#e2e8f0", marginBottom: 6 }}>
+                    {isAm ? "\u12e8\u1270\u121b\u122a \u1218\u1208\u12eb ID" : "Student ID"}
+                  </label>
+                  <input type="text" value={studentIdInput} onChange={(e) => setStudentIdInput(e.target.value)} placeholder="INU1600702" required style={{ width: "100%", padding: "11px 18px", borderRadius: 999, background: "#061124", color: "#f8fafc", border: "1px solid rgba(148,163,184,0.28)", textAlign: "center", outline: "none" }} />
+                </div>
+                <div style={{ textAlign: "center" }}>
+                  <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#e2e8f0", marginBottom: 6 }}>
+                    {isAm ? "\u1219\u1209 \u1235\u121d / \u12e8\u12ed\u120b\u134d \u1243\u120d" : "Full Name / Password"}
+                  </label>
+                  <input type="password" value={studentPassInput} onChange={(e) => setStudentPassInput(e.target.value)} placeholder={isAm ? "\u12e8\u12ed\u120b\u134d \u1243\u120d \u12eb\u1235\u130d\u1261" : "Password"} required style={{ width: "100%", padding: "11px 18px", borderRadius: 999, background: "#061124", color: "#f8fafc", border: "1px solid rgba(148,163,184,0.28)", textAlign: "center", outline: "none" }} />
+                </div>
                 {studentErr && <div style={{ color: "#fca5a5", fontSize: 13, textAlign: "center" }}>{studentErr}</div>}
-                <button
-                  type="submit"
-                  disabled={studentLoading}
-                  className="btn w-100 rounded-pill py-2 fw-semibold"
-                  style={{ background: "linear-gradient(90deg, #0284c7, #2563eb)", color: "#fff", border: "none", cursor: "pointer" }}
-                >
+                <button type="submit" disabled={studentLoading} style={{ width: "100%", padding: "11px 18px", borderRadius: 999, border: "none", background: "linear-gradient(90deg, #0284c7, #2563eb)", color: "#ffffff", fontWeight: 700, fontSize: 14, cursor: "pointer", boxShadow: "0 8px 20px rgba(2,132,199,0.4)" }}>
                   {studentLoading ? (isAm ? "\u12a5\u12e8\u1308\u1263 \u1290\u12cd..." : "Logging in...") : (isAm ? "\u121d\u130d\u1262\u12eb (Login)" : "Login")}
                 </button>
               </form>
             ) : (
               <form onSubmit={handleStaffLogin} style={{ display: "grid", gap: 12 }}>
-                <div>
-                  <label style={glowLabelStyle}>{t.role}</label>
-                  <select value={staffRoleInput} onChange={(e) => setStaffRoleInput(e.target.value)} style={glowInputStyle}>
+                <div style={{ textAlign: "center" }}>
+                  <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#e2e8f0", marginBottom: 6 }}>{t.role}</label>
+                  <select value={staffRoleInput} onChange={(e) => setStaffRoleInput(e.target.value)} style={{ width: "100%", padding: "10px 16px", borderRadius: 999, background: "#061124", color: "#f8fafc", border: "1px solid rgba(148,163,184,0.28)", textAlign: "center" }}>
                     <option value="teacher">Teacher</option>
                     <option value="head">Department Head</option>
                     <option value="dean">Dean</option>
@@ -894,26 +838,23 @@ function App() {
                     <option value="admin">Admin</option>
                   </select>
                 </div>
-                <div>
-                  <label style={glowLabelStyle}>{t.staffCode}</label>
-                  <input type="text" value={staffCodeInput} onChange={(e) => setStaffCodeInput(e.target.value)} style={glowInputStyle} required />
+                <div style={{ textAlign: "center" }}>
+                  <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#e2e8f0", marginBottom: 6 }}>{t.staffCode}</label>
+                  <input type="text" value={staffCodeInput} onChange={(e) => setStaffCodeInput(e.target.value)} required style={{ width: "100%", padding: "10px 16px", borderRadius: 999, background: "#061124", color: "#f8fafc", border: "1px solid rgba(148,163,184,0.28)", textAlign: "center" }} />
                 </div>
-                <div>
-                  <label style={glowLabelStyle}>{t.password}</label>
-                  <input type="password" value={staffPassInput} onChange={(e) => setStaffPassInput(e.target.value)} style={glowInputStyle} required />
+                <div style={{ textAlign: "center" }}>
+                  <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#e2e8f0", marginBottom: 6 }}>{t.password}</label>
+                  <input type="password" value={staffPassInput} onChange={(e) => setStaffPassInput(e.target.value)} required style={{ width: "100%", padding: "10px 16px", borderRadius: 999, background: "#061124", color: "#f8fafc", border: "1px solid rgba(148,163,184,0.28)", textAlign: "center" }} />
                 </div>
-                {staffErr && <div style={{ color: "#fca5a5", fontSize: 13 }}>{staffErr}</div>}
-                <button
-                  type="submit"
-                  disabled={staffLoading}
-                  style={{ background: "#16a34a", color: "#fff", border: "none", padding: "10px 16px", borderRadius: 10, fontWeight: 700, cursor: "pointer" }}
-                >
+                {staffErr && <div style={{ color: "#fca5a5", fontSize: 13, textAlign: "center" }}>{staffErr}</div>}
+                <button type="submit" disabled={staffLoading} style={{ width: "100%", padding: "11px 18px", borderRadius: 999, border: "none", background: "linear-gradient(90deg, #16a34a, #22c55e)", color: "#ffffff", fontWeight: 700, cursor: "pointer" }}>
                   {staffLoading ? t.loading : t.enter}
                 </button>
               </form>
             )}
           </section>
         </main>
+      )}
       )}
 
       {activePage === "dashboard" && (
