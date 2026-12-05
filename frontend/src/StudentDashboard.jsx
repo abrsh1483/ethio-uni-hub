@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState, useRef } from "react";
 import { apiFetch } from "./api";
 
 function countFGrades(results = []) {
@@ -20,8 +20,8 @@ export default function StudentDashboard({
 
   const [tab, setTab] = useState("courses");
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
-  const moreMenuRef = useRef(null);
-  useEffect(() => {
+  const moreMenuRef = React.useRef(null);
+  React.useEffect(() => {
     if (!moreMenuOpen) return;
     const onDocClick = (e) => {
       if (moreMenuRef.current && !moreMenuRef.current.contains(e.target)) {
@@ -73,7 +73,7 @@ export default function StudentDashboard({
     }
   }, [isAm]);
 
-  useEffect(() => {
+  React.useEffect(() => {
     loadAll();
   }, [loadAll]);
 
@@ -106,7 +106,7 @@ export default function StudentDashboard({
     [activeExam, answers, tabExits, isAm]
   );
 
-  useEffect(() => {
+  React.useEffect(() => {
     if (!activeExam) return;
     const handleVisibility = () => {
       if (document.hidden) {
