@@ -2,8 +2,8 @@ const INU_WEBSITE = String(process.env.INU_WEBSITE_URL || "https://www.inu.edu.e
 const INU_TG_CHANNEL = String(process.env.INU_TG_CHANNEL || "injiuniversity").replace(/^@/, "");
 const REGISTRAR_URL = String(process.env.INU_REGISTRAR_URL || "http://172.16.2.3").replace(/\/+$/, "");
 
-const INU_MASTER_GUIDE = [
-  "Injibara University (INU) Campus Master Guide:",
+const INU_LOCAL_DATA = [
+  "Injibara University (INU) Local Campus Guide:",
   "- Gates & Hours: 4 main gates (Lodge Gate is excluded/restricted for regular students). Regular students can enter and exit campus from 12:00 morning to 12:00 evening EAT.",
   "- Cafes & Lounges: 2 student cafes directly north of the main square (Breakfast 1:00-2:30, Lunch 5:30-7:30, Dinner 10:30-12:30 EAT). 2 regular student lounges: Tedy Lounge (between male dorms 201, 203, and 2010) and the 2nd lounge (opposite the hall under construction, between classrooms and clinic), plus small breakfast spots.",
   "- Student Clinic & Salon: 1 student clinic south of the library, with a shop and women's & men's beauty salons on the 1st floor. Service hours: 2:00-6:00 and 8:00-11:00; 24-hour emergency service.",
@@ -18,39 +18,55 @@ function isAmharic(text) {
   return /[\u1200-\u137F]/.test(String(text || ""));
 }
 
-function getLocalGuideDirectAnswer(queryText, am) {
+function isInLocalData(queryText) {
   const q = String(queryText || "").trim();
   const low = q.toLowerCase();
-  const amItems = [];
-  const enItems = [];
+  const keys = [
+    "??", "???", "??", "???", "????", "????", "??",
+    "????", "???", "??", "?????",
+    "?????", "?????", "????", "????", "??",
+    "???", "???", "????", "????", "??????", "???", "?????", "?????", "???", "atm", "ict",
+    "??", "????", "????", "??",
+    "cafe", "lounge", "breakfast", "lunch", "dinner",
+    "clinic", "salon", "emergency", "library", "librar", "lab",
+    "dorm", "laundry", "parking", "gate", "lodge", "exit", "entry"
+  ];
+  return keys.some((k) => q.includes(k) || low.includes(k));
+}
+
+function getLocalDirectReply(queryText, am) {
+  const q = String(queryText || "").trim();
+  const low = q.toLowerCase();
+  const amList = [];
+  const enList = [];
 
   if (q.includes("??") || q.includes("????") || q.includes("????") || q.includes("??") || low.includes("gate") || low.includes("lodge") || low.includes("exit") || low.includes("entry")) {
-    amItems.push("?????? ?????? 4 ?? ??? ?? (?? ?? ????? ????? ?? ??)? ???? ????? ???? 12:00 ??? ??? 12:00 ??? ???? ?? ???? ?????");
-    enItems.push("Injibara University has 4 main gates (Lodge Gate is restricted for regular students). Regular students can enter and exit campus from 12:00 morning to 12:00 evening EAT.");
+    amList.push("?????? ?????? 4 ?? ??? ?? (?? ?? ????? ????? ?? ??)? ???? ????? ???? 12:00 ??? ??? 12:00 ??? ???? ?? ???? ?????");
+    enList.push("Injibara University has 4 main gates (Lodge Gate is restricted for regular students). Regular students can enter and exit campus from 12:00 morning to 12:00 evening EAT.");
   }
 
   if (q.includes("??") || q.includes("???") || q.includes("??") || q.includes("???") || q.includes("????") || q.includes("????") || q.includes("??") || low.includes("cafe") || low.includes("lounge") || low.includes("breakfast") || low.includes("lunch") || low.includes("dinner")) {
-    amItems.push("2 ???? ???? ????? ?? ??? ???? ???? ???? (??? 1:00?2:30? ?? 5:30?7:30? ??? 10:30?12:30 ??? ???)? ????? 2 ???? ???? ???? ??? ?? ???? (???? 201? 203 ?? 2010 ????? ??? ???) ?? 2?? ???? (????? ?? ??? ???? ?? ??? ????? ??? ?? ???? ???? ???? ??? ???? ??)?");
-    enItems.push("There are 2 student cafes north of the main square (Breakfast 1:00?2:30, Lunch 5:30?7:30, Dinner 10:30?12:30 EAT) and 2 regular student lounges: Tedy Lounge (between male dorms 201, 203, and 2010) and the 2nd lounge (opposite the hall under construction, between classrooms and clinic), plus small breakfast spots.");
+    amList.push("2 ???? ???? ????? ?? ??? ???? ???? ???? (??? 1:00?2:30? ?? 5:30?7:30? ??? 10:30?12:30 ??? ???)? ????? 2 ???? ???? ???? ??? ?? ???? (???? 201? 203 ?? 2010 ????? ??? ???) ?? 2?? ???? (????? ?? ??? ???? ?? ??? ????? ??? ?? ???? ???? ???? ??? ???? ??)?");
+    enList.push("There are 2 student cafes north of the main square (Breakfast 1:00?2:30, Lunch 5:30?7:30, Dinner 10:30?12:30 EAT) and 2 regular student lounges: Tedy Lounge (between male dorms 201, 203, and 2010) and the 2nd lounge (opposite the hall under construction, between classrooms and clinic), plus small breakfast spots.");
   }
 
   if (q.includes("???") || q.includes("????") || q.includes("??") || q.includes("?????") || low.includes("salon") || low.includes("clinic") || low.includes("emergency")) {
-    amItems.push("??? ???? ???? ?????? ?????? ????? ?1? ?? ?? ?? ?? ????? ????? ???? ??? ??? ???? ? 2:00 - 6:00 ?? ? 8:00 - 11:00 ?????? ????? ?????? 24 ??? ??? ???");
-    enItems.push("There is 1 student clinic south of the library, with a shop and women's & men's beauty salons on the 1st floor. Clinic hours are 2:00?6:00 and 8:00?11:00, and 24/7 for emergencies.");
+    amList.push("??? ???? ???? ?????? ?????? ????? ?1? ?? ?? ?? ?? ????? ????? ???? ??? ??? ???? ? 2:00 - 6:00 ?? ? 8:00 - 11:00 ?????? ????? ?????? 24 ??? ??? ???");
+    enList.push("There is 1 student clinic south of the library, with a shop and women's & men's beauty salons on the 1st floor. Clinic hours are 2:00?6:00 and 8:00?11:00, and 24/7 for emergencies.");
   }
 
   if (q.includes("?????") || q.includes("?????") || q.includes("????") || q.includes("????") || q.includes("??") || low.includes("librar") || low.includes("lab")) {
-    amItems.push("??? ????? ????? ?????? ???? (?????? ?? ?????? ??? ???)? ???? 2:00 ??? ??? 10:00 ??? ??? ????? ??????? ????? ?? ????? ????? ? 18 ??? ??? ??????");
-    enItems.push("There is 1 library north of the clinic (with Masters and computer rooms), open from 2:00 morning to 10:00 night/early morning EAT. Most departments have labs used over 18 hours.");
+    amList.push("??? ????? ????? ?????? ???? (?????? ?? ?????? ??? ???)? ???? 2:00 ??? ??? 10:00 ??? ??? ????? ??????? ????? ?? ????? ????? ? 18 ??? ??? ??????");
+    enList.push("There is 1 library north of the clinic (with Masters and computer rooms), open from 2:00 morning to 10:00 night/early morning EAT. Most departments have labs used over 18 hours.");
   }
 
   if (q.includes("???") || q.includes("???") || q.includes("????") || q.includes("????") || q.includes("??????") || q.includes("???") || q.includes("?????") || q.includes("?????") || q.includes("???") || q.includes("ict") || low.includes("atm") || low.includes("dorm") || low.includes("laundry") || low.includes("parking")) {
-    amItems.push("8 ????? ?? 5 ???? ???? 4 ???? ???? (2 ??? ?? 2 ????)? ????? ???? ??? ???? ????? 4 ???? ???? ?????? ??? (4? ?? ????? ????)? ???????? ??? 2 ?????? ?? ?????? ?????? ??? ????? ????? ?????? ?? ??? ?ICT ??? ??? ?? 1 ATM ???");
-    enItems.push("There are 8 male and 5 female dorms, 4 laundries (2 female, 2 male), shoe-shine (listro) between male and female dorms, 4 classrooms, Administration building (small hall on 4th floor), 2 lecturer office buildings near Kidanemihret exit, parking & car wash, and 1 ATM on the ground floor of the ICT building in front of the library.");
+    amList.push("8 ????? ?? 5 ???? ???? 4 ???? ???? (2 ??? ?? 2 ????)? ????? ???? ??? ???? ????? 4 ???? ???? ?????? ??? (4? ?? ????? ????)? ???????? ??? 2 ?????? ?? ?????? ?????? ??? ????? ????? ?????? ?? ??? ?ICT ??? ??? ?? 1 ATM ???");
+    enList.push("There are 8 male and 5 female dorms, 4 laundries (2 female, 2 male), shoe-shine (listro) between male and female dorms, 4 classrooms, Administration building (small hall on 4th floor), 2 lecturer office buildings near Kidanemihret exit, parking & car wash, and 1 ATM on the ground floor of the ICT building in front of the library.");
   }
 
-  const list = am ? amItems : enItems;
-  return list.length ? list.join("\n\n") : "";
+  const chosen = am ? amList : enList;
+  return chosen.length ? chosen.join("\n\n") : "";
 }
 
 function getGoogleMapsUrl(queryText) {
@@ -71,10 +87,10 @@ function getGoogleMapsUrl(queryText) {
   return "https://www.google.com/maps/search/?api=1&query=Injibara+University+Injibara+Ethiopia";
 }
 
-function cleanDirectAiChatReply(text) {
+function cleanDirectAnswerText(text) {
   const raw = String(text || "").trim();
   if (!raw) return "";
-  const filtered = raw
+  const cleaned = raw
     .split("\n")
     .filter((line) => {
       const l = line.trim();
@@ -85,6 +101,7 @@ function cleanDirectAiChatReply(text) {
         l.includes("????? ????") ||
         l.includes("????? ????") ||
         l.includes("???? ?????") ||
+        l.includes("????? ????? ??? ??????") ||
         l.toLowerCase().includes("visit the official website") ||
         l.toLowerCase().includes("you can check") ||
         l.toLowerCase().includes("please visit")
@@ -93,7 +110,7 @@ function cleanDirectAiChatReply(text) {
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
-  return filtered || raw;
+  return cleaned || raw;
 }
 
 async function queryDbSafe(pool, sql, params = []) {
@@ -153,11 +170,11 @@ async function fetchDatabaseContext(pool, queryText, student) {
   return parts.join("\n");
 }
 
-async function fetchInuWebsiteSummary() {
+async function fetchInuWebsiteDirect() {
   try {
     const res = await fetch(INU_WEBSITE, {
       headers: { "User-Agent": "Mozilla/5.0 (EthioUniHub/1.0)" },
-      signal: AbortSignal.timeout ? AbortSignal.timeout(3500) : undefined,
+      signal: AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined,
     });
     if (!res.ok) return "";
     const html = await res.text();
@@ -168,14 +185,14 @@ async function fetchInuWebsiteSummary() {
       .replace(/&#8211;|&ndash;|&#8212;|&mdash;/g, "-")
       .replace(/\s+/g, " ")
       .trim()
-      .slice(0, 3500);
-    return clean ? `[INU Website ${INU_WEBSITE}]: ${clean}` : "";
+      .slice(0, 4000);
+    return clean ? `[INU Website (${INU_WEBSITE})]: ${clean}` : "";
   } catch {
     return "";
   }
 }
 
-async function fetchTelegramChannelSummary() {
+async function fetchTelegramDirect() {
   try {
     const res = await fetch(`https://t.me/s/${INU_TG_CHANNEL}`, {
       headers: { "User-Agent": "Mozilla/5.0 (EthioUniHub/1.0)" },
@@ -194,14 +211,14 @@ async function fetchTelegramChannelSummary() {
   }
 }
 
-async function fetchGoogleWebSnippet(queryText) {
+async function fetchGoogleSearchDirect(queryText) {
   try {
-    const q = encodeURIComponent(`Injibara University ${String(queryText || "").trim()}`);
-    const res = await fetch(`https://www.google.com/search?q=${q}&hl=en`, {
+    const encoded = encodeURIComponent(`Injibara University ${String(queryText || "").trim()}`);
+    const res = await fetch(`https://www.google.com/search?q=${encoded}&hl=en`, {
       headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
       },
-      signal: AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined,
+      signal: AbortSignal.timeout ? AbortSignal.timeout(4500) : undefined,
     });
     if (!res.ok) return "";
     const html = await res.text();
@@ -211,43 +228,47 @@ async function fetchGoogleWebSnippet(queryText) {
       .replace(/<[^>]+>/g, " ")
       .replace(/\s+/g, " ")
       .trim()
-      .slice(0, 1800);
-    return clean ? `[Google Search Results]: ${clean}` : "";
+      .slice(0, 2200);
+    return clean ? `[Google Search]: ${clean}` : "";
   } catch {
     return "";
   }
 }
 
-async function askGeminiWithEnvAndSearch(promptText, contextBlock, am) {
+async function askGeminiDirect(promptText, contextBlock, am, isOutsideLocal) {
   const apiKey = String(process.env.GEMINI_API_KEY || "").trim();
   if (!apiKey) return null;
 
   const envModel = String(process.env.GEMINI_MODEL || "").trim();
   const models = [...new Set([envModel, "gemini-2.5-flash", "gemini-2.0-flash"].filter(Boolean))];
-  const langRule = am
-    ? "The user asked in Amharic. Answer strictly in clear, natural Amharic directly inside the AI chat. Never tell the user to visit a website, check a page, or contact an office instead of giving the answer."
-    : "The user asked in English. Answer strictly in clear, natural English directly inside the AI chat. Never tell the user to visit a website, check a page, or contact an office instead of giving the answer.";
+  const langInstruction = am
+    ? "Respond strictly in clear, natural Amharic directly in the AI chat. Never tell the user to visit a website, check a page, or ask an office instead of answering directly."
+    : "Respond strictly in clear, natural English directly in the AI chat. Never tell the user to visit a website, check a page, or ask an office instead of answering directly.";
 
-  const fullPrompt = [
+  const sourceInstruction = isOutsideLocal
+    ? "This query is OUTSIDE localdata. Access and synthesize directly from the INU official website (" + INU_WEBSITE + "), Google Search results, and Gemini knowledge to return the most accurate direct answer."
+    : "Use the INU localdata and official INU sources accurately.";
+
+  const promptPayload = [
     "You are the bilingual AI assistant for Injibara University (INU) and Ethio Uni Hub.",
-    langRule,
-    "Use Database facts, INU official website (https://www.inu.edu.et), Telegram (@injiuniversity), and Google Search results to give a direct, factual answer.",
+    langInstruction,
+    sourceInstruction,
     contextBlock,
-    "Question: " + promptText,
+    "User Question: " + promptText,
   ]
     .filter(Boolean)
     .join("\n\n");
 
   for (const model of models) {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    for (const useSearch of [true, false]) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    for (const enableSearch of [true, false]) {
       try {
-        const res = await fetch(endpoint, {
+        const res = await fetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: fullPrompt }] }],
-            ...(useSearch ? { tools: [{ google_search: {} }] } : {}),
+            contents: [{ role: "user", parts: [{ text: promptPayload }] }],
+            ...(enableSearch ? { tools: [{ google_search: {} }] } : {}),
           }),
           signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined,
         });
@@ -270,33 +291,42 @@ async function answerCampusQuery({ pool = null, prompt = "", student = null, for
 
   if (!q) {
     return am
-      ? `???? ??? ??! ?? ????? ?????? (INU) ?????? ??? ?????\n${mapLine}`
+      ? `???? ??? ??! ?? ????? ?????? (INU) ??? ?????\n${mapLine}`
       : `Welcome! Ask any question about Injibara University (INU).\n${mapLine}`;
   }
 
-  const localDirect = getLocalGuideDirectAnswer(q, am);
-  if (localDirect) {
-    return `${localDirect}\n\n${mapLine}`;
+  const localReply = getLocalDirectReply(q, am);
+  if (localReply) {
+    return `${localReply}\n\n${mapLine}`;
   }
 
-  const [dbCtx, webCtx, tgCtx, googleCtx] = await Promise.all([
+  const outsideLocal = !isInLocalData(q);
+  const [dbCtx, inuWebCtx, tgCtx, googleCtx] = await Promise.all([
     fetchDatabaseContext(pool, q, student),
-    fetchInuWebsiteSummary(),
-    fetchTelegramChannelSummary(),
-    fetchGoogleWebSnippet(q),
+    fetchInuWebsiteDirect(),
+    fetchTelegramDirect(),
+    fetchGoogleSearchDirect(q),
   ]);
 
-  const combinedContext = [dbCtx, webCtx, tgCtx, googleCtx].filter(Boolean).join("\n\n");
-  const aiAnswer = await askGeminiWithEnvAndSearch(q, combinedContext, am);
+  const contextBlock = [
+    dbCtx,
+    outsideLocal ? "" : INU_LOCAL_DATA,
+    inuWebCtx,
+    googleCtx,
+    tgCtx,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 
-  if (aiAnswer) {
-    const cleanAi = cleanDirectAiChatReply(String(aiAnswer).replace(/\?Google Maps \?\?\?[^\n]*/g, ""));
-    return `${cleanAi}\n\n${mapLine}`;
+  const aiReply = await askGeminiDirect(q, contextBlock, am, outsideLocal);
+  if (aiReply) {
+    const cleanText = cleanDirectAnswerText(String(aiReply).replace(/\?Google Maps \?\?\?[^\n]*/g, ""));
+    return `${cleanText}\n\n${mapLine}`;
   }
 
   return am
-    ? `?? "${q}" ??????? ??? ?INU ??-?? (${INU_WEBSITE}) ?? ?Google ??? ????? ??????\n\n${mapLine}`
-    : `Searched INU website (${INU_WEBSITE}) and Google results for "${q}".\n\n${mapLine}`;
+    ? `?INU ??-?? (${INU_WEBSITE}) ?? ?Google ??? "${q}" ?? ???? ????\n\n${mapLine}`
+    : `Direct response from INU website (${INU_WEBSITE}) and Google results for "${q}".\n\n${mapLine}`;
 }
 
 module.exports = {
