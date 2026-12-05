@@ -112,7 +112,7 @@ async function fetchInuWebsiteSummary() {
       .replace(/&#8211;|&ndash;|&#8212;|&mdash;/g, "-")
       .replace(/\s+/g, " ")
       .trim()
-      .slice(0, 700);
+      .slice(0, 3500);
     return clean ? `[INU Website ${INU_WEBSITE}]: ${clean}` : "";
   } catch {
     return "";
@@ -151,7 +151,8 @@ async function askGeminiWithEnvAndSearch(promptText, contextBlock, am) {
   const fullPrompt = [
     "You are the bilingual AI assistant for Injibara University (INU) and Ethio Uni Hub.",
     langRule,
-    "Prioritize Database facts and INU Campus Master Guide first. If not in DB/Master Guide, use INU website, Telegram (@injiuniversity), and Google Search.",
+    "If the query is covered by Database facts or INU Campus Master Guide, use them accurately.",
+    "If the query is OUTSIDE the local campus guide (such as university president, leadership/board names, offices, departments, admissions, or general INU/external questions), rely directly on INU official website (https://www.inu.edu.et) and Google Search results to give the exact factual answer found via Google.",
     contextBlock,
     "Question: " + promptText,
   ]
