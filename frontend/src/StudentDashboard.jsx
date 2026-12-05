@@ -320,53 +320,15 @@ const isAm = lang === "am";
         </button>
 
 
-<div className="d-flex flex-wrap gap-2 my-3">
-  <button
-    type="button"
-    className={`btn btn-sm ${tab === "courses" ? "btn-info fw-semibold" : "btn-outline-info"}`}
-    onClick={() => setTab((prev) => (prev === "courses" ? "" : "courses"))}
-  >
-    {isAm ? "የኮርሰ ምዝገባ" : "Course Registration"}
-  </button>
-  <button
-    type="button"
-    className={`btn btn-sm ${tab === "results" ? "btn-info fw-semibold" : "btn-outline-info"}`}
-    onClick={() => setTab((prev) => (prev === "results" ? "" : "results"))}
-  >
-    {isAm ? "ውዐት ይመልከት" : "View Results"}
-  </button>
-  <button
-    type="button"
-    className={`btn btn-sm ${tab === "exams" ? "btn-info fw-semibold" : "btn-outline-info"}`}
-    onClick={() => setTab((prev) => (prev === "exams" ? "" : "exams"))}
-  >
-    {isAm ? "ኦንላይን ፈተና" : "Online Exams"}
-  </button>
-  <button
-    type="button"
-    className={`btn btn-sm ${tab === "ai" ? "btn-info fw-semibold" : "btn-outline-info"}`}
-    onClick={() => setTab((prev) => (prev === "ai" ? "" : "ai"))}
-  >
-    {isAm ? "AI ረዳት" : "Campus AI"}
-  </button>
-  <button
-    type="button"
-    className={`btn btn-sm ${tab === "password" ? "btn-info fw-semibold" : "btn-outline-info"}`}
-    onClick={() => setTab((prev) => (prev === "password" ? "" : "password"))}
-  >
-    {isAm ? "የይለፍ ቃልል ቀይር" : "Change Password"}
-  </button>
-</div>
-
 {tab === "courses" && (
 <div className="card bg-dark text-light border-secondary p-4 shadow-sm mt-3">
   <div className="d-flex flex-wrap justify-content-between align-items-start gap-3 border-bottom border-secondary pb-3 mb-4">
     <div>
       <h5 className="text-info fw-bold mb-1">
-        {isAm ? "ኦንላይን ፈተናውዐት ይመልከት?? ?? ??? ???? ???" : "Injibara University Course Registration & Cost Sharing Form"}
+        {isAm ? "በኦንላይን ፈተና ወቅት መስኮት መውጣት የተከለከለ ነው።" : "Injibara University Course Registration & Cost Sharing Form"}
       </h5>
       <small className="text-secondary">
-        {isAm ? "???? ????? ????? ??? ?? ?ውዐት ይመልከት?" : "Please fill out your details accurately and upload your passport-size photo."}
+        {isAm ? "በኦንላይን ፈተና ወቅት መስኮት መውጣት የተከለከለ ነው።" : "Please fill out your details accurately and upload your passport-size photo."}
       </small>
     </div>
 
@@ -393,12 +355,12 @@ const isAm = lang === "am";
           />
         ) : (
           <span className="small text-secondary px-2">
-            {"?? (Photo)"}
+            {"ፎቶ (Photo)"}
           </span>
         )}
       </div>
       <label className="btn btn-sm btn-outline-info mb-0" style={{ cursor: "pointer" }}>
-        {isAm ? "?? ????" : "Upload Photo"}
+        {isAm ? "ፎቶ አስግባ" : "Upload Photo"}
         <input
           type="file"
           accept="image/*"
@@ -417,7 +379,7 @@ const isAm = lang === "am";
   >
     <div className="row g-3">
       <div className="col-md-6">
-        <label className="form-label small">{isAm ? "1. ?? ?? (??? ???)" : "1. Full Name (including grandfather's name)"}</label>
+        <label className="form-label small">{isAm ? "1. ሙሉ ስም (እስከ አያት)" : "1. Full Name (including grandfather's name)"}</label>
         <input
           type="text"
           className="form-control form-control-sm bg-dark text-light border-secondary"
@@ -427,7 +389,7 @@ const isAm = lang === "am";
         />
       </div>
       <div className="col-md-3">
-        <label className="form-label small">{isAm ? "?????? ??? (ID No.)" : "Identity No. (ID No.)"}</label>
+        <label className="form-label small">{isAm ? "የመታዀይና ቁጥር (ID No.)" : "Identity No. (ID No.)"}</label>
         <input
           type="text"
           className="form-control form-control-sm bg-dark text-light border-secondary"
@@ -437,19 +399,19 @@ const isAm = lang === "am";
         />
       </div>
       <div className="col-md-3">
-        <label className="form-label small">{isAm ? "2. ?? (Sex)" : "2. Sex"}</label>
+        <label className="form-label small">{isAm ? "2. ጸታ (Sex)" : "2. Sex"}</label>
         <select
           className="form-select form-select-sm bg-dark text-light border-secondary"
           value={regForm.sex}
           onChange={(e) => setRegForm({ ...regForm, sex: e.target.value })}
         >
-          <option value="Male">{isAm ? "??? (Male)" : "Male"}</option>
-          <option value="Female">{isAm ? "?? (Female)" : "Female"}</option>
+          <option value="Male">{isAm ? "ወንድ (Male)" : "Male"}</option>
+          <option value="Female">{isAm ? "በኦንላይን ፈተና ወቅት መስኮት መውጣት የተከለከለ ነው።" : "Female"}</option>
         </select>
       </div>
 
       <div className="col-md-3">
-        <label className="form-label small">{isAm ? "???? (Nationality)" : "Nationality"}</label>
+        <label className="form-label small">{isAm ? "ዜግነት (Nationality)" : "Nationality"}</label>
         <input
           type="text"
           className="form-control form-control-sm bg-dark text-light border-secondary"
@@ -458,7 +420,7 @@ const isAm = lang === "am";
         />
       </div>
       <div className="col-md-3">
-        <label className="form-label small">{isAm ? "3. ????? ??/??/?.?" : "3. Date of Birth (D/M/Y)"}</label>
+        <label className="form-label small">{isAm ? "3. የትዀልድ ቀን/ወር/ዐ.ም" : "3. Date of Birth (D/M/Y)"}</label>
         <div className="d-flex gap-1">
           <input
             type="text"
@@ -484,7 +446,7 @@ const isAm = lang === "am";
         </div>
       </div>
       <div className="col-md-6">
-        <label className="form-label small">{isAm ? "4. ???? / ???? ?? ??" : "4. Mother's / Adopter's Full Name"}</label>
+        <label className="form-label small">{isAm ? "4. የእናት / አሳዳጊ ሙሉ ስም" : "4. Mother's / Adopter's Full Name"}</label>
         <input
           type="text"
           className="form-control form-control-sm bg-dark text-light border-secondary"
@@ -494,7 +456,7 @@ const isAm = lang === "am";
       </div>
 
       <div className="col-md-3">
-        <label className="form-label small">{isAm ? "??? (Region)" : "Region"}</label>
+        <label className="form-label small">{isAm ? "ክልል (Region)" : "Region"}</label>
         <input
           type="text"
           className="form-control form-control-sm bg-dark text-light border-secondary"
@@ -503,7 +465,7 @@ const isAm = lang === "am";
         />
       </div>
       <div className="col-md-3">
-        <label className="form-label small">{isAm ? "?? (Zone)" : "Zone"}</label>
+        <label className="form-label small">{isAm ? "ዖን (Zone)" : "Zone"}</label>
         <input
           type="text"
           className="form-control form-control-sm bg-dark text-light border-secondary"
@@ -512,7 +474,7 @@ const isAm = lang === "am";
         />
       </div>
       <div className="col-md-3">
-        <label className="form-label small">{isAm ? "??? (Woreda)" : "Woreda"}</label>
+        <label className="form-label small">{isAm ? "ወረዳ (Woreda)" : "Woreda"}</label>
         <input
           type="text"
           className="form-control form-control-sm bg-dark text-light border-secondary"
@@ -521,7 +483,7 @@ const isAm = lang === "am";
         />
       </div>
       <div className="col-md-3">
-        <label className="form-label small">{isAm ? "??? (Kebele)" : "Kebele"}</label>
+        <label className="form-label small">{isAm ? "ቀበሌ (Kebele)" : "Kebele"}</label>
         <input
           type="text"
           className="form-control form-control-sm bg-dark text-light border-secondary"
@@ -531,7 +493,7 @@ const isAm = lang === "am";
       </div>
 
       <div className="col-md-4">
-        <label className="form-label small">{isAm ? "??? (City/Town)" : "City/Town"}</label>
+        <label className="form-label small">{isAm ? "ከተማ (City/Town)" : "City/Town"}</label>
         <input
           type="text"
           className="form-control form-control-sm bg-dark text-light border-secondary"
@@ -540,7 +502,7 @@ const isAm = lang === "am";
         />
       </div>
       <div className="col-md-4">
-        <label className="form-label small">{isAm ? "??? ??? (Phone No.)" : "Phone No."}</label>
+        <label className="form-label small">{isAm ? "ስልክ ቁጥር (Phone No.)" : "Phone No."}</label>
         <input
           type="text"
           className="form-control form-control-sm bg-dark text-light border-secondary"
@@ -549,7 +511,7 @@ const isAm = lang === "am";
         />
       </div>
       <div className="col-md-4">
-        <label className="form-label small">{isAm ? "5. ???? ?/?? ??" : "5. Preparatory School Name"}</label>
+        <label className="form-label small">{isAm ? "5. መሰናዶ ት/ቤት ስም" : "5. Preparatory School Name"}</label>
         <input
           type="text"
           className="form-control form-control-sm bg-dark text-light border-secondary"
@@ -559,7 +521,7 @@ const isAm = lang === "am";
       </div>
 
       <div className="col-md-4">
-        <label className="form-label small">{isAm ? "6. ??? / ????" : "6. Faculty / College"}</label>
+        <label className="form-label small">{isAm ? "6. ቦሌት / ፋሽልት" : "6. Faculty / College"}</label>
         <input
           type="text"
           className="form-control form-control-sm bg-dark text-light border-secondary"
@@ -568,7 +530,7 @@ const isAm = lang === "am";
         />
       </div>
       <div className="col-md-4">
-        <label className="form-label small">{isAm ? "?????? ??? (Department)" : "Department"}</label>
+        <label className="form-label small">{isAm ? "የትምህርት ክፍል (Department)" : "Department"}</label>
         <input
           type="text"
           className="form-control form-control-sm bg-dark text-light border-secondary"
@@ -577,7 +539,7 @@ const isAm = lang === "am";
         />
       </div>
       <div className="col-md-2">
-        <label className="form-label small">{isAm ? "??? (Year)" : "Year"}</label>
+        <label className="form-label small">{isAm ? "ዓመት (Year)" : "Year"}</label>
         <select
           className="form-select form-select-sm bg-dark text-light border-secondary"
           value={regForm.studyYear}
@@ -591,7 +553,7 @@ const isAm = lang === "am";
         </select>
       </div>
       <div className="col-md-2">
-        <label className="form-label small">{isAm ? "????? (Semester)" : "Semester"}</label>
+        <label className="form-label small">{isAm ? "ሴሚስትር (Semester)" : "Semester"}</label>
         <select
           className="form-select form-select-sm bg-dark text-light border-secondary"
           value={regForm.semester}
@@ -609,24 +571,24 @@ const isAm = lang === "am";
           value={regForm.servicePaymentMode}
           onChange={(e) => setRegForm({ ...regForm, servicePaymentMode: e.target.value })}
         >
-          <option value="In kind">{isAm ? "????? ?????? (In kind)" : "In kind"}</option>
-          <option value="In cash">{isAm ? "??? ?? (In cash)" : "In cash"}</option>
+          <option value="In kind">{isAm ? "በኦንላይን ፈተና ወቅት መስኮት መውጣት የተከለከለ ነው።" : "In kind"}</option>
+          <option value="In cash">{isAm ? "በኦንላይን ፈተና ወቅት መስኮት መውጣት የተከለከለ ነው።" : "In cash"}</option>
         </select>
       </div>
       <div className="col-md-4">
-        <label className="form-label small">{isAm ? "ኦንላይን ፈተና?? (Service Type)" : "Service Type"}</label>
+        <label className="form-label small">{isAm ? "በኦንላይን ፈተና ወቅት መስኮት መውጣት የተከለከለ ነው።" : "Service Type"}</label>
         <select
           className="form-select form-select-sm bg-dark text-light border-secondary"
           value={regForm.serviceChoice}
           onChange={(e) => setRegForm({ ...regForm, serviceChoice: e.target.value })}
         >
-          <option value="Food only">{isAm ? "???? ?? (Food only)" : "Food only"}</option>
-          <option value="Boarding only">{isAm ? "???? ?? (Boarding only)" : "Boarding only"}</option>
-          <option value="Food and Boarding">{isAm ? "????? ???? (Food and Boarding)" : "Food and Boarding"}</option>
+          <option value="Food only">{isAm ? "በኦንላይን ፈተና ወቅት መስኮት መውጣት የተከለከለ ነው።" : "Food only"}</option>
+          <option value="Boarding only">{isAm ? "በኦንላይን ፈተና ወቅት መስኮት መውጣት የተከለከለ ነው።" : "Boarding only"}</option>
+          <option value="Food and Boarding">{isAm ? "በኦንላይን ፈተና ወቅት መስኮት መውጣት የተከለከለ ነው።" : "Food and Boarding"}</option>
         </select>
       </div>
       <div className="col-md-4">
-        <label className="form-label small">{isAm ? "????? ?? (Advisor Name)" : "Advisor Name"}</label>
+        <label className="form-label small">{isAm ? "በኦንላይን ፈተና ወቅት መስኮት መውጣት የተከለከለ ነው።" : "Advisor Name"}</label>
         <input
           type="text"
           className="form-control form-control-sm bg-dark text-light border-secondary"
@@ -639,27 +601,27 @@ const isAm = lang === "am";
     <div className="mt-4">
       <div className="d-flex justify-content-between align-items-center mb-2">
         <h6 className="text-info mb-0">
-          {isAm ? "????ውዐት ይመልከት? (Courses to Register)" : "Courses to Register"}
+          {isAm ? "በኦንላይን ፈተና ወቅት መስኮት መውጣት የተከለከለ ነው።" : "Courses to Register"}
         </h6>
         <button
           type="button"
           className="btn btn-sm btn-outline-info"
           onClick={addRegCourseRow}
         >
-          {isAm ? "+ ??? ???" : "+ Add Course Row"}
+          {isAm ? "+ ኮርሰ ገምርር" : "+ Add Course Row"}
         </button>
       </div>
       <div className="table-responsive">
         <table className="table table-dark table-bordered table-sm align-middle">
           <thead>
             <tr>
-              <th>{isAm ? "???? ??? (Course Title)" : "Course Title"}</th>
-              <th>{isAm ? "?? (Code)" : "Course Code"}</th>
+              <th>{isAm ? "የኮርሰ ርዕ (Course Title)" : "Course Title"}</th>
+              <th>{isAm ? "ኮድ (Code)" : "Course Code"}</th>
               <th>CP</th>
               <th>Lec</th>
               <th>Lab</th>
               <th>Tut</th>
-              <th>{isAm ? "??? (Category)" : "Category"}</th>
+              <th>{isAm ? "ምድብ (Category)" : "Category"}</th>
             </tr>
           </thead>
           <tbody>
@@ -730,11 +692,11 @@ const isAm = lang === "am";
 
     <div className="mt-3 d-flex align-items-center gap-3">
       <button type="submit" className="btn btn-info fw-semibold px-4">
-        {isAm ? "???? ???? (Submit Registration Form)" : "Submit Registration Form"}
+        {isAm ? "በኦንላይን ፈተና ወቅት መስኮት መውጣት የተከለከለ ነው።" : "Submit Registration Form"}
       </button>
       {regSubmitted && (
         <span className="text-success small fw-semibold">
-          {isAm ? "???? ?????? ?? ?ውዐት ይመልከት ???? ??? ???????" : "Your registration and cost-sharing form has been submitted successfully."}
+          {isAm ? "በኦንላይን ፈተና ወቅት መስኮት መውጣት የተከለከለ ነው።" : "Your registration and cost-sharing form has been submitted successfully."}
         </span>
       )}
     </div>
