@@ -273,31 +273,14 @@ const [moreMenuOpen, setMoreMenuOpen] = useState(false);
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           {onOpenRegistrarForm && (
-            <button
-              type="button"
-              onClick={() => onOpenRegistrarForm(courses)}
-              style={primaryBtn}
-            >
-              {isAm ? "የምዝገባ ቅጽ ክፈት" : "Open Registration Form"}
-            </button>
 )}
           
         </div>
       </header>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 18 }}>
-        <button type="button" onClick={() => setTab("courses")} style={tabBtn(tab === "courses")}>
-          {isAm ? "የኮርስ ምዝገባ" : "Course Registration"}
-        </button>
 
 <div className="d-flex flex-wrap gap-2 mb-3">
-  <button
-    type="button"
-    className={`btn btn-sm $`}
-    onClick={() => setTab((prev) => (prev === "courses" ? "" : "courses"))}
-  >
-    {isAm ? "??ፎቶ አስግባ" : "Course Registration"}
-  </button>
   <button
     type="button"
     className={`btn btn-sm ${tab === "results" ? "btn-info fw-semibold" : "btn-outline-info"}`}
