@@ -249,10 +249,7 @@ function buildDynamicGoogleMapsLink(queryText) {
   if (q.includes("??") || q.includes("????") || low.includes("cafe") || low.includes("lounge")) {
     return "https://www.google.com/maps/search/?api=1&query=Injibara+University+Cafeteria+Injibara";
   }
-  if (!q) {
-    return "https://www.google.com/maps/search/?api=1&query=Injibara+University+Injibara+Ethiopia";
-  }
-  return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q + " Injibara University Ethiopia");
+  return "https://www.google.com/maps/search/?api=1&query=Injibara+University+Injibara+Ethiopia";
 }
 
 module.exports = {
