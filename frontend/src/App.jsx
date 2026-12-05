@@ -243,14 +243,9 @@ function App() {
   );
   const [loginTab, setLoginTab] = useState("student");
   const [logoError, setLogoError] = useState(false);
-
-  const [studentIdInput, setStudentIdInput] = useState("");
   const [studentPassInput, setStudentPassInput] = useState("");
   const [studentErr, setStudentErr] = useState("");
   const [studentLoading, setStudentLoading] = useState(false);
-
-  const [staffRoleInput, setStaffRoleInput] = useState("teacher");
-  const [staffCodeInput, setStaffCodeInput] = useState("");
   const [staffPassInput, setStaffPassInput] = useState("");
   const [staffErr, setStaffErr] = useState("");
   const [staffLoading, setStaffLoading] = useState(false);
