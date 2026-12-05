@@ -1,64 +1,67 @@
 const fs = require("fs");
 const path = require("path");
 const cheerio = (() => { try { return require("cheerio"); } catch { return null; } })();
-const campusService = (() => { try { return require("./campusAssistantService.cjs"); } catch { return null; } })();
 
-const INU_CAMPUS_ENTRIES = [
-  { topic: "gates_entry_exit", text: "4 ?? ??? ??? (?? ?? ????? ????? ?? ??)? ???? ????? ???? 12:00 ??? ??? ??? 12:00 ??? ??? ??? ???? ?? ???? ?????" },
-  { topic: "dorms_laundry_listro", text: "8 ????? ?? 5 ???? ??????? ??? ?????? 4 ???? ?????? ?? (2 ??? ?? 2 ????)? ??? ????? ????? ??? ??? 205 ?? 203 ??? 208 ??? ?? ?? ????? ??? 2 ???? ?????? ??? ????? ???? ????? ???? ????? ???? ?? ??? ???? ?? ????? ????? ???? ?? ??? ???? ???" },
-  { topic: "lounges_cafes", text: "2 ???? ???? ???? ??? ?? ???? ???? 201? 203 ?? 2010 ????? ??? ????? ??? ??? 2?? ????? ?? ????? ???? ?? ??? ???? ????? ??? ?? ???? ??? ?? (???? ??? ???? ??)? 2 ???? ???? ????? ?? ??? ???? ???? ????? ??? 1:00 ??? 2:30? ?? 5:30 ??? 7:30? ??? 10:30 ??? 12:30 ??? ????" },
-  { topic: "clinic_shop_salons", text: "??? ???? ???? ?????? ?????? ????? ?1? ?? ?? ?? ?? ????? ????? ???? ??? ????? ???? ? 2:00 - 6:00 ?? ? 8:00 - 11:00 ?????? ????? ?????? 24 ??? ??? ???" },
-  { topic: "library_labs", text: "??? ????? ????? ?????? ???? ???? (???? ?????? ?? ?????? ??? ???)? ???? 2:00 ??? ??? 10:00 ??? ??? ????? ??????? ????? ?? ????? ????? ? 18 ??? ??? ??????" },
-  { topic: "classrooms_admin_offices_parking", text: "4 ???? ??? ??????? ??? ??? ?????-??? ???? ????? ??? ?????? ????? ???? ?? ????? ??? 4? ?? ?? ????? ??????? ???? ???? ??? ???????? ??? ???? ?????? ???? ??? 2 ?????? ????? ?????? ?? ??? ?? ?? ???? ???? ???" },
-  { topic: "atm_ict_services", text: "??? ATM ?????? ?? ??? ?? ??????? ??? ??????? ????? ICT ??? ??? ?? ????? ??????? ??? ???? ????? ??? ????? ???????? ??? ???? ?????? ?? ??? ???? ???? ?????? ????? ?Student ID ?? Course Code ???/??????/???? ??? ??? ?? ???? (quiz) ?????" }
-];
+const LOCAL_STORE_PATH = path.join(__dirname, "data", "inu_campus_local.json");
 
-const INU_CAMPUS_MASTER_KB = [
-  "=== INJIBARA UNIVERSITY (INU) CAMPUS DATABASE & OFFICIAL GUIDE ===",
-  ...INU_CAMPUS_ENTRIES.map((e, i) => (i + 1) + ". " + e.text)
-].join("\n");
+function loadLocalCampusStore() {
+  try {
+    if (fs.existsSync(LOCAL_STORE_PATH)) {
+      return JSON.parse(fs.readFileSync(LOCAL_STORE_PATH, "utf8"));
+    }
+  } catch {}
+  return { campusGuide: {}, sources: {} };
+}
+
+function saveLocalCampusStore(data) {
+  try {
+    fs.mkdirSync(path.dirname(LOCAL_STORE_PATH), { recursive: true });
+    fs.writeFileSync(LOCAL_STORE_PATH, JSON.stringify(data, null, 2), "utf8");
+  } catch {}
+}
+
+function getInuCampusDirectReply(rawQuery) {
+  const q = String(rawQuery || "").trim();
+  const low = q.toLowerCase();
+  const store = loadLocalCampusStore();
+  const g = store.campusGuide || {};
+  const parts = [];
+
+  if (q.includes("??") || q.includes("????") || q.includes("????") || q.includes("??") || low.includes("gate") || low.includes("lodge") || low.includes("exit") || low.includes("entry")) {
+    if (g.gates) parts.push(g.gates);
+    if (g.entryExitHours) parts.push(g.entryExitHours);
+  }
+  if (q.includes("??") || q.includes("???") || q.includes("??") || q.includes("???") || q.includes("????") || q.includes("????") || q.includes("??") || low.includes("cafe") || low.includes("lounge")) {
+    if (g.cafes) parts.push(g.cafes);
+    if (g.lounges) parts.push(g.lounges);
+  }
+  if (q.includes("???") || q.includes("????") || q.includes("??") || q.includes("?????") || low.includes("salon") || low.includes("clinic")) {
+    if (g.clinicShopSalons) parts.push(g.clinicShopSalons);
+  }
+  if (q.includes("?????") || q.includes("?????") || q.includes("????") || q.includes("????") || q.includes("??") || low.includes("librar") || low.includes("lab")) {
+    if (g.libraryAndLabs) parts.push(g.libraryAndLabs);
+  }
+  if (q.includes("???") || q.includes("???") || q.includes("????") || q.includes("????") || q.includes("??????") || q.includes("???") || q.includes("?????") || q.includes("?????") || q.includes("???") || q.includes("ict") || low.includes("atm") || low.includes("dorm") || low.includes("laundry")) {
+    if (g.dormitories) parts.push(g.dormitories);
+    if (g.laundries) parts.push(g.laundries);
+    if (g.listro) parts.push(g.listro);
+    if (g.classroomsAdminOfficesParking) parts.push(g.classroomsAdminOfficesParking);
+    if (g.atm) parts.push(g.atm);
+  }
+
+  return parts.join("\n\n");
+}
 
 function stripHtml(html) {
   return String(html || "").replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&#39;/gi, "'").replace(/&quot;/gi, '"').replace(/\s+/g, " ").trim();
 }
 
-function getDataCenterBaseUrl() {
-  const custom = String(process.env.INU_DATACENTER_BASE_URL || "").trim();
-  if (custom) return custom.replace(/\/+$/, "");
-  const gradeUrl = String(process.env.INU_GRADE_ENDPOINT_URL || "http://172.16.2.3/My-Grade").trim();
-  try { const u = new URL(gradeUrl); return u.protocol + "//" + u.host; } catch { return "http://172.16.2.3"; }
-}
-
-async function ensureDatabaseTables(pool) {
-  if (!pool || typeof pool.query !== "function") return;
-  try {
-    await pool.query("CREATE TABLE IF NOT EXISTS inu_course_assessments (id SERIAL PRIMARY KEY, student_id VARCHAR(64) NOT NULL, student_name VARCHAR(160) DEFAULT '', course_code VARCHAR(64) NOT NULL, course_title VARCHAR(180) DEFAULT '', mid_score VARCHAR(32) DEFAULT 'Pending', assignment_score VARCHAR(32) DEFAULT 'Pending', final_score VARCHAR(32) DEFAULT 'Pending', total_score VARCHAR(32) DEFAULT 'Pending', letter_grade VARCHAR(16) DEFAULT '-', instructor_name VARCHAR(120) DEFAULT '', updated_at TIMESTAMPTZ DEFAULT NOW(), UNIQUE (student_id, course_code))");
-    await pool.query("CREATE TABLE IF NOT EXISTS inu_campus_knowledge (id SERIAL PRIMARY KEY, topic VARCHAR(120) UNIQUE NOT NULL, info_text TEXT NOT NULL, updated_at TIMESTAMPTZ DEFAULT NOW())");
-    for (const entry of INU_CAMPUS_ENTRIES) {
-      await pool.query("INSERT INTO inu_campus_knowledge (topic, info_text, updated_at) VALUES ($1, $2, NOW()) ON CONFLICT (topic) DO UPDATE SET info_text = EXCLUDED.info_text, updated_at = NOW()", [entry.topic, entry.text]);
-    }
-  } catch {}
-}
-
-async function loadCampusKnowledgeFromDb(pool) {
-  if (!pool || typeof pool.query !== "function") return INU_CAMPUS_MASTER_KB;
-  await ensureDatabaseTables(pool);
-  try {
-    const res = await pool.query("SELECT topic, info_text FROM inu_campus_knowledge ORDER BY id ASC");
-    if (res && res.rows && res.rows.length > 0) {
-      return "=== INU CAMPUS KNOWLEDGE (FROM DATABASE) ===\n" + res.rows.map((r, i) => (i + 1) + ". " + r.info_text).join("\n");
-    }
-  } catch {}
-  return INU_CAMPUS_MASTER_KB;
-}
-
 async function fetchTelegramChannelUpdates(channelUsername = "injiuniversity") {
-  const cleanHandle = String(channelUsername || "injiuniversity").replace(/^@/, "").replace(/^https?:\/\/t\.me\//i, "").replace(/\/$/, "");
-  const previewUrl = "https://t.me/s/" + cleanHandle;
+  const handle = String(channelUsername || "injiuniversity").replace(/^@/, "").replace(/^https?:\/\/t\.me\//i, "").replace(/\/$/, "");
   try {
-    const res = await fetch(previewUrl, {
+    const res = await fetch("https://t.me/s/" + handle, {
       headers: { "User-Agent": "Mozilla/5.0 (compatible; EthioUniHubBot/1.0)" },
-      signal: AbortSignal.timeout(9000),
+      signal: AbortSignal.timeout(9000)
     });
     if (!res.ok) return "";
     const html = await res.text();
@@ -71,66 +74,17 @@ async function fetchTelegramChannelUpdates(channelUsername = "injiuniversity") {
       });
     }
     if (posts.length > 0) {
-      return "Telegram Channel (@" + cleanHandle + " / https://t.me/" + cleanHandle + ") Latest Posts:\n" + posts.slice(-8).map((p, i) => (i + 1) + ") " + p.slice(0, 350)).join("\n");
+      const summary = posts.slice(-8).map((p, i) => (i + 1) + ") " + p.slice(0, 350)).join("\n");
+      const store = loadLocalCampusStore();
+      store.latestTelegramPosts = summary;
+      store.updatedAt = new Date().toISOString();
+      saveLocalCampusStore(store);
+      return "Telegram (@" + handle + " / https://t.me/" + handle + "):\n" + summary;
     }
-    const fallbackText = stripHtml(html).slice(0, 1000);
-    return fallbackText ? "Telegram Channel (@" + cleanHandle + "): " + fallbackText : "";
+    return "";
   } catch {
     return "";
   }
-}
-
-function extractStudentIdAndCourseCode(text) {
-  const raw = String(text || "").trim();
-  const idMatch = raw.match(/\b(?:INU)?\d{6,9}\b/i);
-  const codeMatch = raw.match(/\b[A-Za-z]{2,5}[-\s]?\d{3,4}\b/);
-  if (!idMatch || !codeMatch) return null;
-  const studentId = idMatch[0].toUpperCase().startsWith("INU") ? idMatch[0].toUpperCase() : "INU" + idMatch[0];
-  const courseCode = codeMatch[0].replace(/[-\s]+/g, "").toUpperCase();
-  return { studentId, courseCode, rawId: idMatch[0].toUpperCase() };
-}
-
-async function lookupStudentCourseAssessment(pool, parsed) {
-  if (!parsed) return null;
-  if (!pool || typeof pool.query !== "function") {
-    return "INU Course Assessment Lookup (" + parsed.studentId + " | " + parsed.courseCode + "): Database not connected yet.";
-  }
-  await ensureDatabaseTables(pool);
-  try {
-    const res = await pool.query("SELECT * FROM inu_course_assessments WHERE (UPPER(student_id) = $1 OR UPPER(student_id) = $2) AND REPLACE(UPPER(course_code), ' ', '') = $3 LIMIT 1", [parsed.studentId, parsed.rawId, parsed.courseCode]);
-    if (!res.rows || !res.rows.length) return "INU Assessment Result (" + parsed.studentId + " - " + parsed.courseCode + "): No published Mid, Assignment, or Final score found yet.";
-    const r = res.rows[0];
-    return ["INU Student Course Assessment Result", "- Student ID: " + r.student_id + (r.student_name ? " (" + r.student_name + ")" : ""), "- Course: " + r.course_code + (r.course_title ? " - " + r.course_title : ""), "- Mid: " + (r.mid_score || "Pending"), "- Assignment: " + (r.assignment_score || "Pending"), "- Final: " + (r.final_score || "Pending"), "- Total / Grade: " + (r.total_score || "Pending") + " (" + (r.letter_grade || "-") + ")"].join("\n");
-  } catch (err) { return "Assessment lookup error: " + (err && err.message ? err.message : "unknown"); }
-}
-
-function getPracticeQuizResponse(queryText) {
-  const lower = String(queryText || "").toLowerCase();
-  const isQuiz = ["quiz", "practice", "exam test", "test me"].some((k) => lower.includes(k));
-  if (!isQuiz) return null;
-  return ["INU Quick Practice Quiz:", "Q1. Reliable ordered Internet protocol? A) UDP  B) TCP  C) ICMP  D) ARP", "Q2. SQL command to read rows? A) INSERT  B) UPDATE  C) SELECT  D) DROP", "Q3. OS core resource manager? A) Kernel  B) Browser  C) CSS  D) Editor", "Answers: 1-B, 2-C, 3-A. Send 'quiz database' or 'quiz networking' for more!"].join("\n");
-}
-
-function getDeterministicCampusAnswer(queryText) {
-  const q = String(queryText || "").trim();
-  const low = q.toLowerCase();
-  const parts = [];
-  if (low.includes("gate") || low.includes("lodge") || low.includes("exit") || low.includes("entry") || q.includes("??") || q.includes("????") || q.includes("????")) {
-    parts.push("4 ?? ??? ??? (?? ?? ????? ????? ?? ??)? ???? ????? ???? 12:00 ??? ??? ??? 12:00 ??? ??? ??? ???? ?? ???? ?????");
-  }
-  if (low.includes("salon") || low.includes("barber") || low.includes("clinic") || q.includes("???") || q.includes("????") || q.includes("??") || q.includes("?????")) {
-    parts.push("??? ???? ???? ?????? ?????? ????? ?1? ?? ?? ?? ?? ????? ????? ???? ??? ??? ???? ? 2:00 - 6:00 ?? ? 8:00 - 11:00 ????? ?????? 24 ??? ??? ???");
-  }
-  if (low.includes("cafe") || low.includes("lounge") || low.includes("breakfast") || low.includes("lunch") || low.includes("dinner") || q.includes("??") || q.includes("????") || q.includes("????") || q.includes("???") || q.includes("??") || q.includes("???")) {
-    parts.push("2 ???? ???? ????? ?? ??? ???? ???? ???? (??? 1:00-2:30? ?? 5:30-7:30? ??? 10:30-12:30)? 2 ???? ???? ???? ??? ?? ???? (???? 201? 203 ?? 2010 ????? ??? ???) ?? 2?? ???? (????? ?? ????? ???? ?? ??? ????? ??? ?? ???? ???)?");
-  }
-  if (low.includes("librar") || low.includes("lab") || q.includes("?????") || q.includes("?????") || q.includes("????") || q.includes("????") || q.includes("??")) {
-    parts.push("??? ????? ????? ?????? ???? (?????? ?? ?????? ??? ???)? ???? 2:00 ??? ??? 10:00 ??? ??? ????? ??????? ????? ?? ???? (?18 ??? ??? ?????)?");
-  }
-  if (low.includes("dorm") || low.includes("laundry") || low.includes("atm") || low.includes("ict") || low.includes("parking") || q.includes("???") || q.includes("???") || q.includes("????") || q.includes("????") || q.includes("??????") || q.includes("???")) {
-    parts.push("8 ????? ?? 5 ???? ???? 4 ???? ???? (2 ??? ?? 2 ????)? ????? 4 ???? ???? ?????? ???? 2 ?????? ?? ????? (???????? ???)? ?????? ??? ????? ????? ?????? ?? ??? ?ICT ??? ??? ?? 1 ATM ???");
-  }
-  return parts.join("\n\n");
 }
 
 async function fetchInuWebsiteSnapshot() {
@@ -148,9 +102,54 @@ async function fetchInuWebsiteSnapshot() {
   return out.join("\n");
 }
 
+function extractStudentIdAndCourseCode(text) {
+  const raw = String(text || "").trim();
+  const idMatch = raw.match(/\b(?:INU)?\d{6,9}\b/i);
+  const codeMatch = raw.match(/\b[A-Za-z]{2,5}[-\s]?\d{3,4}\b/);
+  if (!idMatch || !codeMatch) return null;
+  const studentId = idMatch[0].toUpperCase().startsWith("INU") ? idMatch[0].toUpperCase() : "INU" + idMatch[0];
+  const courseCode = codeMatch[0].replace(/[-\s]+/g, "").toUpperCase();
+  return { studentId, courseCode, rawId: idMatch[0].toUpperCase() };
+}
+
+async function lookupStudentCourseAssessment(pool, parsed) {
+  if (!parsed || !pool || typeof pool.query !== "function") return null;
+  try {
+    const res = await pool.query(
+      "SELECT * FROM inu_course_assessments WHERE (UPPER(student_id) = $1 OR UPPER(student_id) = $2) AND REPLACE(UPPER(course_code), ' ', '') = $3 LIMIT 1",
+      [parsed.studentId, parsed.rawId, parsed.courseCode]
+    );
+    if (!res.rows || !res.rows.length) {
+      return "INU Assessment (" + parsed.studentId + " - " + parsed.courseCode + "): No published score found yet.";
+    }
+    const r = res.rows[0];
+    return [
+      "INU Student Course Assessment Result",
+      "- Student ID: " + r.student_id + (r.student_name ? " (" + r.student_name + ")" : ""),
+      "- Course: " + r.course_code + (r.course_title ? " - " + r.course_title : ""),
+      "- Mid: " + (r.mid_score || "Pending"),
+      "- Assignment: " + (r.assignment_score || "Pending"),
+      "- Final: " + (r.final_score || "Pending"),
+      "- Total / Grade: " + (r.total_score || "Pending") + " (" + (r.letter_grade || "-") + ")"
+    ].join("\n");
+  } catch {
+    return null;
+  }
+}
+
+function getPracticeQuizResponse(queryText) {
+  const lower = String(queryText || "").toLowerCase();
+  if (!["quiz", "practice", "exam test", "test me"].some((k) => lower.includes(k))) return null;
+  return [
+    "INU Quick Practice Quiz:",
+    "Q1. Reliable ordered Internet protocol? A) UDP  B) TCP  C) ICMP  D) ARP",
+    "Q2. SQL command to read rows? A) INSERT  B) UPDATE  C) SELECT  D) DROP",
+    "Q3. OS core resource manager? A) Kernel  B) Browser  C) CSS  D) Editor",
+    "Answers: 1-B, 2-C, 3-A."
+  ].join("\n");
+}
+
 async function queryGoogleAndInuLive(queryText, nowEat, pool = null) {
-  const __campusHit = getInuCampusDirectReply(queryText);
-  if (__campusHit) return __campusHit;
   const q = String(queryText || "").trim();
   const parsed = extractStudentIdAndCourseCode(q);
   if (parsed) {
@@ -160,26 +159,26 @@ async function queryGoogleAndInuLive(queryText, nowEat, pool = null) {
   const quiz = getPracticeQuizResponse(q);
   if (quiz) return quiz + "\n\nDate & Time (EAT): " + nowEat;
 
-  const dbCampusKb = await loadCampusKnowledgeFromDb(pool);
-  const campusMatch = getDeterministicCampusAnswer(q);
-  const tgChannelPosts = await fetchTelegramChannelUpdates("injiuniversity");
-  const websiteContext = await fetchInuWebsiteSnapshot();
+  const localReply = getInuCampusDirectReply(q);
+  if (localReply) return localReply + "\n\nDate & Time (EAT): " + nowEat;
+
+  const store = loadLocalCampusStore();
+  const tgPosts = await fetchTelegramChannelUpdates("injiuniversity");
+  const webSnap = await fetchInuWebsiteSnapshot();
   const geminiKey = String(process.env.GEMINI_API_KEY || "").trim();
 
   if (geminiKey) {
     try {
       const model = String(process.env.GEMINI_MODEL || "gemini-2.5-flash").trim();
       const prompt = [
-        "You are the official AI assistant for Injibara University (INU) and Ethio Uni Hub (Web AI Chatbot & Telegram Bot).",
-        "Answer in the exact same language as the student question (Amharic or English) and handle typos naturally.",
-        "Use the INU Campus Knowledge from the Database below for campus facilities, gates, entry/exit hours, dorms, laundries, lounges, cafeterias & meal times, clinic & 24h emergency, clinic 1st floor shop & men/women beauty salons, library & hours, department labs, classrooms, admin, lecturer offices, parking, car wash, ATM at ICT building, and shoe-shine.",
-        "Use the Telegram Channel (@injiuniversity / https://t.me/injiuniversity) posts for registration dates, exam dates, campus schedules, and announcements, plus INU website and Google Search for anything else.",
+        "You are the official AI assistant for Injibara University (INU) across Ethio Uni Hub Web Chatbot and Telegram Bot.",
+        "Reply in the exact language of the user (Amharic or English) and handle typos naturally.",
+        "Use Local Storage Campus Data, Telegram (@injiuniversity / https://t.me/injiuniversity), INU website (https://www.inu.edu.et), and Google Search.",
         "Current Date & Time (EAT): " + nowEat,
-        dbCampusKb,
-        campusMatch ? "Direct Campus Match:\n" + campusMatch : "",
-        tgChannelPosts ? tgChannelPosts : "",
-        websiteContext ? "INU Website Snapshot:\n" + websiteContext : "",
-        "Student Question: " + q,
+        "Local Storage Data:\n" + JSON.stringify(store),
+        tgPosts || "",
+        webSnap || "",
+        "User Query: " + q
       ].filter(Boolean).join("\n\n");
 
       const res = await fetch(
@@ -188,61 +187,37 @@ async function queryGoogleAndInuLive(queryText, nowEat, pool = null) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], tools: [{ google_search: {} }] }),
-          signal: AbortSignal.timeout(18000),
+          signal: AbortSignal.timeout(18000)
         }
       );
       if (res.ok) {
         const data = await res.json();
-        const text = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts ? data.candidates[0].content.parts.map((p) => p.text || "").join("").trim() : "";
+        const text = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
+          ? data.candidates[0].content.parts.map((p) => p.text || "").join("").trim()
+          : "";
         if (text) return text + "\n\nDate & Time (EAT): " + nowEat;
       }
     } catch {}
   }
 
-  return [campusMatch || dbCampusKb, tgChannelPosts, websiteContext, "Date & Time (EAT): " + nowEat].filter(Boolean).join("\n\n");
+  return [tgPosts || store.latestTelegramPosts || "", webSnap, "Date & Time (EAT): " + nowEat].filter(Boolean).join("\n\n");
 }
 
-async function fetchInuDataCenterRecords({ username, password, nowEat }) {
-  const baseUrl = getDataCenterBaseUrl();
-  const gradeUrl = String(process.env.INU_GRADE_ENDPOINT_URL || baseUrl + "/My-Grade").trim();
-  const urls = [...new Set([gradeUrl, baseUrl + "/My-Grade", baseUrl + "/Registration", baseUrl + "/Exam-Schedule", baseUrl + "/Profile"])];
-  const findings = [];
-  const errors = [];
-  for (const url of urls) {
-    try {
-      const headers = { "User-Agent": "Mozilla/5.0 (EthioUniHub-INU-DataCenter/1.0)" };
-      if (username && password) headers.Authorization = "Basic " + Buffer.from(username + ":" + password).toString("base64");
-      const res = await fetch(url, { headers, redirect: "follow", signal: AbortSignal.timeout(9000) });
-      if (!res.ok) { errors.push(url + " -> HTTP " + res.status); continue; }
-      const text = stripHtml(await res.text());
-      if (text) findings.push("[" + url + "] " + text.slice(0, 1200));
-    } catch (err) { errors.push(url + " -> " + (err && err.message ? err.message : "fetch failed")); }
-  }
-  if (!findings.length) {
-    return { ok: false, message: "INU Data Center (" + baseUrl + ") ?? ????? ??????? ??? ???? Grade? Registration Date ?? Mid/Final Schedule ?INU Data Center/Intranet ???? ???? ?INU Campus Network/LAN/VPN ?? ??? ??? local server ????? ????? (" + errors.slice(0, 2).join(" | ") + ")\nDate & Time (EAT): " + nowEat };
-  }
-  return { ok: true, message: "INU Data Center Records (ID: " + (username || "N/A") + ")\n" + findings.join("\n\n") + "\n\nDate & Time (EAT): " + nowEat };
+async function answerCampusQuery(query, options = {}) {
+  const q = String(query || "").trim();
+  const nowEat = options.nowEat || new Date().toLocaleString("en-ET", { timeZone: "Africa/Addis_Ababa" });
+  const direct = getInuCampusDirectReply(q);
+  if (direct) return direct + "\n\nDate & Time (EAT): " + nowEat;
+  return await queryGoogleAndInuLive(q, nowEat, options.pool || null);
 }
 
-module.exports = { INU_CAMPUS_MASTER_KB, getDataCenterBaseUrl, ensureDatabaseTables, loadCampusKnowledgeFromDb, fetchTelegramChannelUpdates, lookupStudentCourseAssessment, getDeterministicCampusAnswer, fetchInuWebsiteSnapshot, queryGoogleAndInuLive, fetchInuDataCenterRecords };
-function getInuCampusDirectReply(rawQuery) {
-  const q = String(rawQuery || "").trim();
-  const low = q.toLowerCase();
-  const out = [];
-  if (q.includes("??") || q.includes("????") || q.includes("????") || q.includes("??") || low.includes("gate") || low.includes("lodge")) {
-    out.push("4 ?? ??? ??? (?? ?? ????? ????? ?? ??)? ???? ????? ???? 12:00 ??? ??? 12:00 ??? ???? ?? ???? ?????");
-  }
-  if (q.includes("??") || q.includes("???") || q.includes("??") || q.includes("???") || q.includes("????") || q.includes("????") || q.includes("??") || low.includes("cafe") || low.includes("lounge")) {
-    out.push("2 ???? ???? ????? ?? ??? ???? ???? ???? (??? 1:00-2:30? ?? 5:30-7:30? ??? 10:30-12:30 ??? ???)? 2 ???? ???? ???? ??? ?? ???? (???? 201? 203 ?? 2010 ????? ??? ???) ?? 2?? ???? (????? ?? ??? ???? ?? ??? ????? ??? ?? ???? ???? ???? ??? ???? ??)?");
-  }
-  if (q.includes("???") || q.includes("????") || q.includes("??") || q.includes("?????") || low.includes("salon") || low.includes("clinic")) {
-    out.push("??? ???? ???? ?????? ?????? ????? ?1? ?? ?? ?? ?? ????? ????? ???? ??? ??? ???? ? 2:00 - 6:00 ?? ? 8:00 - 11:00 ?????? ????? ?????? 24 ??? ??? ???");
-  }
-  if (q.includes("?????") || q.includes("?????") || q.includes("????") || q.includes("????") || q.includes("??") || low.includes("librar") || low.includes("lab")) {
-    out.push("??? ????? ????? ?????? ???? (?????? ?? ?????? ??? ???)? ???? 2:00 ??? ??? 10:00 ??? ??? ????? ??????? ????? ?? ????? ????? ? 18 ??? ??? ??????");
-  }
-  if (q.includes("???") || q.includes("???") || q.includes("????") || q.includes("????") || q.includes("??????") || q.includes("???") || q.includes("?????") || q.includes("?????") || q.includes("???") || q.includes("ict") || low.includes("atm") || low.includes("dorm") || low.includes("laundry")) {
-    out.push("8 ????? ?? 5 ???? ???? 4 ???? ???? (2 ??? ?? 2 ????)? ????? ???? ??? ???? ????? 4 ???? ???? ?????? ??? (4? ?? ????? ????)? ???????? ??? 2 ?????? ?? ?????? ?????? ??? ????? ????? ?????? ?? ??? ?ICT ??? ??? ?? 1 ATM ???");
-  }
-  return out.join("\n\n");
-}
+module.exports = {
+  loadLocalCampusStore,
+  saveLocalCampusStore,
+  getInuCampusDirectReply,
+  fetchTelegramChannelUpdates,
+  fetchInuWebsiteSnapshot,
+  lookupStudentCourseAssessment,
+  queryGoogleAndInuLive,
+  answerCampusQuery
+};
