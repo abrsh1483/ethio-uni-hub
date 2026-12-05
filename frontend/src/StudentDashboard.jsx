@@ -283,30 +283,26 @@ const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   <button
     type="button"
     className={`btn btn-sm ${tab === "results" ? "btn-info fw-semibold" : "btn-outline-info"}`}
-    onClick={() => setTab((prev) => (prev === "results" ? "" : "results"))}
   >
-    {isAm ? "?ፎቶ አስግባ?" : "View Results"}
+    {isAm ? "ውጤት ይመለከቱ" : "View Results"}
   </button>
   <button
     type="button"
     className={`btn btn-sm ${tab === "exams" ? "btn-info fw-semibold" : "btn-outline-info"}`}
-    onClick={() => setTab((prev) => (prev === "exams" ? "" : "exams"))}
   >
-    {isAm ? "ሴሚስትር ???" : "Online Exams"}
+    {isAm ? "ኦንላይን ፈተና" : "Online Exams"}
   </button>
   <button
     type="button"
     className={`btn btn-sm ${tab === "ai" ? "btn-info fw-semibold" : "btn-outline-info"}`}
-    onClick={() => setTab((prev) => (prev === "ai" ? "" : "ai"))}
   >
-    {isAm ? "AI ???" : "Campus AI"}
+    {isAm ? "AI ረዳት" : "Campus AI"}
   </button>
   <button
     type="button"
     className={`btn btn-sm ${tab === "password" ? "btn-info fw-semibold" : "btn-outline-info"}`}
-    onClick={() => setTab((prev) => (prev === "password" ? "" : "password"))}
   >
-    {isAm ? "???? ?? ???" : "Change Password"}
+    {isAm ? "የይለፍ ቃል ቀይር" : "Change Password"}
   </button>
 </div>
 
