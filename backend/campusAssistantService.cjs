@@ -186,7 +186,7 @@ async function askGeminiWithEnvAndSearch(promptText, contextBlock, am) {
 async function answerCampusQuery({ pool = null, prompt = "", student = null, forcedLang = null } = {}) {
   const q = String(prompt || "").trim();
   const am = forcedLang === "am" ? true : forcedLang === "en" ? false : isAmharic(q);
-  const mapUrl = getGoogleMapsUrl(q);
+  const mapUrl = buildDynamicGoogleMapsLink(q);
   const mapLine = "Google Maps: " + mapUrl;
 
   if (!q) {
@@ -201,7 +201,13 @@ async function answerCampusQuery({ pool = null, prompt = "", student = null, for
     fetchTelegramChannelSummary(),
   ]);
 
-  const combinedContext = [dbCtx, INU_MASTER_GUIDE, webCtx, tgCtx].filter(Boolean).join("\n\n");
+  const __isLocal = isCoveredByLocalGuide(q);
+  const combinedContext = [
+    dbCtx,
+    __isLocal ? INU_MASTER_GUIDE : "NOTE: This query is outside the local campus guide. Prioritize INU official website (" + INU_WEBSITE + ") and Google Search.",
+    webCtx,
+    tgCtx
+  ].filter(Boolean).join("\n\n");
   const aiAnswer = await askGeminiWithEnvAndSearch(q, combinedContext, am);
 
   if (aiAnswer) {
@@ -212,6 +218,41 @@ async function answerCampusQuery({ pool = null, prompt = "", student = null, for
   return am
     ? `${INU_MASTER_GUIDE}\n\n${mapLine}`
     : `${INU_MASTER_GUIDE}\n\n${mapLine}`;
+}
+
+
+function isCoveredByLocalGuide(q) {
+  const s = String(q || "").trim();
+  const low = s.toLowerCase();
+  const localKeywords = [
+    "??", "???", "??", "???", "????", "????", "??",
+    "????", "???", "??", "?????",
+    "?????", "?????", "????", "????", "??",
+    "???", "???", "????", "????", "??????", "???", "?????", "?????", "???", "atm", "ict",
+    "??", "????", "????", "??",
+    "cafe", "lounge", "breakfast", "lunch", "dinner",
+    "clinic", "salon", "emergency", "library", "librar", "lab",
+    "dorm", "laundry", "parking", "gate", "lodge", "exit", "entry"
+  ];
+  return localKeywords.some((k) => s.includes(k) || low.includes(k));
+}
+
+function buildDynamicGoogleMapsLink(queryText) {
+  const q = String(queryText || "").trim();
+  const low = q.toLowerCase();
+  if (q.includes("????") || q.includes("???") || low.includes("clinic") || low.includes("salon")) {
+    return "https://www.google.com/maps/search/?api=1&query=Injibara+University+Student+Clinic+Injibara";
+  }
+  if (q.includes("?????") || low.includes("library") || low.includes("librar")) {
+    return "https://www.google.com/maps/search/?api=1&query=Injibara+University+Library+Injibara";
+  }
+  if (q.includes("??") || q.includes("????") || low.includes("cafe") || low.includes("lounge")) {
+    return "https://www.google.com/maps/search/?api=1&query=Injibara+University+Cafeteria+Injibara";
+  }
+  if (!q) {
+    return "https://www.google.com/maps/search/?api=1&query=Injibara+University+Injibara+Ethiopia";
+  }
+  return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q + " Injibara University Ethiopia");
 }
 
 module.exports = {
