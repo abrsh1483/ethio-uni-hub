@@ -214,6 +214,7 @@ export default function CampusAiAssistant({ isAm = false, student = null }) {
     }
 
     const recognition = new SpeechRecognition();
+    recognition.lang = isAm ? "am-ET" : "en-US";
     recognition.lang = "am-ET";
     recognition.lang = "am-ET";
     recognition.interimResults = false;
@@ -340,6 +341,12 @@ export default function CampusAiAssistant({ isAm = false, student = null }) {
       {messages.length > 0 && (
         <div className="mb-3">
           <div className="d-flex justify-content-between align-items-center mb-2">
+  <small style={{ opacity: 0.8 }}>{isAm ? "\u12e8\u1270\u1240\u1218\u1321 \u1295\u130d\u130d\u122d (Saved)" : "Saved Chat History"} ({messages.length})</small>
+  <button type="button" onClick={clearChatHistory} style={{ fontSize: 12, padding: "3px 10px", borderRadius: 6, border: "1px solid #ef4444", background: "transparent", color: "#fca5a5", cursor: "pointer" }}>
+    {isAm ? "\u1273\u122a\u12ae \u12a0\u1325\u12f3" : "Clear History"}
+  </button>
+</div>
+<div className="d-flex justify-content-between align-items-center mb-2">
   <small style={{ opacity: 0.8 }}>{isAm ? "\u12e8\u1270\u1240\u1218\u1321 \u1295\u130d\u130d\u122d (Saved)" : "Saved Chat History"} ({messages.length})</small>
   <button type="button" onClick={clearChatHistory} style={{ fontSize: 12, padding: "3px 10px", borderRadius: 6, border: "1px solid #ef4444", background: "transparent", color: "#fca5a5", cursor: "pointer" }}>
     {isAm ? "\u1273\u122a\u12ae \u12a0\u1325\u12f3" : "Clear History"}
