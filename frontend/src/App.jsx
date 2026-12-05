@@ -792,108 +792,95 @@ function App() {
             </div>
 
             {loginTab === "student" ? (
-              <form
-    onSubmit={(e) => {
-      e.preventDefault();
-      const payload =
-        loginRole === "student"
-          ? { role: "student", student_id: studentIdInput.trim(), id: studentIdInput.trim(), password: passwordInput }
-          : { role: staffRoleInput, staff_role: staffRoleInput, staff_code: staffCodeInput.trim(), code: staffCodeInput.trim(), password: passwordInput };
-      if (typeof onLoginSubmit === "function") {
-        onLoginSubmit(payload, e);
-      } else if (typeof handleLoginSubmit === "function") {
-        handleLoginSubmit(e, payload);
-      }
-    }}
-  >
-    {loginRole === "student" ? (
-      <>
-        <div className="mb-3 text-center">
-          <label className="form-label small fw-semibold" style={{ color: "#e2e8f0" }}>
-            {isAm ? "???? ID" : "Student ID"}
-          </label>
-          <input
-            type="text"
-            className="form-control rounded-pill px-4 py-2 text-center"
-            style={{ background: "#0b1526", color: "#f8fafc", border: "1px solid #1e293b" }}
-            value={studentIdInput}
-            onChange={(e) => setStudentIdInput(e.target.value)}
-            required
-          />
-        </div>
-
-        <div className="mb-4 text-center">
-          <label className="form-label small fw-semibold" style={{ color: "#e2e8f0" }}>
-            {isAm ? "???? ?? (Password)" : "Password"}
-          </label>
-          <input
-            type="password"
-            className="form-control rounded-pill px-4 py-2 text-center"
-            style={{ background: "#0b1526", color: "#f8fafc", border: "1px solid #1e293b" }}
-            value={passwordInput}
-            onChange={(e) => setPasswordInput(e.target.value)}
-            required
-          />
-        </div>
-      </>
-    ) : (
-      <>
-        <div className="mb-3 text-center">
-          <label className="form-label small fw-semibold" style={{ color: "#e2e8f0" }}>
-            {isAm ? "?? (Role)" : "Role"}
-          </label>
-          <select
-            className="form-select rounded-pill px-4 py-2 text-center"
-            style={{ background: "#0b1526", color: "#f8fafc", border: "1px solid #1e293b" }}
-            value={staffRoleInput}
-            onChange={(e) => setStaffRoleInput(e.target.value)}
-          >
-            <option value="registrar">{isAm ? "?????? (Registrar)" : "Registrar"}</option>
-            <option value="dean">{isAm ? "?? (Dean)" : "Dean"}</option>
-            <option value="department_head">{isAm ? "?????? ??? ??? (Department Head)" : "Department Head"}</option>
-            <option value="instructor">{isAm ? "???? (Instructor)" : "Instructor"}</option>
-            <option value="admin">{isAm ? "?????? (Admin)" : "Admin"}</option>
-          </select>
-        </div>
-
-        <div className="mb-3 text-center">
-          <label className="form-label small fw-semibold" style={{ color: "#e2e8f0" }}>
-            {isAm ? "????? ?? (Staff Code)" : "Staff Code"}
-          </label>
-          <input
-            type="text"
-            className="form-control rounded-pill px-4 py-2 text-center"
-            style={{ background: "#0b1526", color: "#f8fafc", border: "1px solid #1e293b" }}
-            value={staffCodeInput}
-            onChange={(e) => setStaffCodeInput(e.target.value)}
-            required
-          />
-        </div>
-
-        <div className="mb-4 text-center">
-          <label className="form-label small fw-semibold" style={{ color: "#e2e8f0" }}>
-            {isAm ? "???? ?? (Password)" : "Password"}
-          </label>
-          <input
-            type="password"
-            className="form-control rounded-pill px-4 py-2 text-center"
-            style={{ background: "#0b1526", color: "#f8fafc", border: "1px solid #1e293b" }}
-            value={passwordInput}
-            onChange={(e) => setPasswordInput(e.target.value)}
-            required
-          />
-        </div>
-      </>
-    )}
-
-    <button
-      type="submit"
-      className="btn w-100 rounded-pill py-2 fw-semibold"
-      style={{ background: "linear-gradient(90deg, #0284c7, #2563eb)", color: "#fff", border: "none" }}
-    >
-      {isAm ? "?? (Login)" : "Login"}
-    </button>
-  </form>
+              <form onSubmit={handleStudentLogin} style={{ display: "grid", gap: 12 }}>
+                {loginRole === "student" ? (
+                  <>
+                    <div className="mb-2 text-center">
+                      <label className="form-label small fw-semibold" style={{ color: "#e2e8f0" }}>
+                        {isAm ? "\u12e8\u1270\u121b\u122a \u1218\u1208\u12eb ID" : "Student ID"}
+                      </label>
+                      <input
+                        type="text"
+                        className="form-control rounded-pill px-4 py-2 text-center"
+                        style={{ background: "#0b1526", color: "#f8fafc", border: "1px solid #1e293b" }}
+                        value={studentIdInput}
+                        onChange={(e) => setStudentIdInput(e.target.value)}
+                        placeholder={isAm ? "\u1208\u121d\u1233\u120c INU1600702" : "e.g. INU1600702"}
+                        required
+                      />
+                    </div>
+                    <div className="mb-3 text-center">
+                      <label className="form-label small fw-semibold" style={{ color: "#e2e8f0" }}>
+                        {isAm ? "\u12e8\u12ed\u120b\u134d \u1243\u120d (Password)" : "Password"}
+                      </label>
+                      <input
+                        type="password"
+                        className="form-control rounded-pill px-4 py-2 text-center"
+                        style={{ background: "#0b1526", color: "#f8fafc", border: "1px solid #1e293b" }}
+                        value={studentPassInput}
+                        onChange={(e) => setStudentPassInput(e.target.value)}
+                        placeholder={isAm ? "\u12e8\u12ed\u120b\u134d \u1243\u120d \u12eb\u1235\u130d\u1261" : "Enter password"}
+                        required
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="mb-2 text-center">
+                      <label className="form-label small fw-semibold" style={{ color: "#e2e8f0" }}>
+                        {isAm ? "\u121a\u1293 (Role)" : "Role"}
+                      </label>
+                      <select
+                        className="form-select rounded-pill px-4 py-2 text-center"
+                        style={{ background: "#0b1526", color: "#f8fafc", border: "1px solid #1e293b" }}
+                        value={staffRoleInput}
+                        onChange={(e) => setStaffRoleInput(e.target.value)}
+                      >
+                        <option value="registrar">{isAm ? "\u1228\u1304\u1235\u122b\u122d (Registrar)" : "Registrar"}</option>
+                        <option value="dean">{isAm ? "\u12f2\u1295 (Dean)" : "Dean"}</option>
+                        <option value="department_head">{isAm ? "\u12e8\u12f2\u1353\u122d\u1275\u1218\u1295\u1275 \u1205\u120b\u134b\u134a (Department Head)" : "Department Head"}</option>
+                        <option value="instructor">{isAm ? "\u1218\u121d\u1205\u122d (Instructor)" : "Instructor"}</option>
+                        <option value="admin">{isAm ? "\u12a0\u12f5\u121a\u1295 (Admin)" : "Admin"}</option>
+                      </select>
+                    </div>
+                    <div className="mb-2 text-center">
+                      <label className="form-label small fw-semibold" style={{ color: "#e2e8f0" }}>
+                        {isAm ? "\u1230\u122b\u1270\u129b \u12a0\u1228\u1263\u12a0\u1275 (Staff Code)" : "Staff Code"}
+                      </label>
+                      <input
+                        type="text"
+                        className="form-control rounded-pill px-4 py-2 text-center"
+                        style={{ background: "#0b1526", color: "#f8fafc", border: "1px solid #1e293b" }}
+                        value={staffCodeInput}
+                        onChange={(e) => setStaffCodeInput(e.target.value)}
+                        required
+                      />
+                    </div>
+                    <div className="mb-3 text-center">
+                      <label className="form-label small fw-semibold" style={{ color: "#e2e8f0" }}>
+                        {isAm ? "\u12e8\u12ed\u120b\u134d \u1243\u120d (Password)" : "Password"}
+                      </label>
+                      <input
+                        type="password"
+                        className="form-control rounded-pill px-4 py-2 text-center"
+                        style={{ background: "#0b1526", color: "#f8fafc", border: "1px solid #1e293b" }}
+                        value={passwordInput}
+                        onChange={(e) => setPasswordInput(e.target.value)}
+                        required
+                      />
+                    </div>
+                  </>
+                )}
+                {studentErr && <div style={{ color: "#fca5a5", fontSize: 13, textAlign: "center" }}>{studentErr}</div>}
+                <button
+                  type="submit"
+                  disabled={studentLoading}
+                  className="btn w-100 rounded-pill py-2 fw-semibold"
+                  style={{ background: "linear-gradient(90deg, #0284c7, #2563eb)", color: "#fff", border: "none", cursor: "pointer" }}
+                >
+                  {studentLoading ? (isAm ? "\u12a5\u12e8\u1308\u1263 \u1290\u12cd..." : "Logging in...") : (isAm ? "\u121d\u130d\u1262\u12eb (Login)" : "Login")}
+                </button>
+              </form>
             ) : (
               <form onSubmit={handleStaffLogin} style={{ display: "grid", gap: 12 }}>
                 <div>
