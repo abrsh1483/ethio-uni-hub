@@ -319,15 +319,54 @@ const isAm = lang === "am";
           {isAm ? "የኮርስ ምዝገባ" : "Course Registration"}
         </button>
 
+
+<div className="d-flex flex-wrap gap-2 my-3">
+  <button
+    type="button"
+    className={`btn btn-sm ${tab === "courses" ? "btn-info fw-semibold" : "btn-outline-info"}`}
+    onClick={() => setTab((prev) => (prev === "courses" ? "" : "courses"))}
+  >
+    {isAm ? "የኮርሰ ምዝገባ" : "Course Registration"}
+  </button>
+  <button
+    type="button"
+    className={`btn btn-sm ${tab === "results" ? "btn-info fw-semibold" : "btn-outline-info"}`}
+    onClick={() => setTab((prev) => (prev === "results" ? "" : "results"))}
+  >
+    {isAm ? "ውዐት ይመልከት" : "View Results"}
+  </button>
+  <button
+    type="button"
+    className={`btn btn-sm ${tab === "exams" ? "btn-info fw-semibold" : "btn-outline-info"}`}
+    onClick={() => setTab((prev) => (prev === "exams" ? "" : "exams"))}
+  >
+    {isAm ? "ኦንላይን ፈተና" : "Online Exams"}
+  </button>
+  <button
+    type="button"
+    className={`btn btn-sm ${tab === "ai" ? "btn-info fw-semibold" : "btn-outline-info"}`}
+    onClick={() => setTab((prev) => (prev === "ai" ? "" : "ai"))}
+  >
+    {isAm ? "AI ረዳት" : "Campus AI"}
+  </button>
+  <button
+    type="button"
+    className={`btn btn-sm ${tab === "password" ? "btn-info fw-semibold" : "btn-outline-info"}`}
+    onClick={() => setTab((prev) => (prev === "password" ? "" : "password"))}
+  >
+    {isAm ? "የይለፍ ቃልል ቀይር" : "Change Password"}
+  </button>
+</div>
+
 {tab === "courses" && (
 <div className="card bg-dark text-light border-secondary p-4 shadow-sm mt-3">
   <div className="d-flex flex-wrap justify-content-between align-items-start gap-3 border-bottom border-secondary pb-3 mb-4">
     <div>
       <h5 className="text-info fw-bold mb-1">
-        {isAm ? "?????? ?????? ???? ?????? ?? ??? ???? ???" : "Injibara University Course Registration & Cost Sharing Form"}
+        {isAm ? "ኦንላይን ፈተናውዐት ይመልከት?? ?? ??? ???? ???" : "Injibara University Course Registration & Cost Sharing Form"}
       </h5>
       <small className="text-secondary">
-        {isAm ? "???? ????? ????? ??? ?? ??? ???? ?????" : "Please fill out your details accurately and upload your passport-size photo."}
+        {isAm ? "???? ????? ????? ??? ?? ?ውዐት ይመልከት?" : "Please fill out your details accurately and upload your passport-size photo."}
       </small>
     </div>
 
@@ -564,7 +603,7 @@ const isAm = lang === "am";
       </div>
 
       <div className="col-md-4">
-        <label className="form-label small">{isAm ? "9. ??????? ???? (Service Mode)" : "9. Service Demand Mode"}</label>
+        <label className="form-label small">{isAm ? "9. ?ኦንላይን ፈተና (Service Mode)" : "9. Service Demand Mode"}</label>
         <select
           className="form-select form-select-sm bg-dark text-light border-secondary"
           value={regForm.servicePaymentMode}
@@ -575,7 +614,7 @@ const isAm = lang === "am";
         </select>
       </div>
       <div className="col-md-4">
-        <label className="form-label small">{isAm ? "?????? ?????? (Service Type)" : "Service Type"}</label>
+        <label className="form-label small">{isAm ? "ኦንላይን ፈተና?? (Service Type)" : "Service Type"}</label>
         <select
           className="form-select form-select-sm bg-dark text-light border-secondary"
           value={regForm.serviceChoice}
@@ -600,7 +639,7 @@ const isAm = lang === "am";
     <div className="mt-4">
       <div className="d-flex justify-content-between align-items-center mb-2">
         <h6 className="text-info mb-0">
-          {isAm ? "?????? ???? ????? (Courses to Register)" : "Courses to Register"}
+          {isAm ? "????ውዐት ይመልከት? (Courses to Register)" : "Courses to Register"}
         </h6>
         <button
           type="button"
@@ -695,7 +734,7 @@ const isAm = lang === "am";
       </button>
       {regSubmitted && (
         <span className="text-success small fw-semibold">
-          {isAm ? "???? ?????? ?? ??? ???? ???? ???? ??? ???????" : "Your registration and cost-sharing form has been submitted successfully."}
+          {isAm ? "???? ?????? ?? ?ውዐት ይመልከት ???? ??? ???????" : "Your registration and cost-sharing form has been submitted successfully."}
         </span>
       )}
     </div>
