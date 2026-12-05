@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 
 const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 const API_BASE = (ENV_ORIGIN || "https://ethio-uni-hub.onrender.com").replace(/\/+$/, "");
