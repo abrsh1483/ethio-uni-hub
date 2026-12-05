@@ -237,9 +237,7 @@ export default function StudentDashboard({
               {isAm ? "የምዝገባ ቅጽ ክፈት" : "Open Registration Form"}
             </button>
           )}
-          <button type="button" onClick={onLogout} style={logoutBtnStyle}>
-            {isAm ? "ውጣ (Logout)" : "Logout"}
-          </button>
+          
         </div>
       </header>
 
