@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 
 const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
-const API_BASE = ENV_ORIGIN || "";
+const API_BASE = (ENV_ORIGIN || "https://ethio-uni-hub.onrender.com").replace(/\/+$/, "");
 
 export const INU_CAMPUS_KNOWLEDGE = `
 እንጅባራ ዩኒቨርሲቲ (Injibara University) - ዝርዝር የግቢ መረጃ እና መመሪያዎች:
@@ -231,47 +231,64 @@ export default function CampusAiAssistant({ isAm = false, student = null }) {
     recognition.start();
   };
 
-  const sendQuery = async (customText) => {
+    const sendQuery = async (customText) => {
     const q = String(customText ?? prompt).trim();
     if (!q || loading) return;
 
     setLoading(true);
     setPrompt("");
 
-    const localCampusMatch = getLocalCampusAnswer(q, isAm);
-
     try {
       const headers = { "Content-Type": "application/json" };
       if (token) headers.Authorization = `Bearer ${token}`;
 
-      const res = await fetch(`${API_BASE}/api/ai/chat`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          message: q,
-          lang: isAm ? "am" : "en",
-          student_id: student?.student_id || null,
-          campus_context: INU_CAMPUS_KNOWLEDGE,
-        }).catch(() => null),
-      });
+      const endpoints = [`${API_BASE}/api/ai/chat`, "/api/ai/chat"];
+      const uniqueEndpoints = [...new Set(endpoints)];
+      let data = null;
+      let lastErr = null;
 
-      const data = await res.json();
+      for (const ep of uniqueEndpoints) {
+        try {
+          const res = await fetch(ep, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              message: q,
+              question: q,
+              lang: isAm ? "am" : "en",
+              student_id: student?.institution_student_id || student?.student_id || null,
+              campus_context: typeof INU_CAMPUS_KNOWLEDGE !== "undefined" ? INU_CAMPUS_KNOWLEDGE : "",
+            }),
+          });
+          const json = await res.json().catch(() => ({}));
+          if (res.ok && (json.reply || json.answer || json.response || json.message)) {
+            data = json;
+            break;
+          }
+          lastErr = new Error(json.error || json.message || `HTTP ${res.status}`);
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+
+      if (!data) {
+        throw lastErr || new Error("No response from AI server");
+      }
+
       const replyText =
-        localCampusMatch ||
         data.reply ||
         data.answer ||
-        (isAm ? "መልስ ማግኘት አልተቻለም።" : "No answer returned.");
+        data.response ||
+        data.message ||
+        (isAm ? "\u1218\u120d\u1235 \u1218\u1323\u1270\u1275 \u12a0\u1208\u1270\u1278\u1200\u121d\u1361" : "No answer returned.");
 
       setMessages((prev) => [...prev, { question: q, answer: replyText, time: new Date().toLocaleTimeString() }]);
       speakText(replyText);
-    } catch {
-      const fallbackMsg =
-        localCampusMatch ||
-        (isAm
-          ? "የኔትወርክ ስህተት ተከስቷል።"
-          : "Network error while contacting Campus AI.");
+    } catch (err) {
+      const fallbackMsg = isAm
+        ? `\u12e8\u12a0\u1202\u1291 \u1218\u1228\u1303 \u1218\u1218\u120d\u1230\u1275 \u12a0\u120d\u1270\u1278\u1200\u121d (${err?.message || "Connection error"})\u1361 \u12a5\u1263\u12ad\u12ce \u12f5\u130d\u1218\u1293 \u12ed\u121e\u12a8\u1229\u1361`
+        : `Unable to fetch live INU answer right now (${err?.message || "Connection error"}). Please try again.`;
       setMessages((prev) => [...prev, { question: q, answer: fallbackMsg, time: new Date().toLocaleTimeString() }]);
-      if (localCampusMatch) speakText(localCampusMatch);
     } finally {
       setLoading(false);
     }
@@ -299,11 +316,7 @@ export default function CampusAiAssistant({ isAm = false, student = null }) {
               ? "የግቢ AI ረዳት (ድምጽ እና ጽሁፍ)"
               : "Campus AI Assistant (Voice & Text)"}
           </h4>
-          <div className="small text-light opacity-75">
-            {isAm
-              ? "ውጤት (Mid, Assignment, Final)፣ በሮች፣ ካፊ፣ ክሊኒክ፣ ላይብረሪ፣ ATM እና ሕግና ደንብ"
-              : "Scores (Mid, Assignment, Final), gates, cafe, clinic, library, ATM, and rules"}
-          </div>
+          
         </div>
 
         <button
