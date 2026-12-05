@@ -579,32 +579,39 @@ app.put("/api/student/profile", authenticateToken, (_req, res) => {
 // ==========================================
 app.post("/api/ai/chat", async (req, res) => {
   try {
-    const { message, prompt, lang, student_id, campus_context } = req.body || {};
-    const queryText = String(message || prompt || "").trim();
-    const authedStudent = optionalStudentFromReq(req);
-
-    let fullStudent = authedStudent;
-    const lookupStudentId = authedStudent?.student_id || student_id;
-    if (lookupStudentId) {
-      const [sRows] = await pool.query(
-        "SELECT student_id, institution_student_id, full_name, department FROM students WHERE student_id = ? LIMIT 1",
-        [Number(lookupStudentId)]
-      );
-      if (sRows[0]) fullStudent = sRows[0];
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const queryText = String(body.message || body.prompt || "").trim();
+    let fullStudent = null;
+    try {
+      if (typeof optionalStudentFromReq === "function") {
+        fullStudent = optionalStudentFromReq(req);
+      }
+    } catch {}
+    const lookupStudentId = fullStudent?.student_id || body.student_id;
+    if (lookupStudentId && pool) {
+      try {
+        const [sRows] = await pool.query(
+          "SELECT student_id, institution_student_id, full_name, department FROM students WHERE student_id = ? LIMIT 1",
+          [Number(lookupStudentId)]
+        );
+        if (Array.isArray(sRows) && sRows[0]) {
+          fullStudent = { ...(fullStudent || {}), ...sRows[0] };
+        }
+      } catch {}
     }
-
     const reply = await answerCampusQuery({
       pool,
       prompt: queryText,
       student: fullStudent,
-      forcedLang: lang === "am" || lang === "en" ? lang : null,
-      campusContext: String(campus_context || INU_CAMPUS_KNOWLEDGE || ""),
+      forcedLang: body.lang === "am" || body.lang === "en" ? body.lang : null,
     });
-
     return res.json({ reply, answer: reply });
   } catch (err) {
     console.error("AI chat error:", err);
-    return res.status(500).json({ error: "Failed to process AI assistant query." });
+    return res.status(200).json({
+      reply: "???? ??? ??? ???? ??????? ???? ??? ?????",
+      answer: "???? ??? ??? ???? ??????? ???? ??? ?????",
+    });
   }
 });
 

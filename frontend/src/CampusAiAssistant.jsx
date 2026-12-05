@@ -376,22 +376,35 @@ export default function CampusAiAssistant({ isAm = false, student = null }) {
       )}
 
       <form onSubmit={handleSubmit} className="d-flex flex-column flex-sm-row gap-2">
-        <input
-          type="text"
-          className="form-control py-3 px-3"
+        <textarea
+          ref={promptRef}
+          rows={2}
+          className="form-control py-2 px-3"
           style={{
+            flex: 1,
+            minHeight: "52px",
+            maxHeight: "240px",
+            resize: "vertical",
+            overflowY: "auto",
             backgroundColor: "#061529",
             color: "#ffffff",
             border: "1px solid #38bdf8",
             fontSize: "1rem",
+            lineHeight: 1.45,
           }}
           placeholder={
             isAm
-              ? "ጥያቄዎን ይጻፉ (በሮች፣ ካፊ ሰዓት፣ ክሊኒክ፣ ATM፣ ውጤት፣ ሕግና ደንብ)..."
-              : "Ask about gates, cafe hours, clinic, ATM, grades, or rules..."
+              ? "\u1235\u1208 \u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 (INU) \u121b\u1295\u129b\u12cd\u1295\u121d \u1325\u12eb\u1244 \u12a8\u12dd\u1202 \u12ed\u1320\u1242\u1241..."
+              : "Ask anything about Injibara University (INU)..."
           }
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              if (!loading && prompt.trim()) sendQuery(prompt);
+            }
+          }}
         />
         <button
           type="submit"
