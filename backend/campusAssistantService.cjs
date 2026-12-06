@@ -46,7 +46,7 @@ function extractLocalStorageStudentInfo(cfg) {
   return null;
 }
 
-function formatPersonalStudentResponse(q, st, am) {
+function formatPersonalStudentResponse(st, am) {
   if (!st || typeof st !== "object") {
     return am
       ? "??? ???? ??? ???? ???? (localStorage) ???????"
@@ -128,6 +128,23 @@ function stripHtml(html, maxLen) {
     .slice(0, cap);
 }
 
+function sanitizeBoilerplate(text) {
+  const raw = String(text || "");
+  const sentences = raw
+    .split(/(?<=[.!???])\s+|\s*-\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .filter((s) => {
+      const low = s.toLowerCase();
+      if (low.includes("subscribers") && low.includes("download telegram")) return false;
+      if (low.includes("skip to content") && low.includes("mission, vision")) return false;
+      if (low.includes("addis ababa case enforcement office audit executive ethics")) return false;
+      if (s.length < 25) return false;
+      return true;
+    });
+  return sentences.join(" ").slice(0, 900).trim();
+}
+
 async function fetchText(url, maxLen, ms) {
   if (!url) return "";
   try {
@@ -139,7 +156,7 @@ async function fetchText(url, maxLen, ms) {
       signal: AbortSignal.timeout ? AbortSignal.timeout(ms || 3000) : undefined
     });
     if (!res.ok) return "";
-    return stripHtml(await res.text(), maxLen || 2200);
+    return sanitizeBoilerplate(stripHtml(await res.text(), maxLen || 2400));
   } catch {
     return "";
   }
@@ -158,12 +175,21 @@ async function queryGoogleCustomSearch(q) {
   const cx = String(process.env.GOOGLE_SEARCH_CX || "").trim();
   if (!key || !cx) return [];
   try {
-    const url = "https://www.googleapis.com/customsearch/v1?key=" + encodeURIComponent(key) + "&cx=" + encodeURIComponent(cx) + "&q=" + encodeURIComponent(q);
+    const url =
+      "https://www.googleapis.com/customsearch/v1?key=" +
+      encodeURIComponent(key) +
+      "&cx=" +
+      encodeURIComponent(cx) +
+      "&q=" +
+      encodeURIComponent(q);
     const res = await fetch(url, { signal: AbortSignal.timeout ? AbortSignal.timeout(3500) : undefined });
     if (!res.ok) return [];
     const data = await res.json().catch(() => null);
     const items = Array.isArray(data && data.items) ? data.items : [];
-    return items.slice(0, 4).map((it) => [it.title, it.snippet].filter(Boolean).join(" - ")).filter(Boolean);
+    return items
+      .slice(0, 4)
+      .map((it) => sanitizeBoilerplate([it.title, it.snippet].filter(Boolean).join(" - ")))
+      .filter(Boolean);
   } catch {
     return [];
   }
@@ -206,7 +232,7 @@ async function searchLiveSources(queryText) {
       if (!res.ok) continue;
       const html = await res.text();
       const snips = Array.from(html.matchAll(/class="result__snippet"[^>]*>([\s\S]*?)<\/a>/gi))
-        .map((m) => stripHtml(m[1], 350))
+        .map((m) => sanitizeBoilerplate(stripHtml(m[1], 360)))
         .filter(Boolean)
         .slice(0, 3);
       if (item.target === "fb") fbSnips.push(...snips);
@@ -226,95 +252,105 @@ async function askGoogleGemini(q, contextBlock, am) {
 
   const envModel = String(process.env.GEMINI_MODEL || "").trim();
   const models = Array.from(
-    new Set([
-      envModel || "gemini-3.8-flash",
-      "gemini-3.8-flash",
-      "gemini-2.5-flash",
-      "gemini-2.0-flash"
-    ].filter(Boolean))
+    new Set(
+      [
+        envModel || "gemini-3.8-flash",
+        "gemini-3.8-flash",
+        "gemini-2.5-flash",
+        "gemini-2.0-flash"
+      ].filter(Boolean)
+    )
   );
 
-  const langInstruction = am
-    ? "Respond ONLY in clear, accurate Amharic (Ethiopic script). Synthesize facts directly from the provided live INU Facebook page search, INU website, Telegram channel, and Google search results. Do not invent facts."
-    : "Respond in clear, accurate English. Synthesize facts directly from the provided live INU Facebook page search, INU website, Telegram channel, and Google search results. Do not invent facts.";
+  const langRule = am
+    ? "Write cleanly and naturally in Amharic (Ethiopic script). Use the provided live INU Facebook search, INU website, Telegram, and Google search results to give a direct, helpful answer."
+    : "Write cleanly and naturally in English. Use the provided live INU Facebook search, INU website, Telegram, and Google search results to give a direct, helpful answer.";
 
   const prompt = [
-    "You are the live assistant for Injibara University (INU) serving both web chat and Telegram.",
-    "Primary sources: Google API (Gemini + Google Search), INU Facebook (" + INU_FACEBOOK_URL + "), INU Website (" + INU_WEBSITE + "), and INU Telegram (" + INU_TG_URL + ").",
-    langInstruction,
+    "You are the live assistant for Injibara University (INU) serving web chat and Telegram.",
+    "Sources: Google Gemini API + Google Search, INU Facebook (" + INU_FACEBOOK_URL + "), INU Website (" + INU_WEBSITE + "), and INU Telegram (" + INU_TG_URL + ").",
+    langRule,
     contextBlock,
-    "User Question: " + q
+    "Question: " + q
   ]
     .filter(Boolean)
     .join("\n\n");
 
+  const bodyObj = { contents: [{ role: "user", parts: [{ text: prompt }] }] };
+  const extraConfigs = [
+    { tools: [{ google_search: {} }] },
+    { tools: [{ googleSearch: {} }] },
+    {}
+  ];
+
   for (const modelName of models) {
-    const endpoint =
+    const baseEndpoint =
       "https://generativelanguage.googleapis.com/v1beta/models/" +
       encodeURIComponent(modelName) +
-      ":generateContent?key=" +
-      encodeURIComponent(apiKey);
+      ":generateContent";
 
-    const payloads = [
-      { tools: [{ google_search: {} }] },
-      { tools: [{ googleSearch: {} }] },
-      {}
+    const authTargets = [
+      {
+        url: baseEndpoint + "?key=" + encodeURIComponent(apiKey),
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey }
+      },
+      {
+        url: baseEndpoint,
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey, "Authorization": "Bearer " + apiKey }
+      }
     ];
 
-    for (const extra of payloads) {
-      try {
-        const res = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-          body: JSON.stringify(
-            Object.assign(
-              {
-                contents: [{ role: "user", parts: [{ text: prompt }] }]
-              },
-              extra
-            )
-          ),
-          signal: AbortSignal.timeout ? AbortSignal.timeout(9000) : undefined
-        });
-        if (!res.ok) continue;
-        const data = await res.json().catch(() => null);
-        const parts =
-          data &&
-          data.candidates &&
-          data.candidates[0] &&
-          data.candidates[0].content &&
-          data.candidates[0].content.parts;
-        const text = Array.isArray(parts)
-          ? parts.map((p) => (p && p.text) || "").join("").trim()
-          : "";
-        if (text && text.length > 10) {
-          return text;
-        }
-      } catch {}
+    for (const auth of authTargets) {
+      for (const extra of extraConfigs) {
+        try {
+          const res = await fetch(auth.url, {
+            method: "POST",
+            headers: auth.headers,
+            body: JSON.stringify(Object.assign({}, bodyObj, extra)),
+            signal: AbortSignal.timeout ? AbortSignal.timeout(9000) : undefined
+          });
+          if (!res.ok) continue;
+          const data = await res.json().catch(() => null);
+          const parts =
+            data &&
+            data.candidates &&
+            data.candidates[0] &&
+            data.candidates[0].content &&
+            data.candidates[0].content.parts;
+          const text = Array.isArray(parts)
+            ? parts.map((p) => (p && p.text) || "").join("").trim()
+            : "";
+          if (text && text.length > 12) {
+            return text;
+          }
+        } catch {}
+      }
     }
   }
 
   return null;
 }
 
-function buildLiveSnippetAnswer(q, sources, siteText, tgText, am) {
-  const combined = []
+function buildCleanSnippetFallback(sources, siteText, tgText, am) {
+  const items = []
     .concat(sources.fbSnips || [])
     .concat(sources.webSnips || [])
-    .concat(tgText ? [tgText.slice(0, 450)] : [])
-    .concat(siteText ? [siteText.slice(0, 450)] : [])
+    .concat(tgText ? [tgText.slice(0, 380)] : [])
+    .concat(siteText ? [siteText.slice(0, 380)] : [])
+    .map((s) => sanitizeBoilerplate(s))
     .filter(Boolean);
 
-  if (combined.length > 0) {
-    const header = am
-      ? "???? ???? ?? ??????? ???? (INU Facebook, Website, Telegram) ???? ???:"
-      : "Live information retrieved from INU Facebook, Website, Telegram, and Search:";
-    return header + "\n- " + combined.slice(0, 5).join("\n- ");
+  const unique = Array.from(new Set(items)).slice(0, 4);
+  if (unique.length > 0) {
+    const title = am
+      ? "???? ?INU ???? (Injiuni)? ??-?? (inu.edu.et) ?? ??? ???? ????:"
+      : "Live results from INU Facebook (Injiuni), Website (inu.edu.et), and Search:";
+    return title + "\n- " + unique.join("\n- ");
   }
 
   return am
-    ? "????? ???? ????? (Injiuni)? ???-?? (inu.edu.et) ?? ?Google ???? ??? ???? ???? ??? ???? ?GEMINI_API_KEY ?? ??????? ????? ?????? ??????"
-    : "No live snippet was returned for this query from INU Facebook, Website, or Google sources at the moment. Please verify GEMINI_API_KEY and network access.";
+    ? "???? ?INU ????? ??-?? ?? Google ???? ??? ??? ??? ???? ???? ??? ????"
+    : "No live information was returned from INU Facebook, Website, or Google sources for this query.";
 }
 
 async function answerCampusQuery(opts) {
@@ -324,15 +360,15 @@ async function answerCampusQuery(opts) {
   const mapLine = "Google Maps: " + getGoogleMapsUrl(q);
 
   if (!q) {
-    const greeting = am
+    const welcome = am
       ? "???? ??? ??! ?? ????? ?????? (INU) ??? ?????"
       : "Welcome! Ask any question about Injibara University (INU).";
-    return greeting + "\n" + mapLine;
+    return welcome + "\n" + mapLine;
   }
 
   if (isPersonalStudentQuery(q)) {
     const localStudent = extractLocalStorageStudentInfo(cfg);
-    const personalBody = formatPersonalStudentResponse(q, localStudent, am);
+    const personalBody = formatPersonalStudentResponse(localStudent, am);
     return cleanOutput(personalBody) + "\n\n" + mapLine;
   }
 
@@ -346,10 +382,10 @@ async function answerCampusQuery(opts) {
     "INU Facebook URL: " + INU_FACEBOOK_URL,
     "INU Website URL: " + INU_WEBSITE,
     "INU Telegram URL: " + INU_TG_URL,
-    sources.fbSnips.length ? "[Live INU Facebook Search]: " + sources.fbSnips.join(" | ") : "",
-    sources.webSnips.length ? "[Live INU Website & Google Search]: " + sources.webSnips.join(" | ") : "",
-    siteText ? "[Live INU Website Content]: " + siteText : "",
-    tgText ? "[Live INU Telegram Content]: " + tgText : ""
+    sources.fbSnips.length ? "[INU Facebook Search]: " + sources.fbSnips.join(" | ") : "",
+    sources.webSnips.length ? "[INU Website & Google Search]: " + sources.webSnips.join(" | ") : "",
+    siteText ? "[INU Website Text]: " + siteText : "",
+    tgText ? "[INU Telegram Text]: " + tgText : ""
   ]
     .filter(Boolean)
     .join("\n");
@@ -357,7 +393,7 @@ async function answerCampusQuery(opts) {
   const aiReply = await askGoogleGemini(q, contextBlock, am);
   const body = aiReply
     ? aiReply
-    : buildLiveSnippetAnswer(q, sources, siteText, tgText, am);
+    : buildCleanSnippetFallback(sources, siteText, tgText, am);
 
   return cleanOutput(body) + "\n\n" + mapLine;
 }
