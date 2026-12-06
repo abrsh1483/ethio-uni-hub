@@ -23,55 +23,47 @@ function cleanDirectAnswerText(text) {
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trim() || raw;
 }
 function stripHtmlToText(html, maxLen) {
-  const cap = maxLen || 3500;
+  const cap = maxLen || 2500;
   return String(html || "").replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&#8211;|&ndash;|&#8212;|&mdash;/g, "-").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#039;|&#x27;/g, "'").replace(/\s+/g, " ").trim().slice(0, cap);
 }
 async function fetchUrlTextSafe(url, maxLen, timeoutMs) {
   try {
-    const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36", "Accept-Language": "en-US,en;q=0.9,am;q=0.8" }, signal: AbortSignal.timeout ? AbortSignal.timeout(timeoutMs || 4500) : undefined });
+    const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36", "Accept-Language": "en-US,en;q=0.9,am;q=0.8" }, signal: AbortSignal.timeout ? AbortSignal.timeout(timeoutMs || 2500) : undefined });
     if (!res.ok) return "";
-    return stripHtmlToText(await res.text(), maxLen || 2800);
+    return stripHtmlToText(await res.text(), maxLen || 2000);
   } catch { return ""; }
 }
 async function fetchInuWebsiteDeep(queryText) {
   const q = String(queryText || "").toLowerCase();
   const base = INU_WEBSITE;
-  const urls = new Set([base]);
+  const urls = [base];
   if (q.includes("president") || q.includes("vice") || q.includes("admin") || q.includes("leader")) {
-    [base + "/president-office/", base + "/office-of-the-president/", base + "/administration/", base + "/about-us/"].forEach((u) => urls.add(u));
+    urls.push(base + "/president-office/", base + "/administration/");
   }
-  const list = Array.from(urls).slice(0, 5);
-  const parts = await Promise.all(list.map(async (u) => { const t = await fetchUrlTextSafe(u, 2500, 4500); return t ? "[INU_WEBSITE_URL -> " + u + "]: " + t : ""; }));
+  const parts = await Promise.all(urls.slice(0, 3).map(async (u) => { const t = await fetchUrlTextSafe(u, 1800, 2500); return t ? "[INU_WEBSITE_URL -> " + u + "]: " + t : ""; }));
   return parts.filter(Boolean).join("\n");
 }
 async function fetchTelegramDirect() {
-  const t = await fetchUrlTextSafe(INU_TG_URL, 3500, 4500);
+  const t = await fetchUrlTextSafe(INU_TG_URL, 2200, 2500);
   return t ? "[INU_TG_CHANNEL -> " + INU_TG_URL + "]: " + t : "";
 }
 async function fetchFacebookAndWebSnippets(queryText) {
   const q = String(queryText || "").trim();
   const fbSlug = INU_FACEBOOK_URL.replace(/^https?:\/\/(?:www\.|web\.|m\.)?facebook\.com\//i, "").split(/[/?#]/)[0] || "Injiuni";
-  const webHost = INU_WEBSITE.replace(/^https?:\/\/(?:www\.)?/i, "").split("/")[0] || "inu.edu.et";
-  const queries = ["site:facebook.com/" + fbSlug + " " + q, "site:" + webHost + " " + q, "Injibara University " + q];
-  const out = [];
-  for (const sq of queries) {
-    try {
-      const res = await fetch("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(sq), { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" }, signal: AbortSignal.timeout ? AbortSignal.timeout(4500) : undefined });
-      if (!res.ok) continue;
-      const html = await res.text();
-      const matches = Array.from(html.matchAll(/class="result__snippet"[^>]*>([\s\S]*?)<\/a>/gi));
-      const found = matches.map((m) => stripHtmlToText(m[1], 400)).filter(Boolean).slice(0, 4);
-      if (found.length) out.push("[Search (" + sq + ")]: " + found.join(" || "));
-    } catch {}
-  }
-  const fbText = await fetchUrlTextSafe(INU_FACEBOOK_URL, 2000, 3500);
-  if (fbText) out.push("[INU_FACEBOOK_URL -> " + INU_FACEBOOK_URL + "]: " + fbText);
-  return out.join("\n");
+  const sq = "site:facebook.com/" + fbSlug + " Injibara University " + q;
+  try {
+    const res = await fetch("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(sq), { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" }, signal: AbortSignal.timeout ? AbortSignal.timeout(2500) : undefined });
+    if (!res.ok) return "";
+    const html = await res.text();
+    const matches = Array.from(html.matchAll(/class="result__snippet"[^>]*>([\s\S]*?)<\/a>/gi));
+    const found = matches.map((m) => stripHtmlToText(m[1], 350)).filter(Boolean).slice(0, 3);
+    return found.length ? "[Search (" + sq + ")]: " + found.join(" || ") : "";
+  } catch { return ""; }
 }
 async function queryDbSafe(pool, sql, params) {
   if (!pool || typeof pool.query !== "function") return [];
   try {
-    const res = await Promise.race([pool.query(sql, params || []), new Promise((_, reject) => setTimeout(() => reject(new Error("DB timeout")), 2000))]);
+    const res = await Promise.race([pool.query(sql, params || []), new Promise((_, reject) => setTimeout(() => reject(new Error("DB timeout")), 1500))]);
     if (Array.isArray(res) && Array.isArray(res[0])) return res[0];
     if (res && Array.isArray(res.rows)) return res.rows;
     return [];
@@ -86,7 +78,7 @@ async function fetchDatabaseContext(pool, queryText, student) {
   }
   if (!pool) return parts.join("\n");
   const newsRows = await queryDbSafe(pool, "SELECT title, content FROM news ORDER BY news_id DESC LIMIT 3", []);
-  if (newsRows.length) parts.push("[DB News]: " + newsRows.map((r) => (r.title || "") + ": " + String(r.content || "").slice(0, 140)).join(" | "));
+  if (newsRows.length) parts.push("[DB News]: " + newsRows.map((r) => (r.title || "") + ": " + String(r.content || "").slice(0, 120)).join(" | "));
   return parts.join("\n");
 }
 async function askGeminiWithLiveSearch(promptText, contextBlock, am) {
@@ -98,9 +90,9 @@ async function askGeminiWithLiveSearch(promptText, contextBlock, am) {
   const payload = ["You are the official AI assistant for Injibara University (INU).", instruction, "Links: WEBSITE=" + INU_WEBSITE + " | FACEBOOK=" + INU_FACEBOOK_URL + " | TELEGRAM=" + INU_TG_URL + " | REGISTRAR=" + REGISTRAR_URL, contextBlock, "Question: " + promptText].filter(Boolean).join("\n\n");
   for (const model of models) {
     const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(apiKey);
-    for (const toolCfg of [{ tools: [{ google_search: {} }] }, { tools: [{ googleSearch: {} }] }, {}]) {
+    for (const toolCfg of [{ tools: [{ google_search: {} }] }, {}]) {
       try {
-        const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ contents: [{ role: "user", parts: [{ text: payload }] }] }, toolCfg)), signal: AbortSignal.timeout ? AbortSignal.timeout(13000) : undefined });
+        const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ contents: [{ role: "user", parts: [{ text: payload }] }] }, toolCfg)), signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined });
         if (!res.ok) continue;
         const data = await res.json().catch(() => null);
         const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
