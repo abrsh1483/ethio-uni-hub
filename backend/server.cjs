@@ -67,6 +67,21 @@ const pool = mysql.createPool({
     : {}),
 });
 
+
+function queryWithTimeout(sql, params = [], timeoutMs = 10000) {
+  const queryPromise = pool.query(sql, params);
+  if (!timeoutMs || timeoutMs <= 0) return queryPromise;
+  let timer;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const err = new Error("Database query timed out");
+      err.code = "DB_QUERY_TIMEOUT";
+      reject(err);
+    }, timeoutMs);
+  });
+  return Promise.race([queryPromise, timeoutPromise]).finally(() => clearTimeout(timer));
+}
+
 function normStr(val) {
   return String(val || "").trim().toLowerCase();
 }
@@ -874,7 +889,7 @@ app.post("/api/staff/register-authority", authenticateToken, async (req, res) =>
       if (!finalDept) {
         return res.status(400).json({ error: "Department is required for a Department Head." });
       }
-      const [existingDeptHeads] = await pool.query(
+      const [existingDeptHeads] = await queryWithTimeout(
         "SELECT staff_id, full_name FROM staff_users WHERE LOWER(TRIM(role)) = 'head' AND LOWER(TRIM(department)) = LOWER(TRIM(?)) LIMIT 1",
         [finalDept]
       );
@@ -885,7 +900,7 @@ app.post("/api/staff/register-authority", authenticateToken, async (req, res) =>
       }
     }
 
-    const [existing] = await pool.query(
+    const [existing] = await queryWithTimeout(
       "SELECT staff_id FROM staff_users WHERE LOWER(TRIM(staff_code)) = LOWER(TRIM(?)) LIMIT 1",
       [staff_code]
     );
@@ -893,7 +908,7 @@ app.post("/api/staff/register-authority", authenticateToken, async (req, res) =>
       return res.status(409).json({ error: "Staff code already exists." });
     }
 
-    await pool.query(
+    await queryWithTimeout(
       `INSERT INTO staff_users
        (staff_code, full_name, role, department, college, password, created_by_staff_code)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
