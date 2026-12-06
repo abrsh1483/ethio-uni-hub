@@ -417,7 +417,10 @@ function normalizeBotOptions(poolOrOptions, defaultPassword = "stud123") {
   return { pool: null, defaultPassword };
 }
 
+let botStarted = false;
 function startTelegramBot(poolOrOptions, defaultPassword = "stud123") {
+  if (botStarted) return;
+  botStarted = true;
   const token = getBotToken();
   if (!token) {
     console.warn("TELEGRAM_BOT_TOKEN not set ? Telegram bot disabled.");

@@ -57,6 +57,7 @@ const pool = mysql.createPool({
   password: process.env.DB_PASSWORD || "",
   database: process.env.DB_NAME || "ethio_uni_hub",
   waitForConnections: true,
+  connectTimeout: 12000,
   connectionLimit: Number(process.env.DB_CONNECTION_LIMIT || 10),
   queueLimit: 0,
   decimalNumbers: true,
@@ -1870,7 +1871,6 @@ app.get("/api/assessments/lookup", async (req, res) => {
 app.listen(PORT, "0.0.0.0", () => {
     console.log(`Server listening on port ${PORT}`);
     if (process.env.TELEGRAM_BOT_TOKEN && typeof startTelegramBot === "function") {
-      console.log("Starting Injibara University Telegram Bot...");
       startTelegramBot({ pool, defaultPassword: DEFAULT_STUDENT_PASSWORD, jwtSecret: JWT_SECRET });
     }
   });
