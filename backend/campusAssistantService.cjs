@@ -145,16 +145,29 @@ function sanitizeBoilerplate(text) {
   return sentences.join(" ").slice(0, 900).trim();
 }
 
+async function fetchWithTimeout(url, init, ms) {
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), ms || 5000) : null;
+  try {
+    return await fetch(url, Object.assign({}, init || {}, controller ? { signal: controller.signal } : {}));
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function fetchText(url, maxLen, ms) {
   if (!url) return "";
   try {
-    const res = await fetch(url, {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-        "Accept-Language": "en-US,en;q=0.9,am;q=0.8"
+    const res = await fetchWithTimeout(
+      url,
+      {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+          "Accept-Language": "en-US,en;q=0.9,am;q=0.8"
+        }
       },
-      signal: AbortSignal.timeout ? AbortSignal.timeout(ms || 3000) : undefined
-    });
+      ms || 3500
+    );
     if (!res.ok) return "";
     return sanitizeBoilerplate(stripHtml(await res.text(), maxLen || 2400));
   } catch {
@@ -182,7 +195,7 @@ async function queryGoogleCustomSearch(q) {
       encodeURIComponent(cx) +
       "&q=" +
       encodeURIComponent(q);
-    const res = await fetch(url, { signal: AbortSignal.timeout ? AbortSignal.timeout(3500) : undefined });
+    const res = await fetchWithTimeout(url, {}, 4000);
     if (!res.ok) return [];
     const data = await res.json().catch(() => null);
     const items = Array.isArray(data && data.items) ? data.items : [];
@@ -222,13 +235,16 @@ async function searchLiveSources(queryText) {
     if (item.target === "fb" && fbSnips.length >= 3) continue;
     if (item.target === "web" && webSnips.length >= 4) continue;
     try {
-      const res = await fetch("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(item.q), {
-        headers: {
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-          "Accept-Language": "en-US,en;q=0.9,am;q=0.8"
+      const res = await fetchWithTimeout(
+        "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(item.q),
+        {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            "Accept-Language": "en-US,en;q=0.9,am;q=0.8"
+          }
         },
-        signal: AbortSignal.timeout ? AbortSignal.timeout(3000) : undefined
-      });
+        3500
+      );
       if (!res.ok) continue;
       const html = await res.text();
       const snips = Array.from(html.matchAll(/class="result__snippet"[^>]*>([\s\S]*?)<\/a>/gi))
@@ -248,7 +264,10 @@ async function searchLiveSources(queryText) {
 
 async function askGoogleGemini(q, contextBlock, am) {
   const apiKey = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
-  if (!apiKey) return null;
+  if (!apiKey) {
+    console.warn("Gemini skipped: GEMINI_API_KEY is empty");
+    return null;
+  }
 
   const envModel = String(process.env.GEMINI_MODEL || "").trim();
   const models = Array.from(
@@ -279,7 +298,6 @@ async function askGoogleGemini(q, contextBlock, am) {
   const bodyObj = { contents: [{ role: "user", parts: [{ text: prompt }] }] };
   const extraConfigs = [
     { tools: [{ google_search: {} }] },
-    { tools: [{ googleSearch: {} }] },
     {}
   ];
 
@@ -291,10 +309,12 @@ async function askGoogleGemini(q, contextBlock, am) {
 
     const authTargets = [
       {
+        label: "query+header",
         url: baseEndpoint + "?key=" + encodeURIComponent(apiKey),
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey }
       },
       {
+        label: "bearer",
         url: baseEndpoint,
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey, "Authorization": "Bearer " + apiKey }
       }
@@ -303,13 +323,20 @@ async function askGoogleGemini(q, contextBlock, am) {
     for (const auth of authTargets) {
       for (const extra of extraConfigs) {
         try {
-          const res = await fetch(auth.url, {
-            method: "POST",
-            headers: auth.headers,
-            body: JSON.stringify(Object.assign({}, bodyObj, extra)),
-            signal: AbortSignal.timeout ? AbortSignal.timeout(9000) : undefined
-          });
-          if (!res.ok) continue;
+          const res = await fetchWithTimeout(
+            auth.url,
+            {
+              method: "POST",
+              headers: auth.headers,
+              body: JSON.stringify(Object.assign({}, bodyObj, extra))
+            },
+            10000
+          );
+          if (!res.ok) {
+            const errTxt = await res.text().catch(() => "");
+            console.warn("Gemini HTTP " + res.status + " [" + modelName + " / " + auth.label + "]: " + errTxt.slice(0, 180));
+            continue;
+          }
           const data = await res.json().catch(() => null);
           const parts =
             data &&
@@ -323,7 +350,9 @@ async function askGoogleGemini(q, contextBlock, am) {
           if (text && text.length > 12) {
             return text;
           }
-        } catch {}
+        } catch (err) {
+          console.warn("Gemini fetch error [" + modelName + " / " + auth.label + "]: " + (err && err.message ? err.message : String(err)));
+        }
       }
     }
   }
@@ -374,8 +403,8 @@ async function answerCampusQuery(opts) {
 
   const [sources, siteText, tgText] = await Promise.all([
     searchLiveSources(q),
-    fetchText(INU_WEBSITE, 1800, 2800),
-    fetchText(INU_TG_URL, 1800, 2800)
+    fetchText(INU_WEBSITE, 1800, 3500),
+    fetchText(INU_TG_URL, 1800, 3500)
   ]);
 
   const contextBlock = [
