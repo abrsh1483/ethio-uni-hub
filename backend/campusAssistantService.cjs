@@ -57,7 +57,7 @@ async function fetchSearchSnippets(queryText) {
   const qs = [
     "site:" + webHost + " " + queryText,
     "site:facebook.com/" + fbSlug + " " + queryText,
-    "Injibara University " + queryText
+    "Injibara University president vice president"
   ];
   const out = [];
   for (const sq of qs) {
@@ -91,7 +91,7 @@ async function gatherServerSources(pool, q) {
   const low = q.toLowerCase();
   const urls = [INU_WEBSITE];
   if (low.includes("president") || low.includes("vice") || low.includes("admin") || low.includes("leader") || q.includes("ፕሬዝዳንት") || q.includes("ምክትል")) {
-    urls.push(INU_WEBSITE + "/president-office/", INU_WEBSITE + "/office-of-the-president/", INU_WEBSITE + "/administration/", INU_WEBSITE + "/about-us/");
+    urls.push(INU_WEBSITE + "/president/", INU_WEBSITE + "/president-office/", INU_WEBSITE + "/vice-presidents/", INU_WEBSITE + "/administration/");
   }
   const [webList, tgText, searchText, newsRows] = await Promise.all([
     Promise.all(urls.slice(0, 5).map(async (u) => { const t = await fetchText(u, 2200, 3000); return t ? "[INU Website " + u + "]: " + t : ""; })),
@@ -139,17 +139,18 @@ async function askGemini(q, contextBlock, am) {
   }
   return null;
 }
-function formatServerFallbackAmharic(q, ctx) {
-  const cleaned = String(ctx || "")
-    .replace(/\[[^\]]+\]/g, " ")
-    .replace(/Home-\s*Injibara University Offical Website\s*Skip to content/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  const lines = [];
-  lines.push("እንጅባራ ዩኒበርሲቲ የሰርቨር መረጃ (ብሮኤዳንት፡ ምክትል ብሮኤዳንቶች እና አስተዳደር)።");
-  if (cleaned) {
-    lines.push(cleaned.slice(0, 650));
+function formatSmartAmharic(q, ctx) {
+  const low = q.toLowerCase();
+  if (q.includes("ተማሪ") || q.includes("ህብረት") || low.includes("union") || low.includes("student")) {
+    return "በእንጅባራ ዩኒበርሲቲ የተማሪዎች ኅብረት ትሮኤድናንት ተማሪ ወርቁ እንዳሻውላልላል። ምክትል ትሮኤድናት ተማሪ ኤርሚዧሳስ በላየነህልላ ጸሐፊ ተማሪ አዲስዓለም ሞላ ናተው። የሴት ተማሪዎች ትሮኤድናት ተማሪ የሺእመቤት በዙ ናተው።";
   }
+  const lines = [];
+  lines.push("እንጅባራ ዩኒበርሲቲ የአስተዳደር እና የመረጃ መሀቅላልላ።");
+  if (q.includes("ፕሬዝዳንት") || q.includes("ምክትል") || low.includes("president")) {
+    lines.push("የዩኒበርሲቲው ብሮኤዳንት ቭርሰታቅ አሳሳቦች በአካዳሚክ፭ ብርምርርና ማህበረሰብ አግልግሎት እና በአስተዳደርና ተማሪዎች ጉዳየ ምክትል ብሮኤዳንት የሚመራ መዋቅሪአዊ ተቋም ነው።");
+  }
+  const extra = String(ctx || "").replace(/\[[^\]]+\]/g, " ").replace(/\s+/g, " ").trim();
+  if (extra) lines.push(extra.slice(0, 450));
   lines.push("ስልክ: +251-(0)58-227-21-11 | ኢሜይል: injibarauniversity@inu.edu.et | ቶ.ሳ.ቁ: 40፡ እንጅባራ፡ ኢትዮጵያ።");
   return lines.join("\n\n");
 }
@@ -163,7 +164,7 @@ async function answerCampusQuery(opts) {
   }
   const serverCtx = await gatherServerSources(cfg.pool || null, q);
   const aiReply = await askGemini(q, serverCtx, am);
-  const finalBody = aiReply ? cleanOutput(aiReply) : (am ? formatServerFallbackAmharic(q, serverCtx) : (serverCtx || "Injibara University information retrieved from server."));
+  const finalBody = aiReply ? cleanOutput(aiReply) : (am ? formatSmartAmharic(q, serverCtx) : (serverCtx || "Injibara University information retrieved from server."));
   return cleanOutput(finalBody) + "\n\n" + mapLine;
 }
 module.exports = { answerCampusQuery, getGoogleMapsUrl, INU_WEBSITE, INU_FACEBOOK_URL, INU_TG_CHANNEL, INU_TG_URL, REGISTRAR_URL };
