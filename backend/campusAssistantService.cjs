@@ -369,7 +369,7 @@ async function askGeminiWithAqOrStandardKey(q, am) {
 
         try {
           const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-          const timer = controller ? setTimeout(() => controller.abort(), 8000) : null;
+          const timer = controller ? setTimeout(() => controller.abort(), 30000) : null;
           const res = await fetch(endpoint, {
             method: "POST",
             headers: auth.headers(apiKey),

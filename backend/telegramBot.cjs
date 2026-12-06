@@ -85,7 +85,7 @@ async function fetchRegistrarGradeFrom172(username, password) {
   const baseUrl = String(process.env.INU_REGISTRAR_URL || "http://172.16.2.3").replace(/\/+$/, "");
   const gradePageUrl = `${baseUrl}/My-Grade`;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
+  const timer = setTimeout(() => controller.abort(), 30000);
 
   try {
     let res = await fetch(gradePageUrl, { method: "GET", redirect: "follow", signal: controller.signal });
