@@ -76,7 +76,11 @@ function cleanDirectAnswerText(text) {
         l.includes("??? ????") ||
         l.includes("????? ????") ||
         l.includes("????? ????") ||
+        l.includes("????? ????") ||
         l.includes("???? ????") ||
+        l.includes("?? ?? ??????") ||
+        l.includes("Dean of Students") ||
+        l.includes("172.16.2.3") ||
         l.toLowerCase().includes("visit the official website") ||
         l.toLowerCase().includes("you can check") ||
         l.toLowerCase().includes("please visit")
@@ -145,6 +149,33 @@ async function fetchDatabaseContext(pool, queryText, student) {
   return parts.join("\n");
 }
 
+async function fetchLiveWebSnippets(queryText) {
+  const queries = [
+    `site:facebook.com/Injiuni Injibara University ${queryText}`,
+    `Injibara University Student Union President ?????? ???? ?????? ${queryText}`,
+  ];
+  const snippets = [];
+  for (const q of queries) {
+    try {
+      const res = await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        },
+        signal: AbortSignal.timeout ? AbortSignal.timeout(4500) : undefined,
+      });
+      if (!res.ok) continue;
+      const html = await res.text();
+      const matches = [...html.matchAll(/class="result__snippet"[^>]*>([\s\S]*?)<\/a>/gi)];
+      const found = matches
+        .map((m) => m[1].replace(/<[^>]+>/g, " ").replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim())
+        .filter(Boolean)
+        .slice(0, 4);
+      if (found.length) snippets.push(`[Web/Facebook Search (${q})]: ${found.join(" || ")}`);
+    } catch {}
+  }
+  return snippets.join("\n");
+}
+
 async function fetchInuWebsiteDirect() {
   try {
     const res = await fetch(INU_WEBSITE, {
@@ -194,8 +225,8 @@ async function askGeminiWithLiveSearch(promptText, contextBlock, am) {
   const models = [...new Set(["gemini-2.5-flash", "gemini-2.0-flash", envModel].filter(Boolean))];
 
   const langRule = am
-    ? "???? ???? ??? ?? ??????? ???? ?? ??? Google Search ????? ? INU Facebook (Injiuni)? ? INU Website (inu.edu.et) ?? ? Telegram (@injiuniversity) ????? ????? ?????? ?? ??????? ????? ???? ??? ?????? ?????? ?????? ???? (Student Union) ?????? ?? ????? ???? ????? ???? ???? ??-?? ??? ??? ?? ??? ?????"
-    : "Always respond in clear, natural English directly in the chat. Use Google Search across INU Facebook (Injiuni), INU Website (inu.edu.et), and Telegram (@injiuniversity) to extract exact names, leaders, and facts directly. When asked about student union or male/student president, explicitly list the Injibara University Student Union president and executive leaders found. Never tell the user to visit a website or ask an office.";
+    ? "???? ???? ??? ?? ??????? ???? ?? ??? ????? INU Facebook/Web search? INU Website ?? Telegram ????? ????? ?Google Search ????? ????? ?????? ?? ??????? ????? ???? ??? ?????? ?????? ?????? ???? (Student Union) ?????? ?? ????? ???? ????? ???? ???? ??-?? ??? ??? ?? ??? ?????"
+    : "Always respond in clear, natural English directly in the chat. Extract exact names, leaders, and facts directly from the provided INU Facebook/Web search, INU Website, Telegram, and Google Search results. When asked about student union or male/student president, explicitly list the Injibara University Student Union president and executive leaders found. Never tell the user to visit a website or ask an office.";
 
   const payload = [
     "You are the official AI assistant for Injibara University (INU).",
@@ -253,13 +284,14 @@ async function answerCampusQuery({ pool = null, prompt = "", student = null, for
     return `${localReply}\n\n${mapLine}`;
   }
 
-  const [dbCtx, webCtx, tgCtx] = await Promise.all([
+  const [dbCtx, webCtx, tgCtx, searchCtx] = await Promise.all([
     fetchDatabaseContext(pool, q, student),
     fetchInuWebsiteDirect(),
     fetchTelegramDirect(),
+    fetchLiveWebSnippets(q),
   ]);
 
-  const contextBlock = [dbCtx, webCtx, tgCtx].filter(Boolean).join("\n\n");
+  const contextBlock = [dbCtx, searchCtx, webCtx, tgCtx].filter(Boolean).join("\n\n");
   const aiReply = await askGeminiWithLiveSearch(q, contextBlock, am);
 
   if (aiReply) {
