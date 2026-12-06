@@ -190,7 +190,38 @@ function getSpecificFacilityAnswer(q, am) {
   return "";
 }
 
+
+function getInuOverviewAnswer(q, am) {
+  const s = String(q || "");
+  const low = s.toLowerCase().trim();
+  const isOverview =
+    low === "what is inu" ||
+    low === "what is injibara university" ||
+    low === "about inu" ||
+    low === "about injibara university" ||
+    low.includes("what is inu") ||
+    s.includes("\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u121d\u1295\u12f5\u1291 \u1290\u12cd") ||
+    s.includes("\u1235\u1208 \u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272");
+
+  if (!isOverview) return "";
+
+  if (am) {
+    return cleanText(
+      "\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 (INU) \u1260\u12a2\u1275\u12ee\u1335\u12eb \u12a0\u121b\u122b \u12ad\u120d\u120d \u12a0\u12ca \u1265\u1214\u1228\u1230\u1265 \u12a0\u1235\u1270\u12f3\u12f0\u122d \u12de\u1295 \u12a5\u1295\u1305\u1263\u122b \u12a8\u1270\u121b \u12e8\u121a\u1308\u129d \u12e8\u1218\u1295\u130d\u1225\u1275 \u12e9\u1292\u1268\u122d\u1232\u1272 \u1290\u12cd\u1362 \u12cb\u1293\u12cd \u12ab\u121d\u1353\u1235 \u1260\u12a5\u1295\u1305\u1263\u122b \u1232\u1206\u1295 \u1260\u1272\u120a\u120a \u12a8\u1270\u121b \u12f0\u130d\u121e \u1245\u122d\u1295\u132b\u134d \u12ab\u121d\u1353\u1235 \u12a0\u1208\u12cd\u1362 \u12e8\u1218\u1300\u1218\u122a\u12eb \u12f0\u1228\u1303 \u12a5\u1293 \u12e8\u12f5\u1205\u1228-\u121d\u1228\u1243 \u1270\u121d\u1205\u122d\u1275 \u1260\u1260\u12d9 \u12a8\u1290\u1205\u120d\u12ce\u127d \u12a5\u1293 \u1275\u121d\u1205\u122d\u1275 \u12ad\u134d\u120d\u127d \u12e8\u121a\u1230\u1327 \u1232\u1206\u1295 \u1264\u1270-\u1218\u133b\u1215\u134d\u1275\u1363 \u12ab\u134c\u1274\u122a\u12eb\u1363 \u12f6\u122d\u121a\u1270\u122a\u1363 \u12ad\u120a\u1292\u12ad \u12a5\u1293 \u122c\u1302\u1235\u1275\u122b\u122d \u12a0\u130d\u120d\u120e\u1276\u127d \u12a0\u1209\u1275\u1362"
+    );
+  }
+
+  return cleanText(
+    "Injibara University (INU) is a public university located in Injibara town, Awi Zone, Amhara Region, Ethiopia (about 447 km northwest of Addis Ababa and 114 km southwest of Bahir Dar). It operates a Main Campus in Injibara and a campus in Tilili, offering undergraduate and postgraduate programs across colleges and schools alongside student services including library, cafeteria, dormitories, clinic, and registrar offices."
+  );
+}
+
 async function answerFromInuSources(q, am) {
+  const overview = getInuOverviewAnswer(q, am);
+  if (overview) {
+    return overview;
+  }
+
   const specific = getSpecificFacilityAnswer(q, am);
   if (specific) {
     return cleanText(specific);
