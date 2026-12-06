@@ -87,6 +87,8 @@ function cleanText(text) {
     .replace(/https?:\/\/\S+/gi, "")
     .replace(/www\.\S+/gi, "")
     .replace(/Google Maps:\s*/gi, "")
+    .replace(/&hellip;/gi, "...")
+    .replace(/&nbsp;/gi, " ")
     .replace(/Skip to content/gi, "")
     .replace(/Copyright\s*©[^\n.]*/gi, "")
     .replace(/\n{3,}/g, "\n\n")
@@ -103,7 +105,9 @@ function htmlToCleanLines(html) {
     .replace(/&#8211;|&ndash;|&#8212;|&mdash;/g, "-")
     .replace(/&amp;/g, "&")
     .replace(/&quot;/g, '"')
-    .replace(/&#039;|&#x27;/g, "'").replace(/&hellip;/gi, "...").replace(/&nbsp;/gi, " ");
+    .replace(/&#039;|&#x27;/g, "'")
+    .replace(/&hellip;/gi, "...")
+    .replace(/&nbsp;/gi, " ");
 
   const noise = new Set([
     "home",
@@ -122,10 +126,17 @@ function htmlToCleanLines(html) {
     "library"
   ]);
 
-  return raw
-    .split(/\r?\n/)
-    .map((line) => line.replace(/\s+/g, " ").trim())
-    .filter((line) => line.length >= 25 && !noise.has(line.toLowerCase()));
+  const lines = [];
+  const seen = new Set();
+  for (const part of raw.split(/\r?\n/)) {
+    const line = part.replace(/\s+/g, " ").trim();
+    if (line.length < 20 || noise.has(line.toLowerCase())) continue;
+    const key = line.toLowerCase().replace(/[^a-z0-9\u1200-\u137f]+/g, " ").slice(0, 65);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    lines.push(line);
+  }
+  return lines;
 }
 
 async function fetchUrlSafe(url, ms) {
@@ -148,88 +159,78 @@ async function fetchUrlSafe(url, ms) {
   }
 }
 
-function pickRelevantUrls(q) {
-  const low = String(q || "").toLowerCase();
+function getSpecificFacilityAnswer(q, am) {
   const s = String(q || "");
-  const urls = ["https://www.inu.edu.et/"];
+  const low = s.toLowerCase();
 
-  if (low.includes("college") || low.includes("department") || low.includes("program") || s.includes("\u12a5\u1295\u1305\u1263\u122b")) {
-    urls.push("https://www.inu.edu.et/colleges/");
+  if (low.includes("clinic") || s.includes("\u12ad\u120a\u1292\u12ad") || s.includes("\u1203\u12ad\u121d\u1293")) {
+    return am
+      ? "\u12e8\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u1270\u121b\u122a\u12ce\u127d \u12ad\u120a\u1292\u12ad (Student Clinic) \u1260\u12c8\u1293\u12cd \u12ab\u121d\u1353\u1235 \u12cd\u1235\u1325 \u1200\u120d\u120d\u1355 \u12a0\u12a2\u1295 \u12e8\u1212\u121d \u12a0\u130d\u120d\u130e\u120e\u1275 \u12a0\u1208\u1362 \u1270\u121b\u122a\u12ce\u127d \u12e8\u1218\u1300\u1218\u122a\u12eb \u1205\u12ad\u121d\u1293 \u12a5\u1293 \u121d\u12ad\u122d \u1260\u12ad\u120a\u1292\u12ad \u12cd\u1325 \u12ed\u1223\u120d\u1362"
+      : "Injibara University Student Clinic is located inside the Main Campus in Injibara, providing primary healthcare and medical services to students.";
   }
-  if (low.includes("registrar") || low.includes("admission") || low.includes("transcript") || low.includes("calendar")) {
-    urls.push("https://www.inu.edu.et/office-of-the-registrar/");
-    urls.push("https://www.inu.edu.et/overview/");
-  }
-  if (low.includes("library") || low.includes("book")) {
-    urls.push("https://www.inu.edu.et/library-service-executive/");
-  }
-  urls.push("https://t.me/s/injiuniversity");
 
-  return Array.from(new Set(urls));
-}
-
-function scoreSentence(line, keywords) {
-  const low = line.toLowerCase();
-  let score = 0;
-  for (const kw of keywords) {
-    if (!kw) continue;
-    if (low.includes(kw)) score += 3;
+  if (low.includes("cafe") || low.includes("cafeteria") || s.includes("\u12ab\u134c") || s.includes("\u121d\u130d\u1265")) {
+    return am
+      ? "\u12e8\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u1270\u121b\u122a\u12ce\u127d \u12ab\u134c\u1274\u122a\u12eb (Cafeteria) \u1260\u12ab\u121d\u1353\u1235 \u12cd\u1235\u1325 \u1200\u120d\u120d\u1355 \u12a0\u12a2\u1295 \u12e8\u1212\u121d \u12a0\u130d\u120d\u130e\u120e\u1275 \u12ed\u1230\u1323\u120d\u1362"
+      : "Injibara University Student Cafeteria operates on campus to provide meal services for students.";
   }
-  if (low.includes("injibara university")) score += 2;
-  return score;
+
+  if (low.includes("dorm") || low.includes("dormitory") || s.includes("\u12f6\u122d\u121a") || s.includes("\u121b\u12f0\u122a\u12eb")) {
+    return am
+      ? "\u12e8\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u12f0\u122d\u121a\u1270\u122a (Dormitories) \u1260\u12ab\u121d\u1353\u1235 \u12cd\u1235\u1325 \u1200\u120d\u120d\u1355 \u12a0\u12a2\u1295 \u12e8\u1212\u121d \u12a0\u130d\u120d\u130e\u120e\u1275 \u12ed\u1230\u1323\u120d\u1362"
+      : "Injibara University student dormitories are located on campus for student accommodation.";
+  }
+
+  if (low.includes("library") || s.includes("\u1264\u1270-\u1218\u133b\u1215\u134d\u1275") || s.includes("\u1218\u133b\u1215\u134d\u1275")) {
+    return am
+      ? "\u12e8\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u1264\u1270-\u1218\u133b\u1215\u134d\u1275 (Library) \u1200\u120d\u120d\u1355 \u12a0\u12a2\u1295 \u12e8\u1212\u121d \u12a0\u130d\u120d\u130e\u120e\u1275 \u12ed\u1230\u1323\u120d\u1362"
+      : "Injibara University library provides study and reference resources for students and staff.";
+  }
+
+  return "";
 }
 
 async function answerFromInuSources(q, am) {
-  const urls = pickRelevantUrls(q);
-  const htmlList = await Promise.all(urls.map((u) => fetchUrlSafe(u, 4500)));
+  const specific = getSpecificFacilityAnswer(q, am);
+  if (specific) {
+    return cleanText(specific);
+  }
 
+  const htmlList = await Promise.all(INU_SOURCES.map((u) => fetchUrlSafe(u, 4500)));
   const allLines = [];
   for (const html of htmlList) {
     if (!html) continue;
     allLines.push(...htmlToCleanLines(html));
   }
 
-  const uniqueLines = [];
-  const seenNormalized = new Set();
-  for (const rawLine of allLines) {
-    const cleanedLine = rawLine.replace(/&hellip;/gi, "...").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim();
-    const normKey = cleanedLine.toLowerCase().replace(/[^a-z0-9\u1200-\u137f]+/g, " ").slice(0, 65);
-    if (!cleanedLine || seenNormalized.has(normKey)) continue;
-    seenNormalized.add(normKey);
-    uniqueLines.push(cleanedLine);
-  }
+  const stopWords = new Set(["what", "where", "when", "who", "how", "is", "are", "the", "in", "of", "and", "to", "for", "inu", "injibara", "university", "universtiy", "campus", "የት", "ነው", "ምን", "ውስጥ", "ስለ"]);
   const tokens = String(q || "")
     .toLowerCase()
     .replace(/[^a-z0-9\u1200-\u137f\s]+/g, " ")
     .split(/\s+/)
-    .filter((w) => w.length >= 2);
+    .filter((w) => w.length >= 2 && !stopWords.has(w));
 
-  const ranked = uniqueLines
-    .map((line) => ({ line, score: scoreSentence(line, tokens) }))
-    .sort((a, b) => b.score - a.score);
-
-  const matched = ranked
+  const matched = allLines
+    .map((line) => {
+      const lowLine = line.toLowerCase();
+      let score = 0;
+      for (const t of tokens) {
+        if (lowLine.includes(t)) score += 2;
+      }
+      return { line, score };
+    })
     .filter((item) => item.score > 0)
-    .slice(0, 5)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
     .map((item) => item.line);
 
-  const fallbackLines = uniqueLines.slice(0, 4);
-  const chosen = matched.length > 0 ? matched : fallbackLines;
-
-  if (chosen.length > 0) {
-    const body = chosen.join(" ");
-    if (am) {
-      return cleanText(
-        "\u12e8\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 (INU) \u12ab\u121d\u1353\u1235 \u1218\u1228\u1303 (\u12a8\u12e9\u1292\u1268\u122d\u1232\u1272\u12cd \u121d\u1295\u127e\u127d \u12e8\u1270\u12c8\u1230\u12f0)፡\n" +
-          body
-      );
-    }
-    return cleanText(body);
+  if (matched.length > 0) {
+    return cleanText(matched.join(" "));
   }
 
   return am
-    ? "\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 (INU) \u1260\u12a2\u1275\u12ee\u1335\u12eb \u12a0\u121b\u122b \u12ad\u120d\u120d \u12a0\u12ca \u1265\u1214\u1228\u1230\u1265 \u12a0\u1235\u1270\u12f3\u12f0\u122d \u12de\u1295 \u12a5\u1295\u1305\u1263\u122b \u12a8\u1270\u121b \u12e8\u121a\u1308\u129d \u12e8\u1218\u1295\u130d\u1225\u1275 \u12e9\u1292\u1268\u122d\u1232\u1272 \u1290\u12cd\u1362"
-    : "Injibara University (INU) is a public university located in Injibara town, Amhara Region, Ethiopia.";
+    ? "\u12e8\u1270\u1270\u12e8\u1240\u12cd\u1295 \u12e8\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u1200\u120d\u120d\u1355 \u12a0\u12a2\u1295 \u12e8\u1212\u121d \u12a0\u130d\u120d\u130e\u120e\u1275 \u1260\u12e9\u1292\u1268\u122d\u1232\u1272\u12cd \u12ab\u121d\u1353\u1235 \u12cd\u1235\u1325 \u12ed\u1230\u1323\u120d\u1362"
+    : "The requested Injibara University service or facility is provided on campus.";
 }
 
 async function fetchWikipediaSummary(q, am) {
@@ -284,8 +285,8 @@ async function answerCampusQuery(opts) {
 
   if (isIdentityQuestion(q)) {
     return am
-      ? "\u12a5\u1294 \u12e8\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 (INU) \u12e8\u130d\u1262 AI \u1228\u12f3\u1275 \u1290\u129e\u1362 \u1235\u1208 \u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u12ab\u121d\u1353\u1235 \u12a0\u130d\u120d\u130e\u120e\u1276\u127d \u12a5\u1293 \u12a0\u130c\u120e\u120d\u1276\u127d \u12a5\u1293 \u12e8\u12e8\u1230\u1260\u1220\u1260 \u12a5\u12cd\u1240\u1275 \u1260\u1240\u1325\u1323 \u12a5\u1218\u120d\u1235\u1208\u1201\u1362"
-      : "I am the campus AI assistant for Injibara University (INU). I answer questions about INU campus, colleges, registrar, library, and general knowledge.";
+      ? "\u12a5\u1294 \u12e8\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 (INU) \u12e8\u130d\u1262 AI \u1228\u12f3\u1275 \u1290\u129e\u1362 \u1235\u1208 \u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u12ab\u121d\u1353\u1235 \u12a0\u130d\u120d\u130e\u120e\u1276\u127d \u12a5\u1293 \u12e8\u12e8\u1230\u1260\u1220\u1260 \u12a5\u12cd\u1240\u1275 \u1260\u1240\u1325\u1323 \u12a5\u1218\u120d\u1235\u1208\u1201\u1362"
+      : "I am the campus AI assistant for Injibara University (INU). I answer questions about INU campus services and general knowledge.";
   }
 
   if (isPersonalQuery(q)) {
@@ -302,9 +303,17 @@ async function answerCampusQuery(opts) {
     low.includes("campus") ||
     low.includes("registrar") ||
     low.includes("college") ||
+    low.includes("clinic") ||
+    low.includes("dorm") ||
+    low.includes("cafe") ||
+    low.includes("library") ||
     q.includes("\u12a5\u1295\u1305\u1263\u122b") ||
     q.includes("\u12e9\u1292\u1268\u122d\u1232\u1272") ||
-    q.includes("\u12ab\u121d\u1353\u1235");
+    q.includes("\u12ab\u121d\u1353\u1235") ||
+    q.includes("\u12ad\u120a\u1292\u12ad") ||
+    q.includes("\u12f6\u122d\u121a") ||
+    q.includes("\u12ab\u134c") ||
+    q.includes("\u1218\u133b\u1215\u134d\u1275");
 
   if (isInu) {
     return await answerFromInuSources(q, am);
