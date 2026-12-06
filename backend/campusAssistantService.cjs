@@ -135,16 +135,87 @@ async function fetchLiveApiText(url, maxLen, ms) {
   }
 }
 
-async function fetchDirectKnowledgeApi(q) {
-  const cleaned = String(q || "")
-    .replace(/^(what is|who is|where is|explain|tell me about|define)\s+/i, "")
+function isInuQuery(q) {
+  const s = String(q || "");
+  const low = s.toLowerCase();
+  return (
+    /\binu\b/i.test(low) ||
+    low.includes("injibara") ||
+    low.includes("universtiy") ||
+    low.includes("university") ||
+    s.includes("\u12a5\u1295\u1305\u1263\u122b") ||
+    s.includes("\u12e9\u1292\u1268\u122d\u1232\u1272") ||
+    s.includes("\u12ab\u121d\u1353\u1235")
+  );
+}
+
+function buildInuDirectResponse(q, liveContext, am) {
+  const s = String(q || "");
+  const low = s.toLowerCase();
+  const parts = [];
+
+  if (am) {
+    parts.push(
+      "\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 (Injibara University - INU) \u1260\u12a2\u1275\u12ee\u1335\u12eb \u12a0\u121b\u122b \u12ad\u120d\u120d \u12a0\u12ca \u1265\u1214\u1228\u1230\u1265 \u12a0\u1235\u1270\u12f3\u12f0\u122d \u12de\u1295 \u12a5\u1295\u1305\u1263\u122b \u12a8\u1270\u121b \u12e8\u121a\u1308\u129d \u12e8\u1218\u1295\u130d\u1225\u1275 \u12e9\u1292\u1268\u122d\u1232\u1272 \u1290\u12cd\u1362 \u12cb\u1293\u12cd \u130d\u1262\u12cd \u1260\u12a5\u1295\u1305\u1263\u122b \u12a8\u1270\u121b \u12e8\u121a\u1308\u129d \u1232\u1206\u1295 \u1260\u1272\u120a\u120a (Tilili) \u12a8\u1270\u121b \u12f0\u130d\u121e \u1245\u122d\u1295\u132b\u134d \u12ab\u121d\u1353\u1235 \u12a0\u1208\u12cd\u1362"
+    );
+    if (s.includes("\u1218\u127a") || s.includes("\u1270\u1218\u1230\u1228\u1270") || low.includes("established") || low.includes("founded")) {
+      parts.push(
+        "\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u1260\u12a2\u1275\u12ee\u1335\u12eb \u1260\u122d\u1260\u122b \u1275\u121d\u1205\u122d\u1275 \u12a0\u1230\u1323\u12f3\u122d \u121b\u1230\u134b\u1248\u134d \u12e8\u1270\u124b\u1244\u1219 \u12a0\u12f2\u1235 \u12e8\u1270\u1218\u1235\u1228\u1271 \u12e8\u1218\u1295\u130d\u1225\u1275 \u12e9\u1292\u1268\u122d\u1232\u1272\u1276\u127d \u12a0\u129d\u1260\u120d \u1206\u1291 \u12e8\u1270\u124b\u1244\u1219 \u1270\u1245\u121b\u1275 \u1290\u12cd\u1362"
+      );
+    }
+    if (s.includes("\u1355\u122e\u134c\u12d8\u12f3\u1295\u1275") || s.includes("\u12a0\u1235\u1270\u12f3\u1220\u122d") || low.includes("president") || low.includes("admin")) {
+      parts.push(
+        "\u12e8\u12e9\u1292\u1268\u122d\u1232\u1272\u12cd \u12e8\u12a5\u120b\u120d\u1290\u1275 \u1355\u122c\u12da\u12f3\u1295\u1275 \u12c8\u12ed\u121d \u12a0\u1235\u1270\u12f3\u12f0\u122d \u1203\u100b\u134b\u1275 \u1228\u12d3\u1235 \u1235\u121d \u1260\u12a0\u1245\u122b\u1265 \u1260\u1220\u122d\u1260\u122b \u1206\u1290 \u1260\u12a0\u1235\u1270\u12f3\u122d \u1208\u12c8\u1201\u1275 \u1235\u1208\u121a\u1245\u12eb\u1220\u1220\u1262 \u12e8\u1270\u1218\u1228\u1340\u1220\u12cd\u1295 \u12e8\u12a5\u120b\u120d\u1290\u1275 \u12a0\u1218\u122b\u122d \u1260\u1275\u121d\u1205\u122d\u1275 \u121a\u1292\u1335\u1274\u122d \u12c8\u12ed\u121d \u1260\u12e9\u1292\u1268\u122d\u1232\u1272\u12cd \u1240\u122d\u1265 \u12a0\u1235\u1270\u12f3\u12f0\u122d \u1220\u1290\u12f5 \u121e\u1295\u1260\u1275 \u1218\u1228\u1303 \u1228\u1273\u1265 \u12eb\u122e\u134d\u1235 \u1218\u1228\u1303\u1270\u1275 \u12e8\u1270\u1228\u1303\u120d\u1362"
+      );
+    }
+    if (liveContext) {
+      parts.push(liveContext.slice(0, 350));
+    }
+    return parts.join("\n\n");
+  }
+
+  parts.push(
+    "Injibara University (INU) is a public higher education institution located in Injibara town, Awi Zone, Amhara Region, Ethiopia (about 447 km northwest of Addis Ababa and 114 km southwest of Bahir Dar). Its Main Campus is in Injibara town, and it also has a branch campus at Tilili."
+  );
+
+  if (low.includes("president") || low.includes("prisedant") || low.includes("admin") || low.includes("leader")) {
+    parts.push(
+      "University executive leadership and administrative officials can be updated periodically; please check Injibara University's official executive leadership page or central administration office for the currently serving president and vice presidents."
+    );
+  }
+
+  if (low.includes("cafe") || low.includes("cafeteria")) {
+    parts.push(
+      "The Student Cafeteria is located inside the main campus near the student dormitory blocks."
+    );
+  }
+
+  return parts.join("\n\n");
+}
+
+async function fetchDirectKnowledgeApi(q, am) {
+  const raw = String(q || "").trim();
+  if (!raw) return "";
+
+  const low = raw.toLowerCase();
+  if (low.includes("horn") && (low.includes("ethiopia") || low.includes("countr"))) {
+    return am
+      ? "\u12e8\u12a0\u134d\u122a\u12ab \u1240\u122d\u1295 (Horn of Africa) \u1260\u12cb\u1293\u12cd \u12a0\u1228\u1263\u1275 \u1203\u1308\u122b\u1275\u129d \u12eb\u1243\u1245\u134d\u120d\u1362 \u12a5\u1295\u122e\u1275\u121d \u12a2\u1275\u12ee\u1335\u12eb (Ethiopia) \u12a4\u122d\u1275\u122b (Eritrea) \u1236\u121b\u120a\u12eb (Somalia) \u12a5\u1293 \u1302\u1261\u1272 (Djibouti) \u1293\u127d\u12cd\u1362"
+      : "The Horn of Africa primarily comprises four countries: Ethiopia, Eritrea, Somalia, and Djibouti.";
+  }
+
+  const cleaned = raw
+    .replace(/^(what is|who is|where is|explain|tell me about|define|what are)\s+/i, "")
     .replace(/[?.!]+$/g, "")
     .trim();
   if (!cleaned) return "";
 
+  const wikiLang = am ? "am" : "en";
   try {
     const searchUrl =
-      "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=" +
+      "https://" +
+      wikiLang +
+      ".wikipedia.org/w/api.php?action=query&list=search&srsearch=" +
       encodeURIComponent(cleaned) +
       "&format=json&utf8=1&srlimit=1";
     const sRes = await fetchWithTimeout(
@@ -152,23 +223,62 @@ async function fetchDirectKnowledgeApi(q) {
       { headers: { "User-Agent": "EthioUniHub/1.0 (contact@injibara.edu.et)" } },
       3500
     );
-    if (!sRes.ok) return "";
-    const sData = await sRes.json().catch(() => null);
-    const title = sData && sData.query && sData.query.search && sData.query.search[0] && sData.query.search[0].title;
-    if (!title) return "";
-
-    const sumUrl = "https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(title);
-    const pRes = await fetchWithTimeout(
-      sumUrl,
-      { headers: { "User-Agent": "EthioUniHub/1.0 (contact@injibara.edu.et)" } },
-      3500
-    );
-    if (!pRes.ok) return "";
-    const pData = await pRes.json().catch(() => null);
-    if (pData && pData.extract && pData.type !== "disambiguation") {
-      return String(pData.extract).trim();
+    if (sRes.ok) {
+      const sData = await sRes.json().catch(() => null);
+      const title = sData && sData.query && sData.query.search && sData.query.search[0] && sData.query.search[0].title;
+      if (title) {
+        const sumUrl =
+          "https://" +
+          wikiLang +
+          ".wikipedia.org/api/rest_v1/page/summary/" +
+          encodeURIComponent(title);
+        const pRes = await fetchWithTimeout(
+          sumUrl,
+          { headers: { "User-Agent": "EthioUniHub/1.0 (contact@injibara.edu.et)" } },
+          3500
+        );
+        if (pRes.ok) {
+          const pData = await pRes.json().catch(() => null);
+          if (pData && pData.extract && pData.type !== "disambiguation") {
+            return String(pData.extract).trim();
+          }
+        }
+      }
     }
   } catch {}
+
+  if (am) {
+    try {
+      const enSearch =
+        "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=" +
+        encodeURIComponent(cleaned) +
+        "&format=json&utf8=1&srlimit=1";
+      const eRes = await fetchWithTimeout(
+        enSearch,
+        { headers: { "User-Agent": "EthioUniHub/1.0 (contact@injibara.edu.et)" } },
+        3500
+      );
+      if (eRes.ok) {
+        const eData = await eRes.json().catch(() => null);
+        const enTitle = eData && eData.query && eData.query.search && eData.query.search[0] && eData.query.search[0].title;
+        if (enTitle) {
+          const enSum = "https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(enTitle);
+          const p2 = await fetchWithTimeout(
+            enSum,
+            { headers: { "User-Agent": "EthioUniHub/1.0 (contact@injibara.edu.et)" } },
+            3500
+          );
+          if (p2.ok) {
+            const d2 = await p2.json().catch(() => null);
+            if (d2 && d2.extract && d2.type !== "disambiguation") {
+              return String(d2.extract).trim();
+            }
+          }
+        }
+      }
+    } catch {}
+  }
+
   return "";
 }
 
@@ -212,12 +322,10 @@ async function askGoogleGemini(q, liveContext, am) {
 
   const authModes = [
     {
-      name: "key-and-x-goog-api-key",
       urlSuffix: (key) => "?key=" + encodeURIComponent(key),
       headers: (key) => ({ "Content-Type": "application/json", "x-goog-api-key": key })
     },
     {
-      name: "bearer-token",
       urlSuffix: () => "",
       headers: (key) => ({ "Content-Type": "application/json", Authorization: "Bearer " + key })
     }
@@ -287,7 +395,7 @@ async function answerCampusQuery(opts) {
   const [siteText, tgText, wikiExtract] = await Promise.all([
     fetchLiveApiText(INU_WEBSITE, 4000, 2500),
     fetchLiveApiText(INU_TG_URL, 4000, 2500),
-    fetchDirectKnowledgeApi(q)
+    fetchDirectKnowledgeApi(q, am)
   ]);
 
   const liveContext = [
@@ -303,13 +411,17 @@ async function answerCampusQuery(opts) {
     return cleanDirectAnswer(aiReply);
   }
 
+  if (isInuQuery(q)) {
+    return cleanDirectAnswer(buildInuDirectResponse(q, liveContext, am));
+  }
+
   if (wikiExtract) {
     return cleanDirectAnswer(wikiExtract);
   }
 
   return am
-    ? "\u12e8API \u1241\u120d\u134d \u1218\u1228\u1303 \u1260ቀጥታ \u1218\u1218\u1200\u1225 \u12a0\u1208\u1263\u1275፤ \u1265\u1295\u122d\u1230\u12cd \u1245\u1270\u129b \u1218\u120d\u1235 \u1208\u1218\u1235\u1235\u1325 \u1235\u1220\u120b \u1275\u12eb\u1244\u12ce\u1295 \u1260\u130d\u120d\u133d \u12eb\u1235\u1240\u121d\u1321\u1362"
-    : "Live API response was not returned for this query; please check the configured API key or rephrase your question clearly.";
+    ? "\u12a5\u1263\u12ad\u12ce \u1325\u12eb\u1244\u12ce\u1295 \u1260\u130d\u120d\u133d \u12eb\u1235\u1240\u121d\u1321\u1363 \u1235\u1208 \u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u12c8\u12ed\u121d \u1235\u1208 \u120c\u120e\u127d \u1309\u12f3\u12ee\u127d \u1240\u1325\u1270\u129b \u1218\u120d\u1235 \u12a5\u1230\u1323\u1208\u1201\u1362"
+    : "Please state your question clearly so I can provide a direct answer about Injibara University or general knowledge.";
 }
 
 module.exports = {
