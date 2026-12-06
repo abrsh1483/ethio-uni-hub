@@ -927,8 +927,11 @@ app.post("/api/staff/register-authority", authenticateToken, async (req, res) =>
       message: `${desiredRole.toUpperCase()} "${full_name}" registered successfully!`,
     });
   } catch (err) {
-    console.error("Register authority error:", err);
-    return res.status(500).json({ error: "Failed to register authority." });
+    console.error("Register authority error:", err && err.message ? err.message : err);
+    if (err && err.code === "DB_QUERY_TIMEOUT") {
+      return res.status(503).json({ error: "Database response timed out. Check DB_HOST/connection in Render Environment." });
+    }
+    return res.status(500).json({ error: err && err.message ? err.message : "Failed to register authority." });
   }
 });
 
