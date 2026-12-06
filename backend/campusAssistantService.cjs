@@ -103,7 +103,7 @@ function htmlToCleanLines(html) {
     .replace(/&#8211;|&ndash;|&#8212;|&mdash;/g, "-")
     .replace(/&amp;/g, "&")
     .replace(/&quot;/g, '"')
-    .replace(/&#039;|&#x27;/g, "'");
+    .replace(/&#039;|&#x27;/g, "'").replace(/&hellip;/gi, "...").replace(/&nbsp;/gi, " ");
 
   const noise = new Set([
     "home",
@@ -189,7 +189,15 @@ async function answerFromInuSources(q, am) {
     allLines.push(...htmlToCleanLines(html));
   }
 
-  const uniqueLines = Array.from(new Set(allLines));
+  const uniqueLines = [];
+  const seenNormalized = new Set();
+  for (const rawLine of allLines) {
+    const cleanedLine = rawLine.replace(/&hellip;/gi, "...").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim();
+    const normKey = cleanedLine.toLowerCase().replace(/[^a-z0-9\u1200-\u137f]+/g, " ").slice(0, 65);
+    if (!cleanedLine || seenNormalized.has(normKey)) continue;
+    seenNormalized.add(normKey);
+    uniqueLines.push(cleanedLine);
+  }
   const tokens = String(q || "")
     .toLowerCase()
     .replace(/[^a-z0-9\u1200-\u137f\s]+/g, " ")
