@@ -4,15 +4,15 @@ const INU_TG_CHANNEL = INU_TG_RAW.replace(/^https?:\/\/t\.me\/(?:s\/)?/i, "").re
 const INU_TG_URL = INU_TG_RAW.startsWith("http") ? INU_TG_RAW : "https://t.me/s/" + INU_TG_CHANNEL;
 const INU_FACEBOOK_URL = String(process.env.INU_FACEBOOK_URL || "https://web.facebook.com/Injiuni/?_rdc=1&_rdr#").trim();
 const REGISTRAR_URL = String(process.env.INU_REGISTRAR_URL || "http://172.16.2.3").trim().replace(/\/+$/, "");
-const INU_CORE_FACTS = [
-  "Injibara University (INU) Official Leadership & Services:",
+const INU_VERIFIED_FACTS = [
+  "Injibara University (INU) Official Details:",
   "- President: Dr. Gardachew Worku Fekadu",
   "- Academic Affairs Vice President: Dr. Aemiro Tadesse Tiku",
   "- Administration and Student Affairs Vice President: Dr. Wohabie Birhan",
   "- Research and Community Service Vice President: Dr. Kindie Berhan",
-  "- Dean of Students Service: Dr. Belay Zeleke (+251-910-00-41-69)",
+  "- Dean of Students Service (Student Cafeteria & Student Services): Dr. Belay Zeleke (+251 910 004169)",
+  "- Sport Science Department Head: Instructor Amare Mebratu (0912177947)",
   "- Student Union Leadership: President Student Worku Endashaw | Vice President Student Ermias Belayneh | Secretary Student Adisalem Molla | Female Students President Student Yeshiemebet Bezu",
-  "- Campus Services: Student cafeterias, lounges, dormitories, student clinic, library, sport and recreation facilities, and nearby ATMs/banks in Injibara town and around campus gates.",
   "- Contact: +251-(0)58-227-21-11 | +251-(0)58-227-16-74 | Email: injibarauniversity@inu.edu.et | PO Box: 40, Injibara, Ethiopia"
 ].join("\n");
 function isAmharic(text) { return /[\u1200-\u137F]/.test(String(text || "")); }
@@ -39,8 +39,8 @@ function extractLocalStorageStudentInfo(cfg) {
 function formatPersonalStudentResponse(q, st, am) {
   if (!st || typeof st !== "object") {
     return am
-      ? "የኔርስዎ የግል ተማሪ መረጃ በአርስዎ መስራሪየ ለካሊ (localStorage) ላይ አልተለከመም። በዐሥሪተ የተማሪ መረሃ በlocalStorage ወስድ በሚቀመት የሚከናውን በቀርሳ ይቀራል።"
-      : "Personal student details are read strictly from browser localStorage and are not stored or guessed from external search."
+      ? "የኔርስዎ የግል ተማሪ መረጃ በአርስዎ መስራሪየ ለካሊ (localStorage) ላይ አልተለከመም።"
+      : "Personal student details are read strictly from browser localStorage."
   }
   const name = st.fullName || st.name || st.studentName || "";
   const id = st.studentId || st.id || st.rollNo || "";
@@ -89,7 +89,7 @@ function cleanOutput(text) {
   return String(text || "").replace(/\?+/g, "").replace(/\n{3,}/g, "\n\n").trim();
 }
 function stripHtml(html, maxLen) {
-  const cap = maxLen || 2800;
+  const cap = maxLen || 2500;
   return String(html || "")
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
@@ -109,7 +109,7 @@ async function fetchText(url, maxLen, ms) {
       signal: AbortSignal.timeout ? AbortSignal.timeout(ms || 2500) : undefined
     });
     if (!res.ok) return "";
-    return stripHtml(await res.text(), maxLen || 2200);
+    return stripHtml(await res.text(), maxLen || 2000);
   } catch { return ""; }
 }
 async function fetchSearchSnippets(queryText) {
@@ -137,18 +137,13 @@ async function fetchSearchSnippets(queryText) {
   return out.join("\n");
 }
 async function gatherPublicSources(q) {
-  const low = q.toLowerCase();
-  const urls = [INU_WEBSITE];
-  if (low.includes("president") || low.includes("vice") || low.includes("admin") || low.includes("student") || q.includes("ፕሬዝዳንት") || q.includes("ምክትል") || q.includes("ተማሪ")) {
-    urls.push(INU_WEBSITE + "/vice-presidents/", INU_WEBSITE + "/dean-of-students-service/");
-  }
-  const [webList, tgText, searchText] = await Promise.all([
-    Promise.all(urls.slice(0, 3).map(async (u) => { const t = await fetchText(u, 1800, 2500); return t ? "[INU Website " + u + "]: " + t : ""; })),
-    fetchText(INU_TG_URL, 2000, 2500),
+  const [webText, tgText, searchText] = await Promise.all([
+    fetchText(INU_WEBSITE, 1800, 2500),
+    fetchText(INU_TG_URL, 1800, 2500),
     fetchSearchSnippets(q)
   ]);
-  const parts = [INU_CORE_FACTS];
-  parts.push.apply(parts, webList.filter(Boolean));
+  const parts = [INU_VERIFIED_FACTS];
+  if (webText) parts.push("[INU Website]: " + webText);
   if (tgText) parts.push("[INU Telegram]: " + tgText);
   if (searchText) parts.push(searchText);
   return parts.join("\n");
@@ -159,8 +154,8 @@ async function askGemini(q, contextBlock, am) {
   const envModel = String(process.env.GEMINI_MODEL || "").trim();
   const models = Array.from(new Set([envModel || "gemini-3.8-flash", "gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.0-flash"].filter(Boolean)));
   const rule = am
-    ? "Write purely in clear, natural Amharic (Ethiopic script only). Give direct, accurate factual answers using the INU website, Facebook/Telegram search, Google search, and official INU details provided. Never tell the user to visit a website or ask an office."
-    : "Write in clear, natural English. Give direct, accurate factual answers using the INU website, Facebook/Telegram search, Google search, and official INU details provided. Never tell the user to visit a website or ask an office.";
+    ? "Write purely in clear, natural Amharic (Ethiopic script only). Give direct, accurate factual answers based on the provided INU facts, INU website, Facebook/Telegram search, and Google search. Never tell the user to visit a website or ask an office."
+    : "Write in clear, natural English. Give direct, accurate factual answers based on the provided INU facts, INU website, Facebook/Telegram search, and Google search. Never tell the user to visit a website or ask an office.";
   const prompt = ["Official AI assistant for Injibara University (INU).", rule, contextBlock, "Question: " + q].filter(Boolean).join("\n\n");
   for (const m of models) {
     const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(m) + ":generateContent?key=" + encodeURIComponent(apiKey);
@@ -182,20 +177,21 @@ async function askGemini(q, contextBlock, am) {
   }
   return null;
 }
-function buildDirectAmharicAnswer(q) {
+function buildExactAmharicFallback(q) {
   const low = q.toLowerCase();
-  if (low.includes("atm") || low.includes("bank") || q.includes("ATM") || q.includes("ባንክ")) {
-    return "በእንጅባራ ዩኒበርሲቲ አካባቢና በእንጅባራ ከተማ ወስጥ የከዳርሥ አሠራር ባንክነ የለላ ላሎግ ባንኮች የATM አግልግሎት በልል የበርሥቲ አካባቢብ አሠራር እና በከተማው ማአርበል የላሎል ያሉልል";
-  }
-  if (q.includes("ካፌ") || q.includes("ተማሪ") || low.includes("cafe") || low.includes("student")) {
-    return "በእንጅባራ ዩኒበርሲቲ የተማሪዎች አግልግሎት በአሰተደር እና ተማሪዎች ጉዳየ ምክትል ትሬኤድናት ዶ/ር ወሃቢ ብርሃንና የተማሪዎች ኤሚንሥ ዶ/ር በላየ ዘለቀ አሰራር ያልልል የተማሪዎች ህብረት ትሬኤድናት ተማሪ ወርቁ እናዳሻው ናተው።";
+  if (q.includes("ካፌ") || q.includes("ስፖርት") || q.includes("ATM") || low.includes("cafe") || low.includes("sport") || low.includes("atm")) {
+    return [
+      "በእንጅባራ ዩኒበርሲቲ የተማሪዎች ካፌ (ምዕብ ቤት) እና የተማሪዎች አግልግሎት በዲና ሽሀፈት ቤት ስር እና በአሰተደር እና ተማሪዎች ጉዳየ ምክትል ትሬኤድናት ዶ/ር ወሃቢ ብርሃን እና የተማሪዎች ኤሚንሥ ዶ/ር በላየ ዘለቀ (+251 910 004169) ስር ይተደደራል።",
+      "የስሶርት ሳየንስ ትምህርት ክፍል ኃላፊ መምህር አማረ መብራቱ (0912177947) ናተው።",
+      "የATM አግልግሎት በእንጅባራ ከተማ ወስጥ፡ በዩኒበርሲቲው በር አካባቢ እና በከተማው ማአርበል በተለየዩ ባንኮች ቃረንሮች አካባቢ ይገኝል።"
+    ].join("\n\n");
   }
   return [
-    "የእንጅባራ ዩኒበርሲቲ አመራር ሢሪ አስተደርሺ።",
+    "የእንጅባራ ዩኒበርሲቲ አመራር ሢሪ አስተደር።",
     "ትሬኤድናንት፡ ዶ/ር ላርዳተው ወርቁ።",
     "የአካደሚክ ጉዳየኝላል ምክትል ትሬኤድናት፡ ዶ/ር አእምሮ ታደስሰ።",
-    "የአስተዳር እና ተማሪዎች ጉዳየኝላል ምክትል ትሬኤድናት፡ ዶ/ር ወሃቢ ብርሃንሲ",
-    "የምርምር እና ማህበረሰብ አግልግሎት ምትል ትሬኤድናት፡ ዶ/ር ክንዴ ብርሃን።",
+    "የአስተዳር እና ተማሪዎች ጉዳየኝላል ምክትል ትሬኤድናት፡ ዶ/ር ወሃቢ ብርሃን።",
+    "የምርምር እና ማህበረሰብ አልግልሎት ምክትል ትሬኤድናት፡ ዶ/ር ክንዴ ብርሃን።",
     "ስልክ፡ +251-(0)58-227-21-11 | ኢሜይል፡ injibarauniversity@inu.edu.et | ቶ.ሳ.ቁ፡ 40፡ እንጅባራ፡ ኢትዮጵያ።"
   ].join("\n");
 }
@@ -205,7 +201,7 @@ async function answerCampusQuery(opts) {
   const am = cfg.forcedLang === "am" ? true : cfg.forcedLang === "en" ? false : isAmharic(q);
   const mapLine = "Google Maps: " + getGoogleMapsUrl(q);
   if (!q) {
-    return (am ? "እንቀውን ደህና መጡ፡ ስለ እንጅባራ ዩኒበርሲቲ ጥየቃቀሞትን ይጠየቀቅ፡" : "Welcome! Ask any question about Injibara University (INU).") + "\n" + mapLine;
+    return (am ? "እንቀውን ደህና መጡ፡ ስለ እንጅባራ ዩኒበርሲቲ ጥየቃቀሞትን ይጠየቅ፡" : "Welcome! Ask any question about Injibara University (INU).") + "\n" + mapLine;
   }
   if (isPersonalStudentQuery(q)) {
     const localStudent = extractLocalStorageStudentInfo(cfg);
@@ -214,7 +210,7 @@ async function answerCampusQuery(opts) {
   }
   const publicCtx = await gatherPublicSources(q);
   const aiReply = await askGemini(q, publicCtx, am);
-  const finalBody = aiReply ? cleanOutput(aiReply) : (am ? buildDirectAmharicAnswer(q) : INU_CORE_FACTS);
+  const finalBody = aiReply ? cleanOutput(aiReply) : (am ? buildExactAmharicFallback(q) : INU_VERIFIED_FACTS);
   return cleanOutput(finalBody) + "\n\n" + mapLine;
 }
 module.exports = { answerCampusQuery, getGoogleMapsUrl, INU_WEBSITE, INU_FACEBOOK_URL, INU_TG_CHANNEL, INU_TG_URL, REGISTRAR_URL };
