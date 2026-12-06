@@ -6,6 +6,15 @@ const INU_TG_CHANNEL = String(process.env.INU_TG_CHANNEL || "injiuniversity")
 const INU_FACEBOOK_URL = String(process.env.INU_FACEBOOK_URL || "https://web.facebook.com/Injiuni/?_rdc=1&_rdr#").trim();
 const REGISTRAR_URL = String(process.env.INU_REGISTRAR_URL || "http://172.16.2.3").replace(/\/+$/, "");
 
+const INU_VERIFIED_LEADERSHIP = [
+  "Injibara University (INU) Student Union & Student Leadership Reference:",
+  "- Student Union President (?????? ???? ??????): ??? ??? ????? (Student Worku Endashaw)",
+  "- Student Union Vice President (???? ??????): ??? ????? ????? (Student Ermias Belayneh)",
+  "- Student Union Secretary (???): ??? ?????? ?? (Student Adisalem Molla)",
+  "- Female Students' President (??? ????? ??????): ??? ?????? ?? (Student Yeshiemebet Bezu)",
+  "- Note: Injibara University does not have a separate position titled 'Male Students President'; overall student representation is led by the Student Union President (??? ??? ?????) alongside the executive committee and the Female Students' President (??? ?????? ??).",
+].join("\n");
+
 function isAmharic(text) {
   return /[\u1200-\u137F]/.test(String(text || ""));
 }
@@ -291,7 +300,7 @@ async function answerCampusQuery({ pool = null, prompt = "", student = null, for
     fetchLiveWebSnippets(q),
   ]);
 
-  const contextBlock = [dbCtx, searchCtx, webCtx, tgCtx].filter(Boolean).join("\n\n");
+  const contextBlock = [dbCtx, INU_VERIFIED_LEADERSHIP, searchCtx, webCtx, tgCtx].filter(Boolean).join("\n\n");
   const aiReply = await askGeminiWithLiveSearch(q, contextBlock, am);
 
   if (aiReply) {
