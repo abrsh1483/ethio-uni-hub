@@ -284,18 +284,15 @@ async function searchLiveSources(queryText) {
 
 async function askGoogleGemini(q, contextBlock, am) {
   const apiKey = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
-  if (!apiKey) {
-    return { text: null, reason: "GEMINI_API_KEY is missing in environment variables." };
-  }
+  if (!apiKey) return null;
 
   const envModel = String(process.env.GEMINI_MODEL || "").trim();
   const models = Array.from(
     new Set(
       [
-        envModel || "gemini-3.8-flash",
+        envModel && envModel !== "gemini-2.0-flash" ? envModel : "gemini-3.8-flash",
         "gemini-3.8-flash",
-        "gemini-2.5-flash",
-        "gemini-2.0-flash"
+        "gemini-2.5-flash"
       ].filter(Boolean)
     )
   );
@@ -316,7 +313,6 @@ async function askGoogleGemini(q, contextBlock, am) {
 
   const bodyObj = { contents: [{ role: "user", parts: [{ text: prompt }] }] };
   const versions = ["v1beta", "v1"];
-  let lastReason = "Gemini API did not return text.";
 
   for (const ver of versions) {
     for (const modelName of models) {
@@ -341,11 +337,7 @@ async function askGoogleGemini(q, contextBlock, am) {
           },
           9000
         );
-        if (!res.ok) {
-          const errTxt = await res.text().catch(() => "");
-          lastReason = "HTTP " + res.status + " (" + ver + "/" + modelName + "): " + errTxt.slice(0, 140);
-          continue;
-        }
+        if (!res.ok) continue;
         const data = await res.json().catch(() => null);
         const parts =
           data &&
@@ -357,18 +349,16 @@ async function askGoogleGemini(q, contextBlock, am) {
           ? parts.map((p) => (p && p.text) || "").join("").trim()
           : "";
         if (text && text.length > 10) {
-          return { text, reason: null };
+          return text;
         }
-      } catch (err) {
-        lastReason = (err && err.message) ? err.message : String(err);
-      }
+      } catch {}
     }
   }
 
-  return { text: null, reason: lastReason };
+  return null;
 }
 
-function buildQueryMatchedFallback(q, sources, siteText, tgText, geminiReason, am) {
+function buildCleanLiveFallback(q, sources, siteText, tgText, am) {
   const matchedTg = extractMatchingChunks(tgText, q);
   const matchedSite = extractMatchingChunks(siteText, q);
   const items = []
@@ -379,22 +369,16 @@ function buildQueryMatchedFallback(q, sources, siteText, tgText, geminiReason, a
     .filter(Boolean);
 
   const unique = Array.from(new Set(items)).slice(0, 4);
-  const note = am
-    ? "????? (Google Gemini API): " + geminiReason
-    : "Note (Google Gemini API): " + geminiReason;
-
   if (unique.length > 0) {
     const title = am
       ? "????? ?? ????? ???? ???? (INU Facebook, Website, Telegram, Search):"
       : "Query-matched live results from INU Facebook, Website, Telegram, and Search:";
-    return title + "\n- " + unique.join("\n- ") + "\n\n" + note;
+    return title + "\n- " + unique.join("\n- ");
   }
 
-  return (am
+  return am
     ? "??? ??? ???? ?INU ???? (Injiuni)? ??-?? (inu.edu.et) ?? ????? ???? ????? ??? ??? ???????"
-    : "No directly matching text was found right now from INU Facebook (Injiuni), Website (inu.edu.et), or Telegram.") +
-    "\n\n" +
-    note;
+    : "No directly matching text was found right now from INU Facebook (Injiuni), Website (inu.edu.et), or Telegram.";
 }
 
 async function answerCampusQuery(opts) {
@@ -434,10 +418,10 @@ async function answerCampusQuery(opts) {
     .filter(Boolean)
     .join("\n");
 
-  const geminiResult = await askGoogleGemini(q, contextBlock, am);
-  const body = geminiResult && geminiResult.text
-    ? geminiResult.text
-    : buildQueryMatchedFallback(q, sources, siteText, tgText, geminiResult.reason, am);
+  const aiReply = await askGoogleGemini(q, contextBlock, am);
+  const body = aiReply
+    ? aiReply
+    : buildCleanLiveFallback(q, sources, siteText, tgText, am);
 
   return cleanOutput(body) + "\n\n" + mapLine;
 }
