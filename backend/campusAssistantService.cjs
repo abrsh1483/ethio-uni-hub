@@ -290,9 +290,9 @@ async function askGoogleGemini(q, contextBlock, am) {
   const models = Array.from(
     new Set(
       [
-        envModel && envModel !== "gemini-2.0-flash" ? envModel : "gemini-3.8-flash",
-        "gemini-3.8-flash",
-        "gemini-2.5-flash"
+        envModel && envModel !== "gemini-2.0-flash" ? envModel : "gemini-2.5-flash",
+        "gemini-2.5-flash",
+        "gemini-1.5-flash"
       ].filter(Boolean)
     )
   );
