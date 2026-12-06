@@ -272,6 +272,104 @@ async function fetchWikipediaSummary(q, am) {
   return "";
 }
 
+
+function getGeminiRuntimeConfig() {
+  const apiKey = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
+  const configuredModel = String(process.env.GEMINI_MODEL || "gemini-3.5-flash").trim();
+  const models = Array.from(
+    new Set(
+      [
+        configuredModel,
+        configuredModel.replace(/^models\//i, ""),
+        "gemini-3.5-flash",
+        "gemini-2.5-flash",
+        "gemini-2.0-flash",
+        "gemini-1.5-flash"
+      ].filter(Boolean)
+    )
+  );
+  return { apiKey, configuredModel, models };
+}
+
+async function askGeminiWithAqOrStandardKey(q, am) {
+  const { apiKey, models } = getGeminiRuntimeConfig();
+  if (!apiKey) return null;
+
+  const systemText = [
+    "You are the campus AI assistant for Injibara University (INU).",
+    "Answer questions directly, accurately, and clearly without any URLs, links, or citations.",
+    am ? "Respond in clear Amharic." : "Respond in clear English."
+  ].join("\n");
+
+  const payload = {
+    system_instruction: { parts: [{ text: systemText }] },
+    contents: [{ role: "user", parts: [{ text: q }] }],
+    generationConfig: { temperature: 0.3, maxOutputTokens: 1500 }
+  };
+
+  const authConfigs = [
+    {
+      urlSuffix: (k) => "?key=" + encodeURIComponent(k),
+      headers: (k) => ({ "Content-Type": "application/json", "x-goog-api-key": k })
+    },
+    {
+      urlSuffix: () => "",
+      headers: (k) => ({ "Content-Type": "application/json", Authorization: "Bearer " + k })
+    },
+    {
+      urlSuffix: () => "",
+      headers: (k) => ({ "Content-Type": "application/json", "x-goog-api-key": k })
+    }
+  ];
+
+  const versions = ["v1beta", "v1"];
+
+  for (const auth of authConfigs) {
+    for (const ver of versions) {
+      for (const model of models) {
+        const cleanModel = model.replace(/^models\//i, "");
+        const endpoint =
+          "https://generativelanguage.googleapis.com/" +
+          ver +
+          "/models/" +
+          encodeURIComponent(cleanModel) +
+          ":generateContent" +
+          auth.urlSuffix(apiKey);
+
+        try {
+          const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+          const timer = controller ? setTimeout(() => controller.abort(), 8000) : null;
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers: auth.headers(apiKey),
+            body: JSON.stringify(payload),
+            signal: controller ? controller.signal : undefined
+          }).finally(() => {
+            if (timer) clearTimeout(timer);
+          });
+
+          if (!res.ok) continue;
+          const data = await res.json().catch(() => null);
+          const parts =
+            data &&
+            data.candidates &&
+            data.candidates[0] &&
+            data.candidates[0].content &&
+            data.candidates[0].content.parts;
+          const out = Array.isArray(parts)
+            ? parts.map((p) => (p && p.text) || "").join("").trim()
+            : "";
+          if (out) {
+            return cleanText(out);
+          }
+        } catch {}
+      }
+    }
+  }
+
+  return null;
+}
+
 async function answerCampusQuery(opts) {
   const cfg = opts || {};
   const q = String(cfg.prompt || "").trim();
