@@ -77,8 +77,6 @@ function cleanDirectAnswerText(text) {
         l.includes("????? ????") ||
         l.includes("????? ????") ||
         l.includes("???? ????") ||
-        l.includes("???? ????") ||
-        l.includes("172.16.2.3") ||
         l.toLowerCase().includes("visit the official website") ||
         l.toLowerCase().includes("you can check") ||
         l.toLowerCase().includes("please visit")
@@ -195,31 +193,34 @@ async function askGeminiWithLiveSearch(promptText, contextBlock, am) {
   const envModel = String(process.env.GEMINI_MODEL || "").trim();
   const models = [...new Set(["gemini-2.5-flash", "gemini-2.0-flash", envModel].filter(Boolean))];
 
-  const systemInstruction = am
-    ? "??? ?????? ?????? (Injibara University - INU) ????? AI ??? ??? ???? ???? ???? ???? ?? ????? ??? ??? Google Search tool ????? ? site:facebook.com/Injiuni ? site:inu.edu.et ?? Telegram (@injiuniversity) ????? ???? ?? ?????? ???? ????? ?????? ????? ?? '???? ????? ??????' ??? '?????? ??????' ???? ?????? ?????? ?????? ???? (Student Union) ?????? ?? ?????? ?? ???? ????? ?????? ??-?? ??? ??? ?? ??? ???? ?????"
-    : "You are the official AI assistant for Injibara University (INU). Always give a direct, factual answer in clear English using the Google Search tool across site:facebook.com/Injiuni, site:inu.edu.et, and Telegram (@injiuniversity). When asked about the male students' president or student president, provide the actual Injibara University Student Union President and executive leaders found in INU sources. Never tell the user to visit a website or contact an office.";
+  const langRule = am
+    ? "???? ???? ??? ?? ??????? ???? ?? ??? Google Search ????? ? INU Facebook (Injiuni)? ? INU Website (inu.edu.et) ?? ? Telegram (@injiuniversity) ????? ????? ?????? ?? ??????? ????? ???? ??? ?????? ?????? ?????? ???? (Student Union) ?????? ?? ????? ???? ????? ???? ???? ??-?? ??? ??? ?? ??? ?????"
+    : "Always respond in clear, natural English directly in the chat. Use Google Search across INU Facebook (Injiuni), INU Website (inu.edu.et), and Telegram (@injiuniversity) to extract exact names, leaders, and facts directly. When asked about student union or male/student president, explicitly list the Injibara University Student Union president and executive leaders found. Never tell the user to visit a website or ask an office.";
 
-  const searchPrompt = [
-    systemInstruction,
-    "Official INU Facebook: " + INU_FACEBOOK_URL,
-    "Official INU Website: " + INU_WEBSITE,
-    "Official INU Telegram: https://t.me/" + INU_TG_CHANNEL,
+  const payload = [
+    "You are the official AI assistant for Injibara University (INU).",
+    langRule,
+    "Search across: 1) INU Facebook (" + INU_FACEBOOK_URL + "), 2) INU Website (" + INU_WEBSITE + "), 3) Telegram (@" + INU_TG_CHANNEL + "), 4) Google Search, 5) Gemini.",
     contextBlock,
-    "User Question: " + promptText,
-    "Search Google for Injibara University (????? ??????) Facebook Injiuni and inu.edu.et to find exact names and facts answering: " + promptText,
+    "Question: " + promptText,
   ]
     .filter(Boolean)
     .join("\n\n");
 
   for (const model of models) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    for (const toolCfg of [{ tools: [{ google_search: {} }] }, { tools: [{ googleSearch: {} }] }, {}]) {
+    const toolVariants = [
+      { tools: [{ google_search: {} }] },
+      { tools: [{ googleSearch: {} }] },
+      {},
+    ];
+    for (const toolCfg of toolVariants) {
       try {
         const res = await fetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: searchPrompt }] }],
+            contents: [{ role: "user", parts: [{ text: payload }] }],
             ...toolCfg,
           }),
           signal: AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined,
@@ -228,7 +229,7 @@ async function askGeminiWithLiveSearch(promptText, contextBlock, am) {
         const data = await res.json().catch(() => null);
         const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
         const text = Array.isArray(parts) ? parts.map((p) => (p && p.text) || "").join("").trim() : "";
-        if (text) return text;
+        if (text && text.length > 25) return text;
       } catch {}
     }
   }
@@ -267,8 +268,8 @@ async function answerCampusQuery({ pool = null, prompt = "", student = null, for
   }
 
   return am
-    ? `? "${q}" ????? ??? ????? ?? ???? ?????? ???? ??? ???? ?????\n\n${mapLine}`
-    : `Could not retrieve live search results for "${q}". Please try again shortly.\n\n${mapLine}`;
+    ? `? "${q}" ??? ???? ??????? ???? ????? ?????\n\n${mapLine}`
+    : `Could not retrieve an answer for "${q}". Please try again.\n\n${mapLine}`;
 }
 
 module.exports = {
