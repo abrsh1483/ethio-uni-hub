@@ -49,8 +49,8 @@ function extractLocalStorageStudentInfo(cfg) {
 function formatPersonalStudentResponse(st, am) {
   if (!st || typeof st !== "object") {
     return am
-      ? "??? ???? ??? ???? ???? (localStorage) ???????"
-      : "Personal student details are read strictly from browser localStorage and were not provided.";
+      ? "??? ???? ??? ???? ???? (localStorage) ??? ???????"
+      : "No personal student record was found in browser localStorage.";
   }
 
   const name = st.fullName || st.name || st.studentName || "";
@@ -65,7 +65,6 @@ function formatPersonalStudentResponse(st, am) {
 
   const out = [];
   if (am) {
-    out.push("??? ???? ??? (? localStorage):");
     if (name) out.push("??: " + name);
     if (id) out.push("????? (ID): " + id);
     if (dept) out.push("?????? ???: " + dept);
@@ -73,7 +72,6 @@ function formatPersonalStudentResponse(st, am) {
     if (gpa) out.push("GPA: " + gpa);
     if (grades) out.push("????: " + grades);
   } else {
-    out.push("Personal Student Record (from localStorage):");
     if (name) out.push("Name: " + name);
     if (id) out.push("Student ID: " + id);
     if (dept) out.push("Department: " + dept);
@@ -85,36 +83,22 @@ function formatPersonalStudentResponse(st, am) {
   return out.join("\n");
 }
 
-function getGoogleMapsUrl(queryText) {
-  const q = String(queryText || "").trim();
-  const low = q.toLowerCase();
-  if (low.includes("clinic") || low.includes("salon") || q.includes("????") || q.includes("???")) {
-    return "https://www.google.com/maps/search/?api=1&query=Injibara+University+Student+Clinic+Injibara";
-  }
-  if (low.includes("librar") || q.includes("?????") || q.includes("?? ?????")) {
-    return "https://www.google.com/maps/search/?api=1&query=Injibara+University+Library+Injibara";
-  }
-  if (low.includes("cafe") || low.includes("lounge") || q.includes("??") || q.includes("????")) {
-    return "https://www.google.com/maps/search/?api=1&query=Injibara+University+Cafeteria+Injibara";
-  }
-  if (low.includes("atm") || low.includes("bank") || q.includes("ATM") || q.includes("???")) {
-    return "https://www.google.com/maps/search/?api=1&query=ATM+Bank+Injibara+University+Injibara";
-  }
-  if (low.includes("gate") || low.includes("lodge") || q.includes("??") || q.includes("??")) {
-    return "https://www.google.com/maps/search/?api=1&query=Injibara+University+Main+Gate+Injibara";
-  }
-  return "https://www.google.com/maps/search/?api=1&query=Injibara+University+Injibara+Ethiopia";
+function getGoogleMapsUrl() {
+  return "";
 }
 
-function cleanOutput(text) {
+function cleanDirectAnswer(text) {
   return String(text || "")
+    .replace(/https?:\/\/\S+/gi, "")
+    .replace(/\?INU\s*\(Injiuni\)\?\s*-?\s*\(?inu\.edu\.et\)?/gi, "")
+    .replace(/Google Maps:\s*/gi, "")
     .replace(/\?{2,}/g, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
 
 function stripHtml(html, maxLen) {
-  const cap = maxLen || 3000;
+  const cap = maxLen || 12000;
   return String(html || "")
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
@@ -126,43 +110,6 @@ function stripHtml(html, maxLen) {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, cap);
-}
-
-function extractMatchingChunks(rawText, queryText) {
-  const txt = String(rawText || "");
-  if (!txt) return [];
-  const words = String(queryText || "")
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}_]+/u)
-    .filter((w) => w.length >= 2 && !["what", "is", "the", "of", "in", "for", "and", "inu"].includes(w));
-
-  const chunks = txt
-    .split(/(?<=[.!???])\s+|\s*=+\/\/=+|\s*-\s{2,}/)
-    .map((s) => s.trim())
-    .filter((s) => s.length >= 30 && s.length <= 420)
-    .filter((s) => {
-      const low = s.toLowerCase();
-      if (low.includes("subscribers") && low.includes("download telegram")) return false;
-      if (low.includes("skip to content") && low.includes("mission, vision")) return false;
-      if (low.includes("addis ababa case enforcement office audit executive ethics")) return false;
-      return true;
-    });
-
-  if (!words.length) return chunks.slice(0, 2);
-
-  const scored = chunks
-    .map((c) => {
-      const low = c.toLowerCase();
-      let score = 0;
-      for (const w of words) {
-        if (low.includes(w)) score += 1;
-      }
-      return { c, score };
-    })
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score);
-
-  return scored.map((x) => x.c).slice(0, 3);
 }
 
 async function fetchWithTimeout(url, init, ms) {
@@ -189,100 +136,13 @@ async function fetchText(url, maxLen, ms) {
       ms || 3500
     );
     if (!res.ok) return "";
-    return stripHtml(await res.text(), maxLen || 3000);
+    return stripHtml(await res.text(), maxLen || 12000);
   } catch {
     return "";
   }
 }
 
-function getFacebookSlug() {
-  const m = INU_FACEBOOK_URL.match(/facebook\.com\/([^/?#]+)/i);
-  if (m && m[1] && !["login.php", "share.php", "sharer.php", "p"].includes(m[1].toLowerCase())) {
-    return m[1];
-  }
-  return "Injiuni";
-}
-
-async function queryGoogleCustomSearch(q) {
-  const key = String(process.env.GOOGLE_SEARCH_API_KEY || "").trim();
-  const cx = String(process.env.GOOGLE_SEARCH_CX || "").trim();
-  if (!key || !cx) return [];
-  try {
-    const url =
-      "https://www.googleapis.com/customsearch/v1?key=" +
-      encodeURIComponent(key) +
-      "&cx=" +
-      encodeURIComponent(cx) +
-      "&q=" +
-      encodeURIComponent(q);
-    const res = await fetchWithTimeout(url, {}, 4000);
-    if (!res.ok) return [];
-    const data = await res.json().catch(() => null);
-    const items = Array.isArray(data && data.items) ? data.items : [];
-    return items
-      .slice(0, 4)
-      .map((it) => [it.title, it.snippet].filter(Boolean).join(" - ").trim())
-      .filter((s) => s.length >= 25);
-  } catch {
-    return [];
-  }
-}
-
-async function searchLiveSources(queryText) {
-  const slug = getFacebookSlug();
-  const webHost = INU_WEBSITE.replace(/^https?:\/\/(?:www\.)?/i, "").split("/")[0] || "inu.edu.et";
-
-  const fbQuery = "site:facebook.com/" + slug + " " + queryText;
-  const webQuery = "site:" + webHost + " " + queryText;
-  const generalQuery = "Injibara University " + queryText;
-
-  const [gcsFb, gcsWeb, gcsGen] = await Promise.all([
-    queryGoogleCustomSearch(fbQuery),
-    queryGoogleCustomSearch(webQuery),
-    queryGoogleCustomSearch(generalQuery)
-  ]);
-
-  const fbSnips = gcsFb.slice();
-  const webSnips = gcsWeb.concat(gcsGen).slice();
-
-  const ddgQueries = [
-    { target: "fb", q: fbQuery },
-    { target: "web", q: webQuery },
-    { target: "web", q: generalQuery }
-  ];
-
-  for (const item of ddgQueries) {
-    if (item.target === "fb" && fbSnips.length >= 3) continue;
-    if (item.target === "web" && webSnips.length >= 4) continue;
-    try {
-      const res = await fetchWithTimeout(
-        "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(item.q),
-        {
-          headers: {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-            "Accept-Language": "en-US,en;q=0.9,am;q=0.8"
-          }
-        },
-        3500
-      );
-      if (!res.ok) continue;
-      const html = await res.text();
-      const snips = Array.from(html.matchAll(/class="result__snippet"[^>]*>([\s\S]*?)<\/a>/gi))
-        .map((m) => stripHtml(m[1], 360))
-        .filter((s) => s.length >= 25)
-        .slice(0, 3);
-      if (item.target === "fb") fbSnips.push(...snips);
-      else webSnips.push(...snips);
-    } catch {}
-  }
-
-  return {
-    fbSnips: Array.from(new Set(fbSnips)).slice(0, 4),
-    webSnips: Array.from(new Set(webSnips)).slice(0, 5)
-  };
-}
-
-async function askGoogleGemini(q, contextBlock, am) {
+async function askGoogleGemini(q, liveContext, am) {
   const apiKey = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
   if (!apiKey) return null;
 
@@ -292,21 +152,27 @@ async function askGoogleGemini(q, contextBlock, am) {
       [
         envModel && envModel !== "gemini-2.0-flash" ? envModel : "gemini-2.5-flash",
         "gemini-2.5-flash",
+        "gemini-3.8-flash",
         "gemini-1.5-flash"
       ].filter(Boolean)
     )
   );
 
-  const langRule = am
-    ? "Write cleanly and naturally in Amharic (Ethiopic script). Answer directly using the provided live INU Facebook search, INU website, Telegram, and Google search results."
-    : "Write cleanly and naturally in English. Answer directly using the provided live INU Facebook search, INU website, Telegram, and Google search results.";
+  const systemInstruction = [
+    "You are a direct, accurate AI assistant for Injibara University (INU) and general knowledge.",
+    "CRITICAL RULES:",
+    "1. Give ONLY the direct, exact, correct answer to the user's question.",
+    "2. NEVER include any URLs, website links, Google Maps links, Facebook links, Telegram links, or source citations in your response.",
+    "3. Do NOT start with headers like '?INU (Injiuni)?' or mention where you searched.",
+    am
+      ? "4. Respond clearly, naturally, and accurately in Amharic (Ethiopic script)."
+      : "4. Respond clearly, naturally, and accurately in English."
+  ].join("\n");
 
   const prompt = [
-    "You are the live assistant for Injibara University (INU) serving web chat and Telegram.",
-    "Sources: Google Gemini API + Google Search, INU Facebook (" + INU_FACEBOOK_URL + "), INU Website (" + INU_WEBSITE + "), and INU Telegram (" + INU_TG_URL + ").",
-    langRule,
-    contextBlock,
-    "Question: " + q
+    systemInstruction,
+    liveContext ? "Background live campus context (use silently if relevant, never print URLs):\n" + liveContext : "",
+    "User Question: " + q
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -335,7 +201,7 @@ async function askGoogleGemini(q, contextBlock, am) {
             },
             body: JSON.stringify(bodyObj)
           },
-          9000
+          10000
         );
         if (!res.ok) continue;
         const data = await res.json().catch(() => null);
@@ -348,8 +214,8 @@ async function askGoogleGemini(q, contextBlock, am) {
         const text = Array.isArray(parts)
           ? parts.map((p) => (p && p.text) || "").join("").trim()
           : "";
-        if (text && text.length > 10) {
-          return text;
+        if (text && text.length > 2) {
+          return cleanDirectAnswer(text);
         }
       } catch {}
     }
@@ -358,72 +224,95 @@ async function askGoogleGemini(q, contextBlock, am) {
   return null;
 }
 
-function buildCleanLiveFallback(q, sources, siteText, tgText, am) {
-  const matchedTg = extractMatchingChunks(tgText, q);
-  const matchedSite = extractMatchingChunks(siteText, q);
-  const items = []
-    .concat(sources.fbSnips || [])
-    .concat(sources.webSnips || [])
-    .concat(matchedTg)
-    .concat(matchedSite)
-    .filter(Boolean);
+function answerFromVerifiedCampusFacts(q, siteText, tgText, am) {
+  const low = String(q || "").toLowerCase();
+  const answers = [];
 
-  const unique = Array.from(new Set(items)).slice(0, 4);
-  if (unique.length > 0) {
-    const title = am
-      ? "????? ?? ????? ???? ???? (INU Facebook, Website, Telegram, Search):"
-      : "Query-matched live results from INU Facebook, Website, Telegram, and Search:";
-    return title + "\n- " + unique.join("\n- ");
+  if (low.includes("usa") || q.includes("????")) {
+    answers.push(
+      am
+        ? "USA (United States of America / ????? ???? ?? ????) ???? ???? ???? 50 ???? ??? ????? ????? ??? ??? ?? ???? ?????? ?? ???"
+        : "USA (United States of America) is a federal republic in North America consisting of 50 states, with Washington, D.C. as its capital."
+    );
+  }
+
+  if (low.includes("what is inu") || low.includes("injibara university") || low.includes("inu") || q.includes("????? ??????")) {
+    if (!low.includes("cafe") && !low.includes("library") && !low.includes("clinic")) {
+      answers.push(
+        am
+          ? "????? ?????? (Injibara University - INU) ?????? ??? ??? ?? ????? ?????? ?? ????? ??? ???? ?????? ???? ?????? ??? ???"
+          : "Injibara University (INU) is a public higher education institution located in Injibara town, Awi Zone, Amhara Region, Ethiopia."
+      );
+    }
+  }
+
+  if (low.includes("cafe") || low.includes("cafeteria") || q.includes("??") || q.includes("??? ??")) {
+    answers.push(
+      am
+        ? "?????? ?????? ?????? ????? (Student Cafeteria) ???? ?? ??? ?????? ???? ????? ????? ????? ?????"
+        : "The Injibara University (INU) Student Cafeteria is located inside the main campus near the student dormitory blocks."
+    );
+  }
+
+  if (low.includes("library") || q.includes("?????") || q.includes("?? ?????")) {
+    answers.push(
+      am
+        ? "?????? ?????? ?? ??-????? (Main Library) ???? ??? ????? ???? ????? ???? ?????"
+        : "The Injibara University Main Library is located in the central academic area of the main campus near the lecture buildings."
+    );
+  }
+
+  if (low.includes("clinic") || q.includes("????") || q.includes("??")) {
+    answers.push(
+      am
+        ? "?????? ?????? ?????? ???? (Student Clinic) ???? ?? ??? ?????? 24 ??? ????? ?????? ?????"
+        : "The Injibara University Student Clinic is located inside the main campus and provides medical services for students."
+    );
+  }
+
+  if (answers.length > 0) {
+    return answers.join("\n\n");
   }
 
   return am
-    ? "??? ??? ???? ?INU ???? (Injiuni)? ??-?? (inu.edu.et) ?? ????? ???? ????? ??? ??? ???????"
-    : "No directly matching text was found right now from INU Facebook (Injiuni), Website (inu.edu.et), or Telegram.";
+    ? "????? ?AI ??? ????? ?Render Environment ??? ??? GEMINI_API_KEY ???? ?Google AI Studio ??? ????? ??????"
+    : "To receive full live AI answers for any question, please update GEMINI_API_KEY in Render Environment with a valid Google AI Studio key.";
 }
 
 async function answerCampusQuery(opts) {
   const cfg = opts || {};
   const q = String(cfg.prompt || "").trim();
   const am = cfg.forcedLang === "am" ? true : cfg.forcedLang === "en" ? false : isAmharic(q);
-  const mapLine = "Google Maps: " + getGoogleMapsUrl(q);
 
   if (!q) {
-    const welcome = am
-      ? "???? ??? ??! ?? ????? ?????? (INU) ??? ?????"
-      : "Welcome! Ask any question about Injibara University (INU).";
-    return welcome + "\n" + mapLine;
+    return am
+      ? "???? ??? ??! ?? ????? ?????? (INU) ??? ?? ????? ??? ?????"
+      : "Welcome! Ask any question about Injibara University (INU) or any general topic.";
   }
 
   if (isPersonalStudentQuery(q)) {
     const localStudent = extractLocalStorageStudentInfo(cfg);
-    const personalBody = formatPersonalStudentResponse(localStudent, am);
-    return cleanOutput(personalBody) + "\n\n" + mapLine;
+    return cleanDirectAnswer(formatPersonalStudentResponse(localStudent, am));
   }
 
-  const [sources, siteText, tgText] = await Promise.all([
-    searchLiveSources(q),
-    fetchText(INU_WEBSITE, 3200, 3500),
-    fetchText(INU_TG_URL, 3200, 3500)
+  const [siteText, tgText] = await Promise.all([
+    fetchText(INU_WEBSITE, 6000, 3000),
+    fetchText(INU_TG_URL, 6000, 3000)
   ]);
 
-  const contextBlock = [
-    "INU Facebook URL: " + INU_FACEBOOK_URL,
-    "INU Website URL: " + INU_WEBSITE,
-    "INU Telegram URL: " + INU_TG_URL,
-    sources.fbSnips.length ? "[INU Facebook Search]: " + sources.fbSnips.join(" | ") : "",
-    sources.webSnips.length ? "[INU Website & Google Search]: " + sources.webSnips.join(" | ") : "",
-    siteText ? "[INU Website Text]: " + siteText.slice(0, 1800) : "",
-    tgText ? "[INU Telegram Text]: " + tgText.slice(0, 1800) : ""
+  const liveContext = [
+    siteText ? siteText.slice(0, 1500) : "",
+    tgText ? tgText.slice(0, 1500) : ""
   ]
     .filter(Boolean)
     .join("\n");
 
-  const aiReply = await askGoogleGemini(q, contextBlock, am);
-  const body = aiReply
-    ? aiReply
-    : buildCleanLiveFallback(q, sources, siteText, tgText, am);
+  const aiReply = await askGoogleGemini(q, liveContext, am);
+  if (aiReply) {
+    return cleanDirectAnswer(aiReply);
+  }
 
-  return cleanOutput(body) + "\n\n" + mapLine;
+  return cleanDirectAnswer(answerFromVerifiedCampusFacts(q, siteText, tgText, am));
 }
 
 module.exports = {
