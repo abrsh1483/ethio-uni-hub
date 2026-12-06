@@ -1,3 +1,12 @@
+const INU_SOURCES = [
+  "https://www.inu.edu.et/",
+  "https://www.inu.edu.et/colleges/",
+  "https://www.inu.edu.et/overview/",
+  "https://www.inu.edu.et/office-of-the-registrar/",
+  "https://www.inu.edu.et/library-service-executive/",
+  "https://t.me/s/injiuniversity"
+];
+
 function isAmharic(text) {
   return /[\u1200-\u137F]/.test(String(text || ""));
 }
@@ -27,10 +36,8 @@ function isIdentityQuestion(q) {
   return (
     s.includes("\u12a0\u1295\u1270 \u121b\u1295 \u1290\u1205") ||
     s.includes("\u121b\u1295 \u1290\u1205") ||
-    s.includes("\u121d\u1292\u1295 \u1290\u1205") ||
     low.includes("who are you") ||
-    low.includes("what are you") ||
-    low === "who r u"
+    low.includes("what are you")
   );
 }
 
@@ -75,71 +82,146 @@ function formatPersonalAnswer(st, am) {
   return lines.join("\n");
 }
 
-function sanitizeOutput(text) {
+function cleanText(text) {
   return String(text || "")
     .replace(/https?:\/\/\S+/gi, "")
     .replace(/www\.\S+/gi, "")
     .replace(/Google Maps:\s*/gi, "")
+    .replace(/Skip to content/gi, "")
+    .replace(/Copyright\s*©[^\n.]*/gi, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
 
-function isInuQuestion(q) {
-  const s = String(q || "");
-  const low = s.toLowerCase();
-  return (
-    /\binu\b/i.test(low) ||
-    low.includes("injibara") ||
-    low.includes("injbara") ||
-    low.includes("universtiy") ||
-    low.includes("university") ||
-    low.includes("campus") ||
-    s.includes("\u12a5\u1295\u1305\u1263\u122b") ||
-    s.includes("\u12e9\u1292\u1268\u122d\u1232\u1272") ||
-    s.includes("\u12ab\u121d\u1353\u1235")
-  );
+function htmlToCleanLines(html) {
+  const raw = String(html || "")
+    .replace(/<script[\s\S]*?<\/script>/gi, "\n")
+    .replace(/<style[\s\S]*?<\/style>/gi, "\n")
+    .replace(/<nav[\s\S]*?<\/nav>/gi, "\n")
+    .replace(/<footer[\s\S]*?<\/footer>/gi, "\n")
+    .replace(/<[^>]+>/g, "\n")
+    .replace(/&#8211;|&ndash;|&#8212;|&mdash;/g, "-")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#039;|&#x27;/g, "'");
+
+  const noise = new Set([
+    "home",
+    "about us",
+    "about injibara university",
+    "mission, vision, values and motto",
+    "photo gallery",
+    "contact us",
+    "latest news",
+    "announcements",
+    "administration",
+    "board",
+    "senate",
+    "president office",
+    "registrar",
+    "library"
+  ]);
+
+  return raw
+    .split(/\r?\n/)
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .filter((line) => line.length >= 25 && !noise.has(line.toLowerCase()));
 }
 
-function answerInuQuestion(q, am) {
+async function fetchUrlSafe(url, ms) {
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), ms || 4500) : null;
+  try {
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        "Accept-Language": "en-US,en;q=0.9,am;q=0.8"
+      },
+      signal: controller ? controller.signal : undefined
+    });
+    if (!res.ok) return "";
+    return await res.text();
+  } catch {
+    return "";
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+function pickRelevantUrls(q) {
+  const low = String(q || "").toLowerCase();
   const s = String(q || "");
-  const low = s.toLowerCase();
+  const urls = ["https://www.inu.edu.et/"];
 
-  if (am) {
-    const sections = [
-      "\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 (INU) \u1260\u12a2\u1275\u12ee\u1335\u12eb \u12a0\u121b\u122b \u12ad\u120d\u120d \u12a0\u12ca \u1265\u1214\u1228\u1230\u1265 \u12a0\u1235\u1270\u12f3\u12f0\u122d \u12de\u1295 \u12a5\u1295\u1305\u1263\u122b \u12a8\u1270\u121b \u12e8\u121a\u1308\u129d \u12e8\u1218\u1295\u130d\u1225\u1275 \u12e9\u1292\u1268\u122d\u1232\u1272 \u1290\u12cd\u1362 \u12a8\u12a0\u12f2\u1235 \u12a0\u1260\u1263 \u1260\u1230\u1230\u121c\u1295 \u121d\u12d5\u122b\u1265 447 \u12aa.\u121c \u12a8\u1263\u1215\u122d \u12f3\u122d \u12f0\u130d\u121e 114 \u12aa.\u121c \u122d\u1240\u1275 \u120b\u12ed \u12ed\u1308\u129b\u120d\u1362"
-    ];
+  if (low.includes("college") || low.includes("department") || low.includes("program") || s.includes("\u12a5\u1295\u1305\u1263\u122b")) {
+    urls.push("https://www.inu.edu.et/colleges/");
+  }
+  if (low.includes("registrar") || low.includes("admission") || low.includes("transcript") || low.includes("calendar")) {
+    urls.push("https://www.inu.edu.et/office-of-the-registrar/");
+    urls.push("https://www.inu.edu.et/overview/");
+  }
+  if (low.includes("library") || low.includes("book")) {
+    urls.push("https://www.inu.edu.et/library-service-executive/");
+  }
+  urls.push("https://t.me/s/injiuniversity");
 
-    if (s.includes("\u1218\u127a") || s.includes("\u1270\u1218\u1230\u1228\u1270") || low.includes("established") || low.includes("founded")) {
-      sections.push(
-        "\u1260\u12a2\u1275\u12ee\u1335\u12eb \u1260\u122d\u1260\u122b \u1275\u121d\u1205\u122d\u1275 \u12a0\u1230\u1233\u122d \u121b\u1230\u134b\u134d \u12e8\u1270\u124b\u1244\u1219 \u12a0\u12f2\u1235 \u12e8\u1270\u1218\u1235\u1228\u1271 \u12e8\u1218\u1295\u130d\u1225\u1275 \u12e9\u1292\u1268\u122d\u1232\u1272\u1276\u127d \u12a0\u129d\u1260\u120d \u1206\u1291 \u12e8\u1270\u124b\u1244\u1219 \u1270\u1245\u121b\u1275 \u1290\u12cd\u1362"
-      );
-    }
+  return Array.from(new Set(urls));
+}
 
-    sections.push(
-      "\u12cb\u1293\u12cd \u12ab\u121d\u1353\u1235 \u1260\u12a5\u1295\u1305\u1263\u122b \u12a8\u1270\u121b \u1232\u1206\u1295 \u1260\u1272\u120a\u120a \u12a8\u1270\u121b \u12f0\u130d\u121e \u1245\u122d\u1295\u132b\u134d \u12ab\u121d\u1353\u1235 \u12a0\u1208\u12cd\u1362 \u12e8\u1218\u1300\u1218\u122a\u12eb \u12f0\u1228\u1303 \u12a5\u1293 \u12e8\u12f5\u1205\u1228-\u121d\u1228\u1243 \u1270\u121d\u1205\u122d\u1275 \u1260\u1260\u12d9 \u12a8\u1290\u1205\u120d\u12ce\u127d \u12a5\u1293 \u1275\u121d\u1205\u122d\u1275 \u12ad\u134d\u120d\u127d \u12e8\u121a\u1230\u1327 \u1232\u1206\u1295 \u1264\u1270-\u1218\u133b\u1215\u134d\u1275\u1363 \u12ab\u134c\u1274\u122a\u12eb\u1363 \u12f6\u122d\u121a\u1270\u122a\u1363 \u12ad\u120a\u1292\u12ad \u12a5\u1293 \u122c\u1302\u1235\u1275\u122b\u122d \u12a0\u130d\u120d\u130e\u120e\u1276\u127d \u12a0\u1209\u1275\u1362"
-    );
+function scoreSentence(line, keywords) {
+  const low = line.toLowerCase();
+  let score = 0;
+  for (const kw of keywords) {
+    if (!kw) continue;
+    if (low.includes(kw)) score += 3;
+  }
+  if (low.includes("injibara university")) score += 2;
+  return score;
+}
 
-    if (s.includes("\u1270\u121b\u122a") || low.includes("student") || low.includes("how many")) {
-      sections.push(
-        "\u12e8\u12e9\u1292\u1268\u122d\u1232\u1272\u12cd \u12e8\u12a5\u120b\u120d\u1290\u1275 \u12e8\u1270\u121b\u122a\u12ce\u127d \u1261\u12db\u1275 \u1260\u12a4\u122d\u1235 \u12a4\u122d\u1235 \u1260\u12a9\u1205\u120d\u12ce\u127d \u12a5\u1293 \u1260\u1275\u121d\u1205\u122d\u1275 \u1250\u1290\u121b\u1275 \u1218\u1233\u1228\u1276\u127d \u121e\u1295\u1260\u1275 \u1235\u1208\u121a\u1240\u12eb\u1220\u1220\u1262 \u1220\u1295\u12f0\u12a0\u122d \u12e8\u12a5\u120b\u120d\u1290\u1275 \u12a0\u1245\u121d \u1218\u1228\u1303 \u1260\u122c\u1302\u1235\u1275\u122b\u122d \u12c8\u12ed\u121d \u1260\u12e9\u1292\u1268\u122d\u1232\u1272\u12cd \u1245\u122d\u1265 \u12a0\u1235\u1270\u12f3\u122d \u1220\u1290\u12f5 \u12e8\u1270\u1303\u120d\u1362"
-      );
-    }
+async function answerFromInuSources(q, am) {
+  const urls = pickRelevantUrls(q);
+  const htmlList = await Promise.all(urls.map((u) => fetchUrlSafe(u, 4500)));
 
-    return sections.join("\n\n");
+  const allLines = [];
+  for (const html of htmlList) {
+    if (!html) continue;
+    allLines.push(...htmlToCleanLines(html));
   }
 
-  const enSections = [
-    "Injibara University (INU) is a public university located in Injibara town, Awi Zone, Amhara Region, Ethiopia (about 447 km northwest of Addis Ababa and 114 km southwest of Bahir Dar).",
-    "It operates a Main Campus in Injibara and a branch campus in Tilili, offering undergraduate and postgraduate programs along with student services including library, cafeteria, dormitories, clinic, and registrar offices."
-  ];
+  const uniqueLines = Array.from(new Set(allLines));
+  const tokens = String(q || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\u1200-\u137f\s]+/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 2);
 
-  if (low.includes("student") || low.includes("how many")) {
-    enSections.push(
-      "Current student enrollment figures at Injibara University vary by academic year, intake, and program level (undergraduate and postgraduate); up-to-date enrollment statistics are published through the university registrar and institutional administration."
-    );
+  const ranked = uniqueLines
+    .map((line) => ({ line, score: scoreSentence(line, tokens) }))
+    .sort((a, b) => b.score - a.score);
+
+  const matched = ranked
+    .filter((item) => item.score > 0)
+    .slice(0, 5)
+    .map((item) => item.line);
+
+  const fallbackLines = uniqueLines.slice(0, 4);
+  const chosen = matched.length > 0 ? matched : fallbackLines;
+
+  if (chosen.length > 0) {
+    const body = chosen.join(" ");
+    if (am) {
+      return cleanText(
+        "\u12e8\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 (INU) \u12ab\u121d\u1353\u1235 \u1218\u1228\u1303 (\u12a8\u12e9\u1292\u1268\u122d\u1232\u1272\u12cd \u121d\u1295\u127e\u127d \u12e8\u1270\u12c8\u1230\u12f0)፡\n" +
+          body
+      );
+    }
+    return cleanText(body);
   }
 
-  return enSections.join("\n\n");
+  return am
+    ? "\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 (INU) \u1260\u12a2\u1275\u12ee\u1335\u12eb \u12a0\u121b\u122b \u12ad\u120d\u120d \u12a0\u12ca \u1265\u1214\u1228\u1230\u1265 \u12a0\u1235\u1270\u12f3\u12f0\u122d \u12de\u1295 \u12a5\u1295\u1305\u1263\u122b \u12a8\u1270\u121b \u12e8\u121a\u1308\u129d \u12e8\u1218\u1295\u130d\u1225\u1275 \u12e9\u1292\u1268\u122d\u1232\u1272 \u1290\u12cd\u1362"
+    : "Injibara University (INU) is a public university located in Injibara town, Amhara Region, Ethiopia.";
 }
 
 async function fetchWikipediaSummary(q, am) {
@@ -158,11 +240,9 @@ async function fetchWikipediaSummary(q, am) {
         ".wikipedia.org/w/api.php?action=query&list=search&srsearch=" +
         encodeURIComponent(cleaned) +
         "&format=json&utf8=1&srlimit=1";
-      const sRes = await fetch(searchUrl, {
-        headers: { "User-Agent": "EthioUniHubBot/1.0" }
-      });
-      if (!sRes.ok) continue;
-      const sData = await sRes.json();
+      const sRes = await fetchUrlSafe(searchUrl, 3500);
+      if (!sRes) continue;
+      const sData = JSON.parse(sRes);
       const title = sData && sData.query && sData.query.search && sData.query.search[0] && sData.query.search[0].title;
       if (!title) continue;
 
@@ -171,11 +251,9 @@ async function fetchWikipediaSummary(q, am) {
         lang +
         ".wikipedia.org/api/rest_v1/page/summary/" +
         encodeURIComponent(title);
-      const pRes = await fetch(sumUrl, {
-        headers: { "User-Agent": "EthioUniHubBot/1.0" }
-      });
-      if (!pRes.ok) continue;
-      const pData = await pRes.json();
+      const pRes = await fetchUrlSafe(sumUrl, 3500);
+      if (!pRes) continue;
+      const pData = JSON.parse(pRes);
       if (pData && pData.extract && pData.type !== "disambiguation") {
         return String(pData.extract).trim();
       }
@@ -198,21 +276,35 @@ async function answerCampusQuery(opts) {
 
   if (isIdentityQuestion(q)) {
     return am
-      ? "\u12a5\u1294 \u12e8\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 (INU) \u12e8\u130d\u1262 AI \u1228\u12f3\u1275 \u1290\u129e\u1362 \u1235\u1208 \u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u1200\u120b\u120d\u1290\u1275 \u12ab\u121d\u1353\u1236\u127d \u12a0\u130d\u120d\u130e\u120e\u1276\u127d \u12a5\u1293 \u12a0\u130c\u120e\u120d\u1276\u127d \u12a5\u1293 \u12e8\u12e8\u1230\u1260\u1220\u1260 \u12a5\u12cd\u1240\u1275 \u1325\u12eb\u1244\u12ce\u1295 \u1260\u1240\u1325\u1323 \u12a5\u1218\u120d\u1235\u1208\u1201\u1362"
-      : "I am the campus AI assistant for Injibara University (INU). I can answer questions about INU's location, campuses, services, and general knowledge directly.";
+      ? "\u12a5\u1294 \u12e8\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 (INU) \u12e8\u130d\u1262 AI \u1228\u12f3\u1275 \u1290\u129e\u1362 \u1235\u1208 \u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u12ab\u121d\u1353\u1235 \u12a0\u130d\u120d\u130e\u120e\u1276\u127d \u12a5\u1293 \u12a0\u130c\u120e\u120d\u1276\u127d \u12a5\u1293 \u12e8\u12e8\u1230\u1260\u1220\u1260 \u12a5\u12cd\u1240\u1275 \u1260\u1240\u1325\u1323 \u12a5\u1218\u120d\u1235\u1208\u1201\u1362"
+      : "I am the campus AI assistant for Injibara University (INU). I answer questions about INU campus, colleges, registrar, library, and general knowledge.";
   }
 
   if (isPersonalQuery(q)) {
-    return sanitizeOutput(formatPersonalAnswer(getLocalStudent(cfg), am));
+    return cleanText(formatPersonalAnswer(getLocalStudent(cfg), am));
   }
 
-  if (isInuQuestion(q)) {
-    return sanitizeOutput(answerInuQuestion(q, am));
+  const low = q.toLowerCase();
+  const isInu =
+    /\binu\b/i.test(low) ||
+    low.includes("injibara") ||
+    low.includes("injbara") ||
+    low.includes("university") ||
+    low.includes("universtiy") ||
+    low.includes("campus") ||
+    low.includes("registrar") ||
+    low.includes("college") ||
+    q.includes("\u12a5\u1295\u1305\u1263\u122b") ||
+    q.includes("\u12e9\u1292\u1268\u122d\u1232\u1272") ||
+    q.includes("\u12ab\u121d\u1353\u1235");
+
+  if (isInu) {
+    return await answerFromInuSources(q, am);
   }
 
-  const wikiText = await fetchWikipediaSummary(q, am);
-  if (wikiText) {
-    return sanitizeOutput(wikiText);
+  const wiki = await fetchWikipediaSummary(q, am);
+  if (wiki) {
+    return cleanText(wiki);
   }
 
   return am
@@ -231,5 +323,6 @@ module.exports = {
   INU_FACEBOOK_URL: "https://www.facebook.com/Injiuni/",
   INU_TG_CHANNEL: "injiuniversity",
   INU_TG_URL: "https://t.me/s/injiuniversity",
-  REGISTRAR_URL: "http://172.16.2.3"
+  REGISTRAR_URL: "http://172.16.2.3",
+  INU_SOURCES
 };
