@@ -54,8 +54,8 @@ function formatPersonalStudentResponse(st, am) {
   const name = st.fullName || st.name || st.studentName || "";
   const id = st.studentId || st.id || st.rollNo || "";
   const dept = st.department || st.dept || "";
-  const year = st.year ? (am ? "Year " + st.year : "Year " + st.year) : "";
-  const sem = st.semester ? (am ? "Sem " + st.semester : "Sem " + st.semester) : "";
+  const year = st.year ? "Year " + st.year : "";
+  const sem = st.semester ? "Sem " + st.semester : "";
   const gpa = st.gpa || st.cgpa || "";
   const grades = Array.isArray(st.grades)
     ? st.grades
@@ -132,24 +132,6 @@ async function fetchText(url, maxLen, ms) {
   }
 }
 
-async function fetchWikipediaSummary(topic) {
-  if (!topic) return "";
-  try {
-    const url = "https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(topic);
-    const res = await fetchWithTimeout(
-      url,
-      { headers: { "User-Agent": "EthioUniHubBot/1.0" } },
-      3500
-    );
-    if (!res.ok) return "";
-    const data = await res.json().catch(() => null);
-    if (data && data.extract && data.type !== "disambiguation") {
-      return String(data.extract).trim();
-    }
-  } catch {}
-  return "";
-}
-
 async function askGoogleGemini(q, liveContext, am) {
   const apiKey = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
   if (!apiKey) return null;
@@ -167,19 +149,19 @@ async function askGoogleGemini(q, liveContext, am) {
   );
 
   const systemInstruction = [
-    "You are an expert, direct, thorough AI assistant for Injibara University (INU) and general academic/world knowledge.",
+    "You are a direct, accurate AI assistant for Injibara University (INU) and general knowledge.",
     "RULES:",
-    "1. Give a detailed, clear, exact, and accurate answer covering every part of the user's question.",
+    "1. Give a clear, direct, accurate answer covering every part of the user's question.",
     "2. NEVER print URLs, website links, Google Maps links, or source citations.",
     "3. Handle spelling typos gracefully.",
     am
-      ? "4. Write the entire answer naturally and clearly in Amharic (Ethiopic script)."
-      : "4. Write the entire answer naturally and clearly in English."
+      ? "4. Respond naturally and clearly in Amharic (Ethiopic script)."
+      : "4. Respond naturally and clearly in English."
   ].join("\n");
 
   const prompt = [
     systemInstruction,
-    liveContext ? "Background live context:\n" + liveContext : "",
+    liveContext ? "Background context:\n" + liveContext : "",
     "User Question: " + q
   ]
     .filter(Boolean)
@@ -232,27 +214,50 @@ async function askGoogleGemini(q, liveContext, am) {
   return null;
 }
 
-async function buildDetailedDirectAnswer(q, am) {
+const CAPITALS = {
+  ethiopia: { en: "Addis Ababa", am: "\u12a0\u12f2\u1235 \u12a0\u1260\u1263" },
+  kenya: { en: "Nairobi", am: "\u1293\u12ed\u122e\u1262" },
+  usa: { en: "Washington, D.C.", am: "\u12cb\u123d\u1295\u130d\u1270\u1295 \u12f2\u1232" },
+  "united states": { en: "Washington, D.C.", am: "\u12cb\u123d\u1295\u130d\u1270\u1295 \u12f2\u1232" },
+  america: { en: "Washington, D.C.", am: "\u12cb\u123d\u1295\u130d\u1270\u1295 \u12f2\u1232" },
+  eritrea: { en: "Asmara", am: "\u12a0\u1235\u1218\u122b" },
+  sudan: { en: "Khartoum", am: "\u12ab\u122d\u1271\u121d" },
+  djibouti: { en: "Djibouti City", am: "\u1302\u1261\u1272" },
+  somalia: { en: "Mogadishu", am: "\u121e\u130c\u12f2\u123d\u12a1" },
+  uganda: { en: "Kampala", am: "\u12ab\u121d\u1353\u120b" },
+  egypt: { en: "Cairo", am: "\u12ab\u12ed\u122e" },
+  france: { en: "Paris", am: "\u1353\u122a\u1235" },
+  uk: { en: "London", am: "\u1208\u1295\u12f0\u1295" },
+  england: { en: "London", am: "\u1208\u1295\u12f0\u1295" },
+  germany: { en: "Berlin", am: "\u1260\u122d\u120a\u1295" },
+  china: { en: "Beijing", am: "\u1264\u12ed\u1302\u1295" },
+  japan: { en: "Tokyo", am: "\u1276\u1242\u12ee" },
+  india: { en: "New Delhi", am: "\u1292\u12cd \u12f4\u120a" }
+};
+
+function buildDetailedDirectAnswer(q, am) {
   const low = String(q || "").toLowerCase();
   const sections = [];
 
-  if (low.includes("usa") || low.includes("united states") || q.includes("\u12a0\u121c\u122a\u12ab")) {
-    sections.push(
-      am
-        ? "\u12e9\u1293\u12ed\u1275\u12f5 \u1235\u1274\u1275\u1235 \u12a6\u134d \u12a0\u121c\u122a\u12ab (USA) \u1260\u1230\u121c\u1295 \u12a0\u121c\u122a\u12ab \u12e8\u121a\u1308\u129d 50 \u130d\u12db\u1276\u127d \u12eb\u1209\u1275 \u134c\u12f4\u122b\u120b\u12ca \u122a\u1350\u1265\u120a\u12ad \u1203\u1308\u122d \u1232\u1206\u1295 \u12cb\u1293 \u12a8\u1270\u121b\u12cd \u12cb\u123d\u1295\u130d\u1270\u1295 \u12f2\u1232 \u1290\u12cd\u1362"
-        : "USA (United States of America) is a federal republic in North America consisting of 50 states and a federal district. Its capital city is Washington, D.C., and its largest city is New York City. It has the world's largest economy by nominal GDP and is a global center for technology, science, and higher education."
-    );
+  for (const [country, cap] of Object.entries(CAPITALS)) {
+    if (low.includes(country) && (low.includes("capital") || low.includes("captal") || q.includes("\u12cb\u1293 \u12a8\u1270\u121b"))) {
+      const cName = country === "usa" || country === "united states" || country === "america" ? "the United States" : country[0].toUpperCase() + country.slice(1);
+      sections.push(
+        am
+          ? "የ" + cName + " ዋና ከተማ " + cap.am + " (" + cap.en + ") ናት።"
+          : "The capital city of " + cName + " is " + cap.en + "."
+      );
+    }
   }
 
-  if (
-    (low.includes("capital") || low.includes("captal") || q.includes("\u12cb\u1293 \u12a8\u1270\u121b")) &&
-    (low.includes("ethiopia") || q.includes("\u12a2\u1275\u12ee\u1335\u12eb"))
-  ) {
-    sections.push(
-      am
-        ? "\u12e8\u12a2\u1275\u12ee\u1335\u12eb \u12cb\u1293 \u12a8\u1270\u121b \u12a0\u12f2\u1235 \u12a0\u1260\u1263 \u1293\u1275\u1362 \u12a0\u12f2\u1235 \u12a0\u1260\u1263 \u12e8\u1203\u1308\u122a\u1271 \u1218\u1295\u130d\u1225\u1275 \u1218\u1240\u1218\u132b\u1293 \u12e8\u12a0\u134d\u122a\u12ab \u1205\u1265\u1228\u1275 (AU) \u12cb\u1293 \u1218\u1225\u122a\u12eb \u1264\u1275 \u1293\u1275\u1362"
-        : "The capital city of Ethiopia is Addis Ababa. Located in the central highlands of Ethiopia, Addis Ababa is the country's largest city, its political and economic center, and the headquarters of the African Union (AU)."
-    );
+  if (low.includes("usa") || low.includes("united states") || q.includes("\u12a0\u121c\u122a\u12ab")) {
+    if (!low.includes("capital") && !low.includes("captal")) {
+      sections.push(
+        am
+          ? "\u12e9\u1293\u12ed\u1275\u12f5 \u1235\u1274\u1275\u1235 \u12a6\u134d \u12a0\u121c\u122a\u12ab (USA) \u1260\u1230\u121c\u1295 \u12a0\u121c\u122a\u12ab \u12e8\u121a\u1308\u129d 50 \u130d\u12db\u1276\u127d \u12eb\u1209\u1275 \u134c\u12f4\u122b\u120b\u12ca \u122a\u1350\u1265\u120a\u12ad \u1203\u1308\u122d \u1232\u1206\u1295 \u12cb\u1293 \u12a8\u1270\u121b\u12cd \u12cb\u123d\u1295\u130d\u1270\u1295 \u12f2\u1232 \u1290\u12cd\u1362"
+          : "USA (United States of America) is a federal republic in North America made up of 50 states, with Washington, D.C. as its capital and New York City as its largest city."
+      );
+    }
   }
 
   if (
@@ -263,35 +268,32 @@ async function buildDetailedDirectAnswer(q, am) {
     q.includes("\u12a5\u1295\u1305\u1263\u122b") ||
     q.includes("\u12e9\u1292\u1268\u122d\u1232\u1272")
   ) {
-    if (low.includes("branch") || low.includes("campus") || q.includes("\u1245\u122d\u1295\u132b\u134d") || q.includes("\u12ab\u121d\u1353\u1235")) {
+    sections.push(
+      am
+        ? "\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 (Injibara University - INU) \u1260\u12a2\u1275\u12ee\u1335\u12eb \u12a0\u121b\u122b \u12ad\u120d\u120d \u12a0\u12ca \u1265\u1214\u1228\u1230\u1265 \u12a0\u1235\u1270\u12f3\u12f0\u122d \u12de\u1295 \u12a5\u1295\u1305\u1263\u122b \u12a8\u1270\u121b \u12e8\u121a\u1308\u129d \u12e8\u1218\u1295\u130d\u1225\u1275 \u12e9\u1292\u1268\u122d\u1232\u1272 \u1290\u12cd\u1362 \u12cb\u1293\u12cd \u130d\u1262\u12cd \u1260\u12a5\u1295\u1305\u1263\u122b \u12a8\u1270\u121b \u12e8\u121a\u1308\u129d \u1232\u1206\u1295 \u1260\u1272\u120a\u120a (Tilili) \u12ab\u121d\u1353\u1235 \u12f0\u130d\u121e \u1245\u122d\u1295\u132b\u134d \u12ab\u121d\u1353\u1235 \u12a0\u1208\u12cd\u1362"
+        : "Injibara University (INU) is a public university in Injibara town, Awi Zone, Amhara Region, Ethiopia (about 447 km northwest of Addis Ababa and 114 km southwest of Bahir Dar), with its Main Campus in Injibara and a branch campus at Tilili."
+    );
+
+    if (
+      low.includes("president") ||
+      low.includes("prisedant") ||
+      low.includes("administrator") ||
+      low.includes("administorator") ||
+      low.includes("leader") ||
+      low.includes("who is")
+    ) {
       sections.push(
         am
-          ? "\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 (Injibara University - INU) \u1260\u12a0\u121b\u122b \u12ad\u120d\u120d \u12a0\u12ca \u1265\u1214\u1228\u1230\u1265 \u12a0\u1235\u1270\u12f3\u12f0\u122d \u12de\u1295 \u12e8\u121a\u1308\u129d \u12e8\u1218\u1295\u130d\u1225\u1275 \u12e9\u1292\u1268\u122d\u1232\u1272 \u1232\u1206\u1295\u1363 \u12cb\u1293\u12cd \u130d\u1262\u12cd \u1260\u12a5\u1295\u1305\u1263\u122b \u12a8\u1270\u121b \u12e8\u121a\u1308\u129d \u1232\u1206\u1295 \u1260\u1272\u120a\u120a (Tilili) \u12a8\u1270\u121b \u12f0\u130d\u121e \u12e8\u1270\u1228\u1348 \u12ab\u121d\u1353\u1235 (Tilili Campus) \u12a0\u1208\u12cd\u1362"
-          : "Injibara University (INU) is a public university located in Injibara town, Awi Zone, Amhara Region, Ethiopia (about 447 km northwest of Addis Ababa and 114 km southwest of Bahir Dar). Its Main Campus is in Injibara town, and it also operates a branch campus at Tilili (Tilili Campus) focusing on specialized programs such as agricultural and natural resource studies, alongside multiple colleges including Engineering & Technology, Natural & Computational Sciences, Business & Economics, Social Sciences & Humanities, and Agriculture."
+          ? "\u12e8\u12e9\u1292\u1268\u122d\u1232\u1272\u12cd \u12e8\u12a5\u120b\u120d\u1290\u1275 \u1355\u122c\u12da\u12f3\u1295\u1275 \u12c8\u12ed\u121d \u12a0\u1235\u1270\u12f3\u12f0\u122d \u1223\u1208\u134b\u120a\u134b\u1275 \u1228\u12d3\u1235 \u1235\u121d \u1260\u12a0\u1245\u122b\u1265 \u1260\u1220\u122d\u1260\u122b \u1206\u1290 \u1260\u12a0\u1235\u1270\u12f3\u12f0\u122d \u1208\u12c8\u1201\u1275 \u1223\u1208\u134b\u120b\u134b\u1275 \u1203\u100b\u134b\u1275 \u1235\u1208\u121a\u1245\u12eb\u1220\u1220\u1362"
+          : "Current university leadership and executive officials can change over time; please check Injibara University's official executive leadership page or campus administration office for the currently serving president and vice presidents."
       );
-    } else if (low.includes("cafe") || low.includes("cafeteria") || q.includes("\u12ab\u134c") || q.includes("\u121d\u130d\u1265")) {
+    }
+
+    if (low.includes("cafe") || low.includes("cafeteria")) {
       sections.push(
         am
-          ? "\u12e8\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u12e8\u1270\u121b\u122a\u12ce\u127d \u12ab\u134c\u1274\u122a\u12eb \u1260\u12cb\u1293\u12cd \u130d\u1262 \u12cd\u1235\u1325 \u1260\u1270\u121b\u122a\u12ce\u127d \u1218\u1296\u122a\u12eb \u12f6\u122d\u121a\u1270\u122a \u1205\u1295\u133b\u12ce\u127d \u12a0\u1245\u122b\u1262\u12eb \u12ed\u1308\u129b\u120d\u1362"
-          : "The Injibara University (INU) Student Cafeteria is located inside the main campus close to the student dormitory blocks, providing daily meal services (breakfast, lunch, and dinner) for regular campus students."
-      );
-    } else if (low.includes("library") || q.includes("\u120b\u12ed\u1265\u1228\u122a") || q.includes("\u1264\u1270 \u1218\u133b\u1215\u134d\u1275")) {
-      sections.push(
-        am
-          ? "\u12e8\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u1264\u1270-\u1218\u133b\u1215\u134d\u1275 \u1260\u12cb\u1293\u12cd \u130d\u1262 \u12cd\u1235\u1325 \u1208\u1270\u121b\u122a\u12ce\u127d\u1293 \u1208\u1218\u121d\u1205\u122b\u1295 \u12e8\u1295\u1263\u1265\u1293 \u12e8\u1325\u1293\u1275 \u12a0\u1308\u120d\u130d\u120e\u1275 \u12ed\u1230\u1323\u120d\u1362"
-          : "The Injibara University Main Library is situated in the academic zone of the main campus near the lecture buildings, offering reading rooms, reference books, and digital academic resources."
-      );
-    } else if (low.includes("clinic") || q.includes("\u12ad\u120a\u1292\u12ad") || q.includes("\u1324\u1293")) {
-      sections.push(
-        am
-          ? "\u12e8\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u12e8\u1270\u121b\u122a\u12ce\u127d \u12ad\u120a\u1292\u12ad \u1260\u12cb\u1293\u12cd \u130d\u1262 \u12cd\u1235\u1325 \u1208\u1270\u121b\u122a\u12ce\u127d \u12e8\u1205\u12ad\u121d\u1293 \u12a0\u1308\u120d\u130d\u120e\u1275 \u12ed\u1230\u1323\u120d\u1362"
-          : "The Injibara University Student Clinic is located on the main campus and provides primary healthcare, medical consultations, and emergency support for students."
-      );
-    } else {
-      sections.push(
-        am
-          ? "\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 (Injibara University - INU) \u1260\u12a2\u1275\u12ee\u1335\u12eb \u12a0\u121b\u122b \u12ad\u120d\u120d \u12a0\u12ca \u1265\u1214\u1228\u1230\u1265 \u12a0\u1235\u1270\u12f3\u12f0\u122d \u12de\u1295 \u12a5\u1295\u1305\u1263\u122b \u12a8\u1270\u121b \u12e8\u121a\u1308\u129d \u12e8\u1218\u1295\u130d\u1225\u1275 \u12e9\u1292\u1268\u122d\u1232\u1272 \u1290\u12cd\u1362 \u12a8\u12a0\u12f2\u1235 \u12a0\u1260\u1263 447 \u12aa.\u121c \u12a8\u1263\u1215\u122d \u12f3\u122d \u12f0\u130d\u121e 114 \u12aa.\u121c \u122d\u1240\u1275 \u120b\u12ed \u12ed\u1308\u129b\u120d\u1362"
-          : "Injibara University (INU) is a public higher education institution located in Injibara town, Awi Zone, Amhara Region, Ethiopia (approximately 447 km northwest of Addis Ababa and 114 km southwest of Bahir Dar). It offers undergraduate and postgraduate degree programs across multiple colleges, alongside research and community development initiatives."
+          ? "\u12e8\u1270\u121b\u122a\u12ce\u127d \u12ab\u134c\u1274\u122a\u12eb \u1260\u12cb\u1293\u12cd \u130d\u1262 \u12cd\u1235\u1325 \u1260\u12f6\u122d\u121a\u1270\u122a \u1205\u1295\u133b\u12ce\u127d \u12a0\u1245\u122b\u1262\u12eb \u12ed\u1308\u129b\u120d\u1362"
+          : "The Student Cafeteria is located inside the main campus near the student dormitories."
       );
     }
   }
@@ -300,18 +302,9 @@ async function buildDetailedDirectAnswer(q, am) {
     return sections.join("\n\n");
   }
 
-  const wikiTopic = q
-    .replace(/^(what is|who is|explain|tell me about|define|where is)\s+/i, "")
-    .replace(/[?.!]+$/g, "")
-    .trim();
-  const wikiSummary = await fetchWikipediaSummary(wikiTopic);
-  if (wikiSummary) {
-    return cleanDirectAnswer(wikiSummary);
-  }
-
   return am
-    ? "\u12a5\u1263\u12ad\u12ce \u1325\u12eb\u1244\u12ce\u1295 \u1260\u130d\u120d\u133d \u12eb\u1235\u1240\u121d\u1321\u1363 \u1235\u1208 \u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u12c8\u12ed\u121d \u1235\u1208 \u120c\u120e\u127d \u1309\u12f3\u12ee\u127d \u1240\u1325\u1270\u129b \u1218\u120d\u1235 \u12a5\u1230\u1323\u1208\u1201\u1362"
-    : "Please state your question clearly so I can provide a detailed, direct answer about Injibara University, campus facilities, or general topics.";
+    ? "\u12a5\u1263\u12ad\u12ce \u1325\u12eb\u1244\u12ce\u1295 \u1260\u130d\u120d\u133d \u12eb\u1235\u1240\u121d\u1321\u1363 \u1235\u1208 \u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u12c8\u12ed\u121d \u1235\u1208 \u12a0\u1320\u1243\u120b\u120b\u120e \u12e8\u12a5\u12cd\u1240\u1275 \u1309\u12f3\u12ee\u127d \u1240\u1325\u1270\u129b \u1218\u120d\u1235 \u12a5\u1230\u1323\u1208\u1201\u1362"
+    : "Please state your question clearly so I can provide a direct answer about Injibara University, campus services, or general knowledge.";
 }
 
 async function answerCampusQuery(opts) {
@@ -347,7 +340,7 @@ async function answerCampusQuery(opts) {
     return cleanDirectAnswer(aiReply);
   }
 
-  return cleanDirectAnswer(await buildDetailedDirectAnswer(q, am));
+  return cleanDirectAnswer(buildDetailedDirectAnswer(q, am));
 }
 
 module.exports = {
