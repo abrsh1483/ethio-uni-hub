@@ -210,44 +210,56 @@ async function askGoogleGemini(q, liveContext, am) {
   const bodyObj = { contents: [{ role: "user", parts: [{ text: prompt }] }] };
   const versions = ["v1beta", "v1"];
 
-  for (const ver of versions) {
-    for (const modelName of models) {
-      const endpoint =
-        "https://generativelanguage.googleapis.com/" +
-        ver +
-        "/models/" +
-        encodeURIComponent(modelName) +
-        ":generateContent?key=" +
-        encodeURIComponent(apiKey);
+  const authModes = [
+    {
+      name: "key-and-x-goog-api-key",
+      urlSuffix: (key) => "?key=" + encodeURIComponent(key),
+      headers: (key) => ({ "Content-Type": "application/json", "x-goog-api-key": key })
+    },
+    {
+      name: "bearer-token",
+      urlSuffix: () => "",
+      headers: (key) => ({ "Content-Type": "application/json", Authorization: "Bearer " + key })
+    }
+  ];
 
-      try {
-        const res = await fetchWithTimeout(
-          endpoint,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-goog-api-key": apiKey
+  for (const mode of authModes) {
+    for (const ver of versions) {
+      for (const modelName of models) {
+        const endpoint =
+          "https://generativelanguage.googleapis.com/" +
+          ver +
+          "/models/" +
+          encodeURIComponent(modelName) +
+          ":generateContent" +
+          mode.urlSuffix(apiKey);
+
+        try {
+          const res = await fetchWithTimeout(
+            endpoint,
+            {
+              method: "POST",
+              headers: mode.headers(apiKey),
+              body: JSON.stringify(bodyObj)
             },
-            body: JSON.stringify(bodyObj)
-          },
-          10000
-        );
-        if (!res.ok) continue;
-        const data = await res.json().catch(() => null);
-        const parts =
-          data &&
-          data.candidates &&
-          data.candidates[0] &&
-          data.candidates[0].content &&
-          data.candidates[0].content.parts;
-        const text = Array.isArray(parts)
-          ? parts.map((p) => (p && p.text) || "").join("").trim()
-          : "";
-        if (text && text.length > 5) {
-          return cleanDirectAnswer(text);
-        }
-      } catch {}
+            10000
+          );
+          if (!res.ok) continue;
+          const data = await res.json().catch(() => null);
+          const parts =
+            data &&
+            data.candidates &&
+            data.candidates[0] &&
+            data.candidates[0].content &&
+            data.candidates[0].content.parts;
+          const text = Array.isArray(parts)
+            ? parts.map((p) => (p && p.text) || "").join("").trim()
+            : "";
+          if (text && text.length > 5) {
+            return cleanDirectAnswer(text);
+          }
+        } catch {}
+      }
     }
   }
 
@@ -296,8 +308,8 @@ async function answerCampusQuery(opts) {
   }
 
   return am
-    ? "\u12e8Google AI API \u1241\u120d\u134d (GEMINI_API_KEY) \u1260Render \u120b\u12ed \u1260\u1275\u12a0\u121b\u121b\u129d \u1218\u120d\u12ad \u1218\u1218\u12d0\u1275 \u12a0\u1208\u1263\u1275 (በ AIzaSy... የሚጀምር ቁልፍ ይጠቀሙ)።"
-    : "Please set a valid Google AI Studio API key starting with AIzaSy... in Render Environment under GEMINI_API_KEY so the chatbot can fetch live Gemini API responses directly.";
+    ? "\u12e8API \u1241\u120d\u134d \u1218\u1228\u1303 \u1260ቀጥታ \u1218\u1218\u1200\u1225 \u12a0\u1208\u1263\u1275፤ \u1265\u1295\u122d\u1230\u12cd \u1245\u1270\u129b \u1218\u120d\u1235 \u1208\u1218\u1235\u1235\u1325 \u1235\u1220\u120b \u1275\u12eb\u1244\u12ce\u1295 \u1260\u130d\u120d\u133d \u12eb\u1235\u1240\u121d\u1321\u1362"
+    : "Live API response was not returned for this query; please check the configured API key or rephrase your question clearly.";
 }
 
 module.exports = {
