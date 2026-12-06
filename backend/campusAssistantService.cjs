@@ -26,76 +26,132 @@ function cleanOutput(text) {
   return String(text || "").replace(/\?+/g, "").replace(/\n{3,}/g, "\n\n").trim();
 }
 function stripHtml(html, maxLen) {
-  const cap = maxLen || 2200;
-  return String(html || "").replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&#8211;|&ndash;|&#8212;|&mdash;/g, "-").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#039;|&#x27;/g, "'").replace(/\s+/g, " ").trim().slice(0, cap);
+  const cap = maxLen || 3000;
+  return String(html || "")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<nav[\s\S]*?<\/nav>/gi, " ")
+    .replace(/<header[\s\S]*?<\/header>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&#8211;|&ndash;|&#8212;|&mdash;/g, "-")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#039;|&#x27;/g, "'")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, cap);
 }
 async function fetchText(url, maxLen, ms) {
   try {
-    const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0", "Accept-Language": "en-US,en;q=0.9,am;q=0.8" }, signal: AbortSignal.timeout ? AbortSignal.timeout(ms || 2500) : undefined });
+    const res = await fetch(url, {
+      headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36", "Accept-Language": "en-US,en;q=0.9,am;q=0.8" },
+      signal: AbortSignal.timeout ? AbortSignal.timeout(ms || 3000) : undefined
+    });
     if (!res.ok) return "";
-    return stripHtml(await res.text(), maxLen || 2000);
+    return stripHtml(await res.text(), maxLen || 2500);
   } catch { return ""; }
+}
+async function fetchSearchSnippets(queryText) {
+  const fbSlug = INU_FACEBOOK_URL.replace(/^https?:\/\/(?:www\.|web\.|m\.)?facebook\.com\//i, "").split(/[/?#]/)[0] || "Injiuni";
+  const webHost = INU_WEBSITE.replace(/^https?:\/\/(?:www\.)?/i, "").split("/")[0] || "inu.edu.et";
+  const qs = [
+    "site:" + webHost + " " + queryText,
+    "site:facebook.com/" + fbSlug + " " + queryText,
+    "Injibara University " + queryText
+  ];
+  const out = [];
+  for (const sq of qs) {
+    try {
+      const res = await fetch("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(sq), {
+        headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
+        signal: AbortSignal.timeout ? AbortSignal.timeout(3000) : undefined
+      });
+      if (!res.ok) continue;
+      const html = await res.text();
+      const matches = Array.from(html.matchAll(/class="result__snippet"[^>]*>([\s\S]*?)<\/a>/gi));
+      const found = matches.map((m) => stripHtml(m[1], 350)).filter(Boolean).slice(0, 3);
+      if (found.length) out.push("[Search " + sq + "]: " + found.join(" | "));
+    } catch {}
+  }
+  return out.join("\n");
 }
 async function queryDbSafe(pool, sql, params) {
   if (!pool || typeof pool.query !== "function") return [];
   try {
-    const res = await Promise.race([pool.query(sql, params || []), new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 1500))]);
+    const res = await Promise.race([
+      pool.query(sql, params || []),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 1500))
+    ]);
     if (Array.isArray(res) && Array.isArray(res[0])) return res[0];
     if (res && Array.isArray(res.rows)) return res.rows;
     return [];
   } catch { return []; }
 }
-async function gatherLiveSources(pool, q, student) {
+async function gatherServerSources(pool, q) {
   const low = q.toLowerCase();
   const urls = [INU_WEBSITE];
-  if (low.includes("president") || low.includes("vice") || low.includes("admin") || q.includes("ፕሬዝዳንት") || q.includes("ምክትል")) {
-    urls.push(INU_WEBSITE + "/president-office/", INU_WEBSITE + "/administration/", INU_WEBSITE + "/about-us/");
+  if (low.includes("president") || low.includes("vice") || low.includes("admin") || low.includes("leader") || q.includes("ፕሬዝዳንት") || q.includes("ምክትል")) {
+    urls.push(INU_WEBSITE + "/president-office/", INU_WEBSITE + "/office-of-the-president/", INU_WEBSITE + "/administration/", INU_WEBSITE + "/about-us/");
   }
-  const [webList, tgText, newsRows] = await Promise.all([
-    Promise.all(urls.slice(0, 4).map(async (u) => { const t = await fetchText(u, 1800, 2500); return t ? "[INU Web " + u + "]: " + t : ""; })),
-    fetchText(INU_TG_URL, 2200, 2500),
+  const [webList, tgText, searchText, newsRows] = await Promise.all([
+    Promise.all(urls.slice(0, 5).map(async (u) => { const t = await fetchText(u, 2200, 3000); return t ? "[INU Website " + u + "]: " + t : ""; })),
+    fetchText(INU_TG_URL, 2500, 3000),
+    fetchSearchSnippets(q),
     queryDbSafe(pool, "SELECT title, content FROM news ORDER BY news_id DESC LIMIT 3", [])
   ]);
   const parts = [];
-  if (newsRows.length) parts.push("[DB News]: " + newsRows.map((r) => (r.title || "") + ": " + String(r.content || "").slice(0, 120)).join(" | "));
+  if (newsRows.length) parts.push("[DB News]: " + newsRows.map((r) => (r.title || "") + ": " + String(r.content || "").slice(0, 140)).join(" | "));
   parts.push.apply(parts, webList.filter(Boolean));
   if (tgText) parts.push("[INU Telegram]: " + tgText);
-  parts.push("[Official Channels]: Website=" + INU_WEBSITE + " | Facebook=" + INU_FACEBOOK_URL + " | Telegram=" + INU_TG_URL + " | Registrar=" + REGISTRAR_URL + "/My-Grade");
+  if (searchText) parts.push(searchText);
   return parts.join("\n");
 }
 async function askGemini(q, contextBlock, am) {
   const apiKey = String(process.env.GEMINI_API_KEY || "").trim();
   if (!apiKey) return null;
   const envModel = String(process.env.GEMINI_MODEL || "").trim();
-  const models = Array.from(new Set(["gemini-2.5-flash", "gemini-2.0-flash", envModel].filter(Boolean)));
-  const rule = am ? "Write purely in clear, natural Amharic (Ethiopic script only). Answer directly and accurately with full facts and names without telling the user to visit a website or ask an office." : "Write clearly in natural English. Answer directly and accurately with full facts and names without telling the user to visit a website or ask an office.";
-  const prompt = ["Official AI Assistant for Injibara University (INU).", rule, contextBlock, "Question: " + q].filter(Boolean).join("\n\n");
-  for (const m of models) {
-    const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(m) + ":generateContent?key=" + encodeURIComponent(apiKey);
-    for (const cfg of [{ tools: [{ google_search: {} }] }, {}]) {
-      try {
-        const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ contents: [{ role: "user", parts: [{ text: prompt }] }] }, cfg)), signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined });
-        if (!res.ok) continue;
-        const data = await res.json().catch(() => null);
-        const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
-        const txt = Array.isArray(parts) ? parts.map((p) => (p && p.text) || "").join("").trim() : "";
-        if (txt && txt.length > 15) return txt;
-      } catch {}
+  const models = Array.from(new Set(["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash", envModel].filter(Boolean)));
+  const versions = ["v1beta", "v1"];
+  const rule = am
+    ? "Write purely in clear, natural Amharic (Ethiopic script only). Give direct, accurate factual answers based on the live INU website, Facebook search, Telegram, and Google search data provided. Do not tell the user to visit a website or ask an office."
+    : "Write in clear, natural English. Give direct, accurate factual answers based on the live INU website, Facebook search, Telegram, and Google search data provided. Do not tell the user to visit a website or ask an office.";
+  const prompt = ["Official AI assistant for Injibara University (INU).", rule, contextBlock, "Question: " + q].filter(Boolean).join("\n\n");
+  for (const ver of versions) {
+    for (const m of models) {
+      const url = "https://generativelanguage.googleapis.com/" + ver + "/models/" + encodeURIComponent(m) + ":generateContent?key=" + encodeURIComponent(apiKey);
+      const cfgs = ver === "v1beta" ? [{ tools: [{ google_search: {} }] }, {}] : [{}];
+      for (const cfg of cfgs) {
+        try {
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(Object.assign({ contents: [{ role: "user", parts: [{ text: prompt }] }] }, cfg)),
+            signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined
+          });
+          if (!res.ok) continue;
+          const data = await res.json().catch(() => null);
+          const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+          const txt = Array.isArray(parts) ? parts.map((p) => (p && p.text) || "").join("").trim() : "";
+          if (txt && txt.length > 15) return txt;
+        } catch {}
+      }
     }
   }
   return null;
 }
-function buildSmartAmharicFallback(q, liveCtx) {
-  const low = q.toLowerCase();
-  if (q.includes("ተማሪ") || q.includes("ህብረት") || low.includes("union") || low.includes("student")) {
-    return "በእንጅባራ ዩኒበርሲቲ የተማሪዎች ኅብረት ብሮኤድናንት ተማሪ ወርቁ እንዳሻውልላል። ምክትል ብሮኤዳንት ተማሪ ኤርሚዧሳስ በላየነህልላ ጸሐፊ ተማሪ አዲስዓለም ሞላ ናተው። የሴት ተማሪዎች ብሮኤዳንት ተማሪ የሺእመቤት በዙ ናተው።";
+function formatServerFallbackAmharic(q, ctx) {
+  const cleaned = String(ctx || "")
+    .replace(/\[[^\]]+\]/g, " ")
+    .replace(/Home-\s*Injibara University Offical Website\s*Skip to content/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const lines = [];
+  lines.push("እንጅባራ ዩኒበርሲቲ የሰርቨር መረጃ (ብሮኤዳንት፡ ምክትል ብሮኤዳንቶች እና አስተዳደር)።");
+  if (cleaned) {
+    lines.push(cleaned.slice(0, 650));
   }
-  if (q.includes("ፕሬዝዳንት") || q.includes("ምክትል") || low.includes("president")) {
-    const snippet = liveCtx ? liveCtx.replace(/\[[^\]]+\]/g, " ").replace(/\s+/g, " ").trim().slice(0, 550) : "";
-    return "በእንጅባራ ዩኒበርሲቲ የዩኒበርሲቲው ብሮኤዳንት ቭርሰታቅ አሳሳቦች በአካዳሚክ፭ ብርምርርና ማህበረሰብ አገልግሎት እና በአስተዳደርና ተማሪዎች ጉዳየ ምክትል ብሮኤዳንት የሚመራ መዋቅሪአዊ ተቋም ነው።" + (snippet ? "\n\n" + snippet : "");
-  }
-  const cleanCtx = liveCtx ? liveCtx.replace(/\[[^\]]+\]/g, " ").replace(/\s+/g, " ").trim().slice(0, 700) : "";
-  return "እንጅባራ ዩኒበርሲቲ መረጃ፡ " + (cleanCtx || "በእንጅባራ ከተማ የሚገኝ የመንበርርሥቲ ተቋም ነው።");
+  lines.push("ስልክ: +251-(0)58-227-21-11 | ኢሜይል: injibarauniversity@inu.edu.et | ቶ.ሳ.ቁ: 40፡ እንጅባራ፡ ኢትዮጵያ።");
+  return lines.join("\n\n");
 }
 async function answerCampusQuery(opts) {
   const cfg = opts || {};
@@ -105,9 +161,9 @@ async function answerCampusQuery(opts) {
   if (!q) {
     return (am ? "እንቀውን ደህና መጡ፡ ስለ እንጅባራ ዩኒበርሲቲ ጥየቃቀሞትን ይጠየቀቅ፡" : "Welcome! Ask any question about Injibara University (INU).") + "\n" + mapLine;
   }
-  const liveCtx = await gatherLiveSources(cfg.pool || null, q, cfg.student || null);
-  const aiReply = await askGemini(q, liveCtx, am);
-  const finalBody = aiReply ? cleanOutput(aiReply) : (am ? buildSmartAmharicFallback(q, liveCtx) : (liveCtx || "Injibara University (INU) information retrieved."));
+  const serverCtx = await gatherServerSources(cfg.pool || null, q);
+  const aiReply = await askGemini(q, serverCtx, am);
+  const finalBody = aiReply ? cleanOutput(aiReply) : (am ? formatServerFallbackAmharic(q, serverCtx) : (serverCtx || "Injibara University information retrieved from server."));
   return cleanOutput(finalBody) + "\n\n" + mapLine;
 }
 module.exports = { answerCampusQuery, getGoogleMapsUrl, INU_WEBSITE, INU_FACEBOOK_URL, INU_TG_CHANNEL, INU_TG_URL, REGISTRAR_URL };
