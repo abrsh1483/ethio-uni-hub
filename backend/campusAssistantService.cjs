@@ -85,13 +85,14 @@ function getGoogleMapsUrl() {
 function cleanDirectAnswer(text) {
   return String(text || "")
     .replace(/https?:\/\/\S+/gi, "")
+    .replace(/www\.\S+/gi, "")
     .replace(/Google Maps:\s*/gi, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
 
 function stripHtml(html, maxLen) {
-  const cap = maxLen || 10000;
+  const cap = maxLen || 12000;
   return String(html || "")
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
@@ -107,7 +108,7 @@ function stripHtml(html, maxLen) {
 
 async function fetchWithTimeout(url, init, ms) {
   const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-  const timer = controller ? setTimeout(() => controller.abort(), ms || 5000) : null;
+  const timer = controller ? setTimeout(() => controller.abort(), ms || 6000) : null;
   try {
     return await fetch(url, Object.assign({}, init || {}, controller ? { signal: controller.signal } : {}));
   } finally {
@@ -126,10 +127,10 @@ async function fetchLiveApiText(url, maxLen, ms) {
           "Accept-Language": "en-US,en;q=0.9,am;q=0.8"
         }
       },
-      ms || 3500
+      ms || 4000
     );
     if (!res.ok) return "";
-    return stripHtml(await res.text(), maxLen || 10000);
+    return stripHtml(await res.text(), maxLen || 12000);
   } catch {
     return "";
   }
@@ -149,48 +150,56 @@ function isInuQuery(q) {
   );
 }
 
-function buildInuDirectResponse(q, liveContext, am) {
+function buildComprehensiveInuAnswer(q, liveContext, am) {
   const s = String(q || "");
   const low = s.toLowerCase();
-  const parts = [];
+  const blocks = [];
 
   if (am) {
-    parts.push(
-      "\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 (Injibara University - INU) \u1260\u12a2\u1275\u12ee\u1335\u12eb \u12a0\u121b\u122b \u12ad\u120d\u120d \u12a0\u12ca \u1265\u1214\u1228\u1230\u1265 \u12a0\u1235\u1270\u12f3\u12f0\u122d \u12de\u1295 \u12a5\u1295\u1305\u1263\u122b \u12a8\u1270\u121b \u12e8\u121a\u1308\u129d \u12e8\u1218\u1295\u130d\u1225\u1275 \u12e9\u1292\u1268\u122d\u1232\u1272 \u1290\u12cd\u1362 \u12cb\u1293\u12cd \u130d\u1262\u12cd \u1260\u12a5\u1295\u1305\u1263\u122b \u12a8\u1270\u121b \u12e8\u121a\u1308\u129d \u1232\u1206\u1295 \u1260\u1272\u120a\u120a (Tilili) \u12a8\u1270\u121b \u12f0\u130d\u121e \u1245\u122d\u1295\u132b\u134d \u12ab\u121d\u1353\u1235 \u12a0\u1208\u12cd\u1362"
+    blocks.push(
+      "\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 (Injibara University - INU) \u1260\u12a2\u1275\u12ee\u1335\u12eb \u12a0\u121b\u122b \u12ad\u120d\u120d \u12a0\u12ca \u1265\u1214\u1228\u1230\u1265 \u12a0\u1235\u1270\u12f3\u12f0\u122d \u12de\u1295 \u12a5\u1295\u1305\u1263\u122b \u12a8\u1270\u121b \u12e8\u121a\u1308\u129d \u12e8\u1218\u1295\u130d\u1225\u1275 \u12e9\u1292\u1268\u122d\u1232\u1272 \u1290\u12cd\u1362 \u12a8\u12a0\u12f2\u1235 \u12a0\u1260\u1263 \u1260\u1230\u1230\u121c\u1295 \u121d\u12d5\u122b\u1265 447 \u12aa.\u121c \u12a8\u1263\u1215\u122d \u12f3\u122d \u12f0\u130d\u121e 114 \u12aa.\u121c \u122d\u1240\u1275 \u120b\u12ed \u12ed\u1308\u129b\u120d\u1362"
     );
+
     if (s.includes("\u1218\u127a") || s.includes("\u1270\u1218\u1230\u1228\u1270") || low.includes("established") || low.includes("founded")) {
-      parts.push(
-        "\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u1260\u12a2\u1275\u12ee\u1335\u12eb \u1260\u122d\u1260\u122b \u1275\u121d\u1205\u122d\u1275 \u12a0\u1230\u1323\u12f3\u122d \u121b\u1230\u134b\u1248\u134d \u12e8\u1270\u124b\u1244\u1219 \u12a0\u12f2\u1235 \u12e8\u1270\u1218\u1235\u1228\u1271 \u12e8\u1218\u1295\u130d\u1225\u1275 \u12e9\u1292\u1268\u122d\u1232\u1272\u1276\u127d \u12a0\u129d\u1260\u120d \u1206\u1291 \u12e8\u1270\u124b\u1244\u1219 \u1270\u1245\u121b\u1275 \u1290\u12cd\u1362"
+      blocks.push(
+        "\u12e8\u1218\u1235\u1228\u1273 \u1270\u122d\u12a8፡ \u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 \u1260\u12a2\u1275\u12ee\u1335\u12eb \u1260\u122d\u1260\u122b \u1275\u121d\u1205\u122d\u1275 \u12a0\u1230\u1233\u122d \u121b\u1230\u134b\u1248\u134d \u12e8\u1270\u124b\u1244\u1219 \u12a0\u12f2\u1235 \u12e8\u1270\u1218\u1235\u1228\u1271 \u12e8\u1218\u1295\u130d\u1225\u1275 \u12e9\u1292\u1268\u122d\u1232\u1272\u1276\u127d \u12a0\u129d\u1260\u120d \u1206\u1291 \u12e8\u1270\u124b\u1244\u1219 \u1270\u1245\u121b\u1275 \u1290\u12cd\u1362"
       );
     }
+
+    blocks.push(
+      "\u12ab\u121d\u1353\u1236\u127d \u12a5\u1293 \u12a0\u130d\u120d\u130e\u120e\u1276\u127d፡ \u12cb\u1293\u12cd \u130d\u1262 \u1260\u12a5\u1295\u1305\u1263\u122b \u12a8\u1270\u121b \u1232\u1206\u1295 \u1260\u1272\u120a\u120a (Tilili) \u12a8\u1270\u121b \u12f0\u130d\u121e \u1245\u122d\u1295\u132b\u134d \u12ab\u121d\u1353\u1235 \u12a0\u1208\u12cd\u1362 \u12e8\u1218\u1300\u1218\u122a\u12eb \u12f0\u1228\u1303 (Undergraduate) \u12a5\u1293 \u12e8\u12f5\u1205\u1228-\u121d\u1228\u1243 (Postgraduate) \u1275\u121d\u1205\u122d\u1275 \u1260\u1260\u12d9 \u12a8\u1290\u1205\u120d\u12ce\u127d\u1293 \u1275\u121d\u1205\u122d\u1275 \u12ad\u134d\u120d\u127d \u12e8\u121a\u1230\u1327 \u1232\u1206\u1295 \u1208\u1270\u121b\u122a\u12ce\u127d \u1264\u1270-\u1218\u133b\u1215\u134d\u1275 (Library) \u12ab\u134c\u1274\u122a\u12eb (Cafeteria) \u12f6\u122d\u121a\u1270\u122a (Dormitory) \u12ad\u120a\u1292\u12ad (Clinic) \u12a5\u1293 \u122c\u1302\u1235\u1275\u122b\u122d \u12a0\u130d\u120d\u130e\u120e\u1276\u127d \u12a0\u1209\u1275\u1362"
+    );
+
     if (s.includes("\u1355\u122e\u134c\u12d8\u12f3\u1295\u1275") || s.includes("\u12a0\u1235\u1270\u12f3\u1220\u122d") || low.includes("president") || low.includes("admin")) {
-      parts.push(
-        "\u12e8\u12e9\u1292\u1268\u122d\u1232\u1272\u12cd \u12e8\u12a5\u120b\u120d\u1290\u1275 \u1355\u122c\u12da\u12f3\u1295\u1275 \u12c8\u12ed\u121d \u12a0\u1235\u1270\u12f3\u12f0\u122d \u1203\u100b\u134b\u1275 \u1228\u12d3\u1235 \u1235\u121d \u1260\u12a0\u1245\u122b\u1265 \u1260\u1220\u122d\u1260\u122b \u1206\u1290 \u1260\u12a0\u1235\u1270\u12f3\u122d \u1208\u12c8\u1201\u1275 \u1235\u1208\u121a\u1245\u12eb\u1220\u1220\u1262 \u12e8\u1270\u1218\u1228\u1340\u1220\u12cd\u1295 \u12e8\u12a5\u120b\u120d\u1290\u1275 \u12a0\u1218\u122b\u122d \u1260\u1275\u121d\u1205\u122d\u1275 \u121a\u1292\u1335\u1274\u122d \u12c8\u12ed\u121d \u1260\u12e9\u1292\u1268\u122d\u1232\u1272\u12cd \u1240\u122d\u1265 \u12a0\u1235\u1270\u12f3\u12f0\u122d \u1220\u1290\u12f5 \u121e\u1295\u1260\u1275 \u1218\u1228\u1303 \u1228\u1273\u1265 \u12eb\u122e\u134d\u1235 \u1218\u1228\u1303\u1270\u1275 \u12e8\u1270\u1228\u1303\u120d\u1362"
+      blocks.push(
+        "\u12a0\u1218\u122b\u122d \u12a5\u1293 \u12a0\u1235\u1270\u12f3\u1220\u122d፡ \u12e8\u12e9\u1292\u1268\u122d\u1232\u1272\u12cd \u12e8\u12a5\u120b\u120d\u1290\u1275 \u1355\u122c\u12da\u12f3\u1295\u1275 \u12c8\u12ed\u121d \u12e8\u12a0\u1235\u1270\u12f3\u122d \u1203\u100b\u134b\u1275 \u1230\u122e\u12dd \u1235\u1208\u121a\u1245\u12eb\u1220\u1220\u1262 \u12e8\u12a5\u120b\u120d\u1290\u1275 \u1235\u121d \u1260\u1275\u121d\u1205\u122d\u1275 \u121a\u1292\u1335\u1274\u122d \u12c8\u12ed\u121d \u1260\u12e9\u1292\u1268\u122d\u1232\u1272\u12cd \u1240\u122d\u1265 \u12a0\u1235\u1270\u12f3\u122d \u1220\u1290\u12f5 \u121e\u1295\u1260\u1275 \u1218\u1228\u1303 \u1228\u1273\u1265 \u12eb\u122e\u134d\u1235 \u1218\u1228\u1303\u1275 \u12e8\u1270\u1303\u120d\u1362"
       );
     }
+
     if (liveContext) {
-      parts.push(liveContext.slice(0, 350));
+      blocks.push("\u1245\u1270\u129b \u1218\u1228\u1303፡ " + liveContext.slice(0, 450));
     }
-    return parts.join("\n\n");
+
+    return blocks.join("\n\n");
   }
 
-  parts.push(
-    "Injibara University (INU) is a public higher education institution located in Injibara town, Awi Zone, Amhara Region, Ethiopia (about 447 km northwest of Addis Ababa and 114 km southwest of Bahir Dar). Its Main Campus is in Injibara town, and it also has a branch campus at Tilili."
+  blocks.push(
+    "Injibara University (INU) is a public higher education institution located in Injibara town, Awi Zone, Amhara Region, Ethiopia (approximately 447 km northwest of Addis Ababa and 114 km southwest of Bahir Dar)."
   );
 
-  if (low.includes("president") || low.includes("prisedant") || low.includes("admin") || low.includes("leader")) {
-    parts.push(
-      "University executive leadership and administrative officials can be updated periodically; please check Injibara University's official executive leadership page or central administration office for the currently serving president and vice presidents."
-    );
+  blocks.push(
+    "Campuses & Academics: INU operates its Main Campus in Injibara town and a branch campus at Tilili (Tilili Campus), offering undergraduate and postgraduate programs across multiple colleges and departments alongside research and community service."
+  );
+
+  blocks.push(
+    "Campus Services & Leadership: Key campus facilities include the Administration Building, Student Cafeteria, Dormitories, Main Library, Student Clinic, and Registrar services. Executive leadership and administrative officials can be updated over time; check university leadership announcements for the currently serving president and vice presidents."
+  );
+
+  if (liveContext) {
+    blocks.push("Live campus context: " + liveContext.slice(0, 450));
   }
 
-  if (low.includes("cafe") || low.includes("cafeteria")) {
-    parts.push(
-      "The Student Cafeteria is located inside the main campus near the student dormitory blocks."
-    );
-  }
-
-  return parts.join("\n\n");
+  return blocks.join("\n\n");
 }
 
 async function fetchDirectKnowledgeApi(q, am) {
@@ -211,70 +220,38 @@ async function fetchDirectKnowledgeApi(q, am) {
   if (!cleaned) return "";
 
   const wikiLang = am ? "am" : "en";
-  try {
-    const searchUrl =
-      "https://" +
-      wikiLang +
-      ".wikipedia.org/w/api.php?action=query&list=search&srsearch=" +
-      encodeURIComponent(cleaned) +
-      "&format=json&utf8=1&srlimit=1";
-    const sRes = await fetchWithTimeout(
-      searchUrl,
-      { headers: { "User-Agent": "EthioUniHub/1.0 (contact@injibara.edu.et)" } },
-      3500
-    );
-    if (sRes.ok) {
-      const sData = await sRes.json().catch(() => null);
-      const title = sData && sData.query && sData.query.search && sData.query.search[0] && sData.query.search[0].title;
-      if (title) {
-        const sumUrl =
-          "https://" +
-          wikiLang +
-          ".wikipedia.org/api/rest_v1/page/summary/" +
-          encodeURIComponent(title);
-        const pRes = await fetchWithTimeout(
-          sumUrl,
-          { headers: { "User-Agent": "EthioUniHub/1.0 (contact@injibara.edu.et)" } },
-          3500
-        );
-        if (pRes.ok) {
-          const pData = await pRes.json().catch(() => null);
-          if (pData && pData.extract && pData.type !== "disambiguation") {
-            return String(pData.extract).trim();
-          }
-        }
-      }
-    }
-  } catch {}
-
-  if (am) {
+  for (const lang of [wikiLang, "en"]) {
     try {
-      const enSearch =
-        "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=" +
+      const searchUrl =
+        "https://" +
+        lang +
+        ".wikipedia.org/w/api.php?action=query&list=search&srsearch=" +
         encodeURIComponent(cleaned) +
         "&format=json&utf8=1&srlimit=1";
-      const eRes = await fetchWithTimeout(
-        enSearch,
+      const sRes = await fetchWithTimeout(
+        searchUrl,
         { headers: { "User-Agent": "EthioUniHub/1.0 (contact@injibara.edu.et)" } },
         3500
       );
-      if (eRes.ok) {
-        const eData = await eRes.json().catch(() => null);
-        const enTitle = eData && eData.query && eData.query.search && eData.query.search[0] && eData.query.search[0].title;
-        if (enTitle) {
-          const enSum = "https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(enTitle);
-          const p2 = await fetchWithTimeout(
-            enSum,
-            { headers: { "User-Agent": "EthioUniHub/1.0 (contact@injibara.edu.et)" } },
-            3500
-          );
-          if (p2.ok) {
-            const d2 = await p2.json().catch(() => null);
-            if (d2 && d2.extract && d2.type !== "disambiguation") {
-              return String(d2.extract).trim();
-            }
-          }
-        }
+      if (!sRes.ok) continue;
+      const sData = await sRes.json().catch(() => null);
+      const title = sData && sData.query && sData.query.search && sData.query.search[0] && sData.query.search[0].title;
+      if (!title) continue;
+
+      const sumUrl =
+        "https://" +
+        lang +
+        ".wikipedia.org/api/rest_v1/page/summary/" +
+        encodeURIComponent(title);
+      const pRes = await fetchWithTimeout(
+        sumUrl,
+        { headers: { "User-Agent": "EthioUniHub/1.0 (contact@injibara.edu.et)" } },
+        3500
+      );
+      if (!pRes.ok) continue;
+      const pData = await pRes.json().catch(() => null);
+      if (pData && pData.extract && pData.type !== "disambiguation") {
+        return String(pData.extract).trim();
       }
     } catch {}
   }
@@ -298,28 +275,32 @@ async function askGoogleGemini(q, liveContext, am) {
     )
   );
 
-  const systemInstruction = [
-    "You are a direct, accurate AI assistant for Injibara University (INU) and general knowledge.",
-    "RULES:",
-    "1. Answer directly, accurately, and clearly based on live API data and your knowledge.",
-    "2. NEVER include any URLs, website links, Google Maps links, or source citations.",
-    "3. Handle spelling typos gracefully.",
+  const instructionText = [
+    "You are the official AI assistant for Injibara University (INU).",
+    "Answer every question about Injibara University (location, history, campuses, colleges, departments, registrar, dorms, cafeteria, library, clinic, leadership, announcements) as well as general knowledge questions thoroughly, accurately, and directly.",
+    "STRICT RULE: Never output any URLs, website links, Google Maps links, or source citations.",
     am
-      ? "4. Respond naturally and clearly in Amharic (Ethiopic script)."
-      : "4. Respond naturally and clearly in English."
+      ? "Respond naturally, clearly, and in detail in Amharic (Ethiopic script)."
+      : "Respond naturally, clearly, and in detail in English."
   ].join("\n");
 
-  const prompt = [
-    systemInstruction,
-    liveContext ? "Live fetched API context:\n" + liveContext : "",
-    "User Question: " + q
+  const promptText = [
+    liveContext ? "Live INU & knowledge API context:\n" + liveContext : "",
+    "Question: " + q
   ]
     .filter(Boolean)
     .join("\n\n");
 
-  const bodyObj = { contents: [{ role: "user", parts: [{ text: prompt }] }] };
-  const versions = ["v1beta", "v1"];
+  const bodyObj = {
+    system_instruction: { parts: [{ text: instructionText }] },
+    contents: [{ role: "user", parts: [{ text: promptText }] }],
+    generationConfig: {
+      temperature: 0.3,
+      maxOutputTokens: 2048
+    }
+  };
 
+  const versions = ["v1beta", "v1"];
   const authModes = [
     {
       urlSuffix: (key) => "?key=" + encodeURIComponent(key),
@@ -350,7 +331,7 @@ async function askGoogleGemini(q, liveContext, am) {
               headers: mode.headers(apiKey),
               body: JSON.stringify(bodyObj)
             },
-            10000
+            12000
           );
           if (!res.ok) continue;
           const data = await res.json().catch(() => null);
@@ -381,27 +362,27 @@ async function answerCampusQuery(opts) {
 
   if (!q) {
     return am
-      ? "\u12a5\u1295\u12b3\u1295 \u12f0\u1205\u1293 \u1218\u1321! \u1325\u12eb\u1244\u12ce\u1295 \u12ed\u1320\u12ed\u1241\u1362"
-      : "Welcome! Ask your question.";
+      ? "\u12a5\u1295\u12b3\u1295 \u12f0\u1205\u1293 \u1218\u1321! \u1235\u1208 \u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272 (INU) \u121b\u1295\u129b\u12cd\u121d \u1325\u12eb\u1244 \u12ed\u1320\u12ed\u1241\u1362"
+      : "Welcome! Ask any question about Injibara University (INU).";
   }
 
-  // Personal student data (grades, ID, profile) comes strictly from browser localStorage
+  // Personal student records (grades, GPA, ID, profile) strictly use browser localStorage
   if (isPersonalStudentQuery(q)) {
     const localStudent = extractLocalStorageStudentInfo(cfg);
     return cleanDirectAnswer(formatPersonalStudentResponse(localStudent, am));
   }
 
-  // All non-personal queries fetch directly from APIs / live endpoints (never localStorage)
+  // All other queries fetch directly from APIs / live endpoints (never localStorage)
   const [siteText, tgText, wikiExtract] = await Promise.all([
-    fetchLiveApiText(INU_WEBSITE, 4000, 2500),
-    fetchLiveApiText(INU_TG_URL, 4000, 2500),
-    fetchDirectKnowledgeApi(q, am)
+    fetchLiveApiText(INU_WEBSITE, 5000, 3000),
+    fetchLiveApiText(INU_TG_URL, 5000, 3000),
+    isInuQuery(q) ? Promise.resolve("") : fetchDirectKnowledgeApi(q, am)
   ]);
 
   const liveContext = [
-    wikiExtract ? wikiExtract : "",
-    siteText ? siteText.slice(0, 1000) : "",
-    tgText ? tgText.slice(0, 1000) : ""
+    siteText ? siteText.slice(0, 1400) : "",
+    tgText ? tgText.slice(0, 1400) : "",
+    wikiExtract ? wikiExtract : ""
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -412,7 +393,7 @@ async function answerCampusQuery(opts) {
   }
 
   if (isInuQuery(q)) {
-    return cleanDirectAnswer(buildInuDirectResponse(q, liveContext, am));
+    return cleanDirectAnswer(buildComprehensiveInuAnswer(q, liveContext, am));
   }
 
   if (wikiExtract) {
