@@ -114,7 +114,7 @@ function cleanOutput(text) {
 }
 
 function stripHtml(html, maxLen) {
-  const cap = maxLen || 2500;
+  const cap = maxLen || 3000;
   return String(html || "")
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
@@ -128,26 +128,46 @@ function stripHtml(html, maxLen) {
     .slice(0, cap);
 }
 
-function sanitizeBoilerplate(text) {
-  const raw = String(text || "");
-  const sentences = raw
-    .split(/(?<=[.!???])\s+|\s*-\s+/)
+function extractMatchingChunks(rawText, queryText) {
+  const txt = String(rawText || "");
+  if (!txt) return [];
+  const words = String(queryText || "")
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}_]+/u)
+    .filter((w) => w.length >= 2 && !["what", "is", "the", "of", "in", "for", "and", "inu"].includes(w));
+
+  const chunks = txt
+    .split(/(?<=[.!???])\s+|\s*=+\/\/=+|\s*-\s{2,}/)
     .map((s) => s.trim())
-    .filter(Boolean)
+    .filter((s) => s.length >= 30 && s.length <= 420)
     .filter((s) => {
       const low = s.toLowerCase();
       if (low.includes("subscribers") && low.includes("download telegram")) return false;
       if (low.includes("skip to content") && low.includes("mission, vision")) return false;
       if (low.includes("addis ababa case enforcement office audit executive ethics")) return false;
-      if (s.length < 25) return false;
       return true;
     });
-  return sentences.join(" ").slice(0, 900).trim();
+
+  if (!words.length) return chunks.slice(0, 2);
+
+  const scored = chunks
+    .map((c) => {
+      const low = c.toLowerCase();
+      let score = 0;
+      for (const w of words) {
+        if (low.includes(w)) score += 1;
+      }
+      return { c, score };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score);
+
+  return scored.map((x) => x.c).slice(0, 3);
 }
 
 async function fetchWithTimeout(url, init, ms) {
   const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-  const timer = controller ? setTimeout(() => controller.abort(), ms || 5000) : null;
+  const timer = controller ? setTimeout(() => controller.abort(), ms || 4500) : null;
   try {
     return await fetch(url, Object.assign({}, init || {}, controller ? { signal: controller.signal } : {}));
   } finally {
@@ -169,7 +189,7 @@ async function fetchText(url, maxLen, ms) {
       ms || 3500
     );
     if (!res.ok) return "";
-    return sanitizeBoilerplate(stripHtml(await res.text(), maxLen || 2400));
+    return stripHtml(await res.text(), maxLen || 3000);
   } catch {
     return "";
   }
@@ -201,8 +221,8 @@ async function queryGoogleCustomSearch(q) {
     const items = Array.isArray(data && data.items) ? data.items : [];
     return items
       .slice(0, 4)
-      .map((it) => sanitizeBoilerplate([it.title, it.snippet].filter(Boolean).join(" - ")))
-      .filter(Boolean);
+      .map((it) => [it.title, it.snippet].filter(Boolean).join(" - ").trim())
+      .filter((s) => s.length >= 25);
   } catch {
     return [];
   }
@@ -248,8 +268,8 @@ async function searchLiveSources(queryText) {
       if (!res.ok) continue;
       const html = await res.text();
       const snips = Array.from(html.matchAll(/class="result__snippet"[^>]*>([\s\S]*?)<\/a>/gi))
-        .map((m) => sanitizeBoilerplate(stripHtml(m[1], 360)))
-        .filter(Boolean)
+        .map((m) => stripHtml(m[1], 360))
+        .filter((s) => s.length >= 25)
         .slice(0, 3);
       if (item.target === "fb") fbSnips.push(...snips);
       else webSnips.push(...snips);
@@ -265,8 +285,7 @@ async function searchLiveSources(queryText) {
 async function askGoogleGemini(q, contextBlock, am) {
   const apiKey = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
   if (!apiKey) {
-    console.warn("Gemini skipped: GEMINI_API_KEY is empty");
-    return null;
+    return { text: null, reason: "GEMINI_API_KEY is missing in environment variables." };
   }
 
   const envModel = String(process.env.GEMINI_MODEL || "").trim();
@@ -282,8 +301,8 @@ async function askGoogleGemini(q, contextBlock, am) {
   );
 
   const langRule = am
-    ? "Write cleanly and naturally in Amharic (Ethiopic script). Use the provided live INU Facebook search, INU website, Telegram, and Google search results to give a direct, helpful answer."
-    : "Write cleanly and naturally in English. Use the provided live INU Facebook search, INU website, Telegram, and Google search results to give a direct, helpful answer.";
+    ? "Write cleanly and naturally in Amharic (Ethiopic script). Answer directly using the provided live INU Facebook search, INU website, Telegram, and Google search results."
+    : "Write cleanly and naturally in English. Answer directly using the provided live INU Facebook search, INU website, Telegram, and Google search results.";
 
   const prompt = [
     "You are the live assistant for Injibara University (INU) serving web chat and Telegram.",
@@ -296,45 +315,43 @@ async function askGoogleGemini(q, contextBlock, am) {
     .join("\n\n");
 
   const bodyObj = { contents: [{ role: "user", parts: [{ text: prompt }] }] };
-  const extraConfigs = [
-    { tools: [{ google_search: {} }] },
-    {}
-  ];
+  const versions = ["v1beta", "v1"];
+  let lastReason = "Gemini API did not return text.";
 
-  for (const modelName of models) {
-    const baseEndpoint =
-      "https://generativelanguage.googleapis.com/v1beta/models/" +
-      encodeURIComponent(modelName) +
-      ":generateContent";
+  for (const ver of versions) {
+    for (const modelName of models) {
+      const endpoint =
+        "https://generativelanguage.googleapis.com/" +
+        ver +
+        "/models/" +
+        encodeURIComponent(modelName) +
+        ":generateContent";
 
-    const authTargets = [
-      {
-        label: "query+header",
-        url: baseEndpoint + "?key=" + encodeURIComponent(apiKey),
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey }
-      },
-      {
-        label: "bearer",
-        url: baseEndpoint,
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey, "Authorization": "Bearer " + apiKey }
-      }
-    ];
+      const authTargets = [
+        {
+          url: endpoint + "?key=" + encodeURIComponent(apiKey),
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey }
+        },
+        {
+          url: endpoint,
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey, "Authorization": "Bearer " + apiKey }
+        }
+      ];
 
-    for (const auth of authTargets) {
-      for (const extra of extraConfigs) {
+      for (const auth of authTargets) {
         try {
           const res = await fetchWithTimeout(
             auth.url,
             {
               method: "POST",
               headers: auth.headers,
-              body: JSON.stringify(Object.assign({}, bodyObj, extra))
+              body: JSON.stringify(bodyObj)
             },
-            10000
+            9000
           );
           if (!res.ok) {
             const errTxt = await res.text().catch(() => "");
-            console.warn("Gemini HTTP " + res.status + " [" + modelName + " / " + auth.label + "]: " + errTxt.slice(0, 180));
+            lastReason = "HTTP " + res.status + " (" + modelName + "): " + errTxt.slice(0, 120);
             continue;
           }
           const data = await res.json().catch(() => null);
@@ -347,39 +364,46 @@ async function askGoogleGemini(q, contextBlock, am) {
           const text = Array.isArray(parts)
             ? parts.map((p) => (p && p.text) || "").join("").trim()
             : "";
-          if (text && text.length > 12) {
-            return text;
+          if (text && text.length > 10) {
+            return { text, reason: null };
           }
         } catch (err) {
-          console.warn("Gemini fetch error [" + modelName + " / " + auth.label + "]: " + (err && err.message ? err.message : String(err)));
+          lastReason = (err && err.message) ? err.message : String(err);
         }
       }
     }
   }
 
-  return null;
+  return { text: null, reason: lastReason };
 }
 
-function buildCleanSnippetFallback(sources, siteText, tgText, am) {
+function buildQueryMatchedFallback(q, sources, siteText, tgText, geminiReason, am) {
+  const matchedTg = extractMatchingChunks(tgText, q);
+  const matchedSite = extractMatchingChunks(siteText, q);
   const items = []
     .concat(sources.fbSnips || [])
     .concat(sources.webSnips || [])
-    .concat(tgText ? [tgText.slice(0, 380)] : [])
-    .concat(siteText ? [siteText.slice(0, 380)] : [])
-    .map((s) => sanitizeBoilerplate(s))
+    .concat(matchedTg)
+    .concat(matchedSite)
     .filter(Boolean);
 
   const unique = Array.from(new Set(items)).slice(0, 4);
+  const note = am
+    ? "????? (Google Gemini API): " + geminiReason
+    : "Note (Google Gemini API): " + geminiReason;
+
   if (unique.length > 0) {
     const title = am
-      ? "???? ?INU ???? (Injiuni)? ??-?? (inu.edu.et) ?? ??? ???? ????:"
-      : "Live results from INU Facebook (Injiuni), Website (inu.edu.et), and Search:";
-    return title + "\n- " + unique.join("\n- ");
+      ? "????? ?? ????? ???? ???? (INU Facebook, Website, Telegram, Search):"
+      : "Query-matched live results from INU Facebook, Website, Telegram, and Search:";
+    return title + "\n- " + unique.join("\n- ") + "\n\n" + note;
   }
 
-  return am
-    ? "???? ?INU ????? ??-?? ?? Google ???? ??? ??? ??? ???? ???? ??? ????"
-    : "No live information was returned from INU Facebook, Website, or Google sources for this query.";
+  return (am
+    ? "??? ??? ???? ?INU ???? (Injiuni)? ??-?? (inu.edu.et) ?? ????? ???? ????? ??? ??? ???????"
+    : "No directly matching text was found right now from INU Facebook (Injiuni), Website (inu.edu.et), or Telegram.") +
+    "\n\n" +
+    note;
 }
 
 async function answerCampusQuery(opts) {
@@ -403,8 +427,8 @@ async function answerCampusQuery(opts) {
 
   const [sources, siteText, tgText] = await Promise.all([
     searchLiveSources(q),
-    fetchText(INU_WEBSITE, 1800, 3500),
-    fetchText(INU_TG_URL, 1800, 3500)
+    fetchText(INU_WEBSITE, 3200, 3500),
+    fetchText(INU_TG_URL, 3200, 3500)
   ]);
 
   const contextBlock = [
@@ -413,16 +437,16 @@ async function answerCampusQuery(opts) {
     "INU Telegram URL: " + INU_TG_URL,
     sources.fbSnips.length ? "[INU Facebook Search]: " + sources.fbSnips.join(" | ") : "",
     sources.webSnips.length ? "[INU Website & Google Search]: " + sources.webSnips.join(" | ") : "",
-    siteText ? "[INU Website Text]: " + siteText : "",
-    tgText ? "[INU Telegram Text]: " + tgText : ""
+    siteText ? "[INU Website Text]: " + siteText.slice(0, 1800) : "",
+    tgText ? "[INU Telegram Text]: " + tgText.slice(0, 1800) : ""
   ]
     .filter(Boolean)
     .join("\n");
 
-  const aiReply = await askGoogleGemini(q, contextBlock, am);
-  const body = aiReply
-    ? aiReply
-    : buildCleanSnippetFallback(sources, siteText, tgText, am);
+  const geminiResult = await askGoogleGemini(q, contextBlock, am);
+  const body = geminiResult && geminiResult.text
+    ? geminiResult.text
+    : buildQueryMatchedFallback(q, sources, siteText, tgText, geminiResult.reason, am);
 
   return cleanOutput(body) + "\n\n" + mapLine;
 }
