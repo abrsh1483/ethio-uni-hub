@@ -325,51 +325,42 @@ async function askGoogleGemini(q, contextBlock, am) {
         ver +
         "/models/" +
         encodeURIComponent(modelName) +
-        ":generateContent";
+        ":generateContent?key=" +
+        encodeURIComponent(apiKey);
 
-      const authTargets = [
-        {
-          url: endpoint + "?key=" + encodeURIComponent(apiKey),
-          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey }
-        },
-        {
-          url: endpoint,
-          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey, "Authorization": "Bearer " + apiKey }
-        }
-      ];
-
-      for (const auth of authTargets) {
-        try {
-          const res = await fetchWithTimeout(
-            auth.url,
-            {
-              method: "POST",
-              headers: auth.headers,
-              body: JSON.stringify(bodyObj)
+      try {
+        const res = await fetchWithTimeout(
+          endpoint,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": apiKey
             },
-            9000
-          );
-          if (!res.ok) {
-            const errTxt = await res.text().catch(() => "");
-            lastReason = "HTTP " + res.status + " (" + modelName + "): " + errTxt.slice(0, 120);
-            continue;
-          }
-          const data = await res.json().catch(() => null);
-          const parts =
-            data &&
-            data.candidates &&
-            data.candidates[0] &&
-            data.candidates[0].content &&
-            data.candidates[0].content.parts;
-          const text = Array.isArray(parts)
-            ? parts.map((p) => (p && p.text) || "").join("").trim()
-            : "";
-          if (text && text.length > 10) {
-            return { text, reason: null };
-          }
-        } catch (err) {
-          lastReason = (err && err.message) ? err.message : String(err);
+            body: JSON.stringify(bodyObj)
+          },
+          9000
+        );
+        if (!res.ok) {
+          const errTxt = await res.text().catch(() => "");
+          lastReason = "HTTP " + res.status + " (" + ver + "/" + modelName + "): " + errTxt.slice(0, 140);
+          continue;
         }
+        const data = await res.json().catch(() => null);
+        const parts =
+          data &&
+          data.candidates &&
+          data.candidates[0] &&
+          data.candidates[0].content &&
+          data.candidates[0].content.parts;
+        const text = Array.isArray(parts)
+          ? parts.map((p) => (p && p.text) || "").join("").trim()
+          : "";
+        if (text && text.length > 10) {
+          return { text, reason: null };
+        }
+      } catch (err) {
+        lastReason = (err && err.message) ? err.message : String(err);
       }
     }
   }
