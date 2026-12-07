@@ -1190,6 +1190,47 @@ export default function TeacherDashboard({
           >
             ውጤት አሳውቅ & Grade ስጥ
           </button>
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "10px" }}>
+        <button
+          type="button"
+          onClick={() => {
+            if (midScoreInput === "" || Number.isNaN(Number(midScoreInput))) {
+              setGradeNoticeMsg("እባክዎ መጀመሪያ የ Mid ውጤት በትክክል ያስገቡ።");
+              return;
+            }
+            setGradeNoticeMsg("የ Mid ውጤት (" + Number(midScoreInput) + " / " + midWeight + ") ተሳውቋል። (Grade የሚሰጠው Mid፣ Assignment እና Final ሶስቱም ሲሞሉ ብቻ ነው)");
+          }}
+          style={{ padding: "8px 12px", borderRadius: "6px", background: "#0284c7", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700" }}
+        >
+          Mid ብቻ አሳውቅ
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const hasMid = midScoreInput !== "" && !Number.isNaN(Number(midScoreInput));
+            const hasAssign = assignmentScoreInput !== "" && !Number.isNaN(Number(assignmentScoreInput));
+            const hasFinal = finalScoreInput !== "" && !Number.isNaN(Number(finalScoreInput));
+            if (!hasMid || !hasAssign || !hasFinal) {
+              setGradeNoticeMsg("Grade ለመስጠት Mid፣ Assignment እና Final ሶስቱም ውጤቶች በትክክል መሞላት አለባቸው።");
+              return;
+            }
+            const total = Number(midScoreInput) + Number(assignmentScoreInput) + Number(finalScoreInput);
+            let ltr = "F";
+            if (total >= gradeAPlusMin) ltr = "A+";
+            else if (total >= gradeAMin) ltr = "A";
+            else if (total >= gradeBPlusMin) ltr = "B+";
+            else if (total >= gradeBMin) ltr = "B";
+            else if (total >= gradeCMin) ltr = "C";
+            else if (total >= gradeDMin) ltr = "D";
+            setGradeNoticeMsg("Mid (" + Number(midScoreInput) + ") + Assignment (" + Number(assignmentScoreInput) + ") + Final (" + Number(finalScoreInput) + ") = " + total + " | የተሰጠ Grade: " + ltr + " (ተሳውቋል)");
+          }}
+          style={{ padding: "8px 12px", borderRadius: "6px", background: "#16a34a", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700" }}
+        >
+          ሁሉንም አሳውቅ & Grade ስጥ
+        </button>
+      </div>
+
         </div>
 
         {gradeNoticeMsg && (
