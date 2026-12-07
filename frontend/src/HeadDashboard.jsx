@@ -216,11 +216,7 @@ export default function HeadDashboard({
     setRegisteringTeacher(true);
     setNotice("");
     try {
-      const __ctrl = new AbortController();
-      const __t = setTimeout(() => __ctrl.abort(), 20000);
-      let res;
-      try {
-        res = await fetch(`${API_BASE}/staff/register-authority`, {
+      res = await fetch(`${API_BASE}/staff/register-authority`, {
         method: "POST",
         headers: authHeaders,
         body: JSON.stringify({
@@ -229,13 +225,8 @@ export default function HeadDashboard({
           department: headDept || teacherDeptInput.trim(),
           password: teacherPassInput.trim(),
           role: "teacher",
-        }),
-      
-        signal: __ctrl.signal,
+        })
       });
-      } finally {
-        clearTimeout(__t);
-      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setNoticeType("danger");

@@ -891,7 +891,7 @@ app.post("/api/staff/register-authority", authenticateToken, async (req, res) =>
         return res.status(400).json({ error: "Department is required for a Department Head." });
       }
       const [existingDeptHeads] = await queryWithTimeout(
-        "SELECT staff_id, full_name FROM staff_users WHERE LOWER(TRIM(role)) = 'head' AND LOWER(TRIM(department)) = LOWER(TRIM(?)) LIMIT 1",
+        "SELECT staff_id, full_name FROM staff_users WHERE LOWER(TRIM(role, 8000)) = 'head' AND LOWER(TRIM(department)) = LOWER(TRIM(?)) LIMIT 1",
         [finalDept]
       );
       if (existingDeptHeads.length > 0) {

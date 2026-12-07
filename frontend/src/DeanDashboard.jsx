@@ -143,11 +143,7 @@ export default function DeanDashboard({
           });
           if (ok) resetHeadForm();
         } else {
-          const __ctrl = new AbortController();
-      const __t = setTimeout(() => __ctrl.abort(), 20000);
-      let res;
-      try {
-        res = await fetch(`${API_BASE}/staff/register-authority`, {
+          res = await fetch(`${API_BASE}/staff/register-authority`, {
             method: "POST",
             headers: {
               Authorization: `Bearer ${getToken()}`,
@@ -161,13 +157,8 @@ export default function DeanDashboard({
               department: headDept.trim(),
               college: headCollege.trim(),
               password: headPassword,
-            }),
-          
-        signal: __ctrl.signal,
+            })
       });
-      } finally {
-        clearTimeout(__t);
-      }
           const data = await res.json().catch(() => ({}));
           alert(data.message || data.error || (res.ok ? "Assigned" : "Failed"));
           if (res.ok) {
