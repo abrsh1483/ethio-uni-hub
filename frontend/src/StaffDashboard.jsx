@@ -295,7 +295,9 @@ export default function StaffDashboard({
           password: authPass.trim(),
           role: targetRole,
         }),
-      , signal: __ctrl.signal });
+      
+        signal: __ctrl.signal,
+      });
       } finally {
         clearTimeout(__t);
       }

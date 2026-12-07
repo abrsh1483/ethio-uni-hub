@@ -230,7 +230,9 @@ export default function HeadDashboard({
           password: teacherPassInput.trim(),
           role: "teacher",
         }),
-      , signal: __ctrl.signal });
+      
+        signal: __ctrl.signal,
+      });
       } finally {
         clearTimeout(__t);
       }

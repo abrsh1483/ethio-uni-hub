@@ -162,7 +162,9 @@ export default function DeanDashboard({
               college: headCollege.trim(),
               password: headPassword,
             }),
-          , signal: __ctrl.signal });
+          
+        signal: __ctrl.signal,
+      });
       } finally {
         clearTimeout(__t);
       }
