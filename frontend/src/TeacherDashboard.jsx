@@ -231,42 +231,6 @@ export default function TeacherDashboard({
   onRefresh = null,
 }) {
   const [activeSection, setActiveSection] = useState("batches");
-
-  const [selectedBatchFilter, setSelectedBatchFilter] = useState("ALL");
-  const [examTargetBatch, setExamTargetBatch] = useState("SEM2-BATCH-2");
-  const [gradeByStudentId, setGradeByStudentId] = useState("INU1600702");
-  const [gradeByCourseCode, setGradeByCourseCode] = useState("ITEC3102");
-  const [studentExamAnswersById, setStudentExamAnswersById] = useState([
-    {
-      studentId: "INU1600702",
-      fullName: "ABRHAM MINALE BELETE",
-      batchCode: "SEM2-BATCH-2",
-      courseCode: "ITEC3102",
-      score: "26 / 30",
-      answersSummary: "TF-1: True, TF-2: False, MC-1: B, FB-1: location independent",
-    },
-  ]);
-
-  const batchListOptions = useMemo(() => {
-    const set = new Set(["SEM2-BATCH-1", "SEM2-BATCH-2"]);
-    (batches || []).forEach((b) => {
-      if (b?.batch_code) set.add(String(b.batch_code));
-    });
-    (flatAssignedStudents || []).forEach((r) => {
-      if (r?.batchCode) set.add(String(r.batchCode));
-    });
-    return Array.from(set);
-  }, [batches, flatAssignedStudents]);
-
-  const visibleAssignedStudents = useMemo(() => {
-    if (!selectedBatchFilter || selectedBatchFilter === "ALL") {
-      return flatAssignedStudents;
-    }
-    return flatAssignedStudents.filter(
-      (r) => String(r.batchCode || "").toUpperCase() === String(selectedBatchFilter).toUpperCase()
-    );
-  }, [flatAssignedStudents, selectedBatchFilter]);
-
   const [quickJump, setQuickJump] = useState("batches");
   const [batches, setBatches] = useState([]);
   const [loadingBatches, setLoadingBatches] = useState(false);
