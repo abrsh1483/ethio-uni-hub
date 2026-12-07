@@ -1,22 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { DISTRIBUTED_SYSTEMS_EXAM_BANK, gradeExamSubmission } from "./distributedSystemsExamBank";
 
-function getAvailableExamsForStudent() {
-  let saved = [];
-  try {
-    saved = JSON.parse(localStorage.getItem("ethio_uni_hub_published_exams_v1") || "[]");
-  } catch {}
-  const defaultExam = {
-    id: "DS-3102-DEFAULT",
-    courseCode: "ITEC3102",
-    batchCode: "SEM2-BATCH-1",
-    verificationCode: "DS2026",
-    durationMinutes: 60,
-    questions: DISTRIBUTED_SYSTEMS_EXAM_BANK.questions,
-  };
-  return Array.isArray(saved) && saved.length > 0 ? saved : [defaultExam];
-}
-
 const EXAMS_STORAGE_KEY = "ethio_uni_hub_published_exams_v1";
 const SUBMISSIONS_STORAGE_KEY = "ethio_uni_hub_exam_submissions_v1";
 const RELEASE_STORAGE_KEY = "ethio_uni_hub_answers_released_v1";
