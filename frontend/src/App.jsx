@@ -295,37 +295,30 @@ function App() {
 
   async function handleCreateAccount(payload) {
     try {
-      const res = await apiFetch("/api/staff/register-authority", {
+      const data = await apiFetch("/api/staff/register-authority", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data = await res.json().catch(() => ({}));
-      alert(data.message || data.error || (res.ok ? "Saved" : "Failed"));
-      if (res.ok) {
-        await refreshAllData();
-        return true;
-      }
-      return false;
+      alert(data?.message || data?.error || "Saved");
+      await refreshAllData();
+      return true;
     } catch (err) {
-      alert((err && err.message) || t.netErr);
+      alert((err && err.message) || t.netErr || "Failed to create account.");
       return false;
     }
   }
 
   async function handleUpdateAccount(idOrCode, payload) {
     try {
-      const res = await apiFetch(`/api/staff/authorities/${encodeURIComponent(idOrCode)}`, {
+      const data = await apiFetch(`/api/staff/authorities/${encodeURIComponent(idOrCode)}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
       });
-      const data = await res.json().catch(() => ({}));
-      alert(data.message || data.error || (res.ok ? "Updated" : "Failed"));
-      if (res.ok) { await refreshAllData(); return true; }
-      return false;
-    } catch {
-      alert(t.netErr);
+      alert(data?.message || data?.error || "Updated");
+      await refreshAllData();
+      return true;
+    } catch (err) {
+      alert((err && err.message) || t.netErr || "Failed to update account.");
       return false;
     }
   }
@@ -334,13 +327,14 @@ function App() {
     const target = code || idOrCode;
     if (!window.confirm(`Delete account ${target}?`)) return false;
     try {
-      const res = await apiFetch(`/api/staff/authorities/${encodeURIComponent(idOrCode)}`, { method: "DELETE" });
-      const data = await res.json().catch(() => ({}));
-      alert(data.message || data.error || (res.ok ? "Deleted" : "Failed"));
-      if (res.ok) { await refreshAllData(); return true; }
-      return false;
-    } catch {
-      alert(t.netErr);
+      const data = await apiFetch(`/api/staff/authorities/${encodeURIComponent(idOrCode)}`, {
+        method: "DELETE",
+      });
+      alert(data?.message || data?.error || "Deleted");
+      await refreshAllData();
+      return true;
+    } catch (err) {
+      alert((err && err.message) || t.netErr || "Failed to delete account.");
       return false;
     }
   }
