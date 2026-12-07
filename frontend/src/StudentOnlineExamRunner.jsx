@@ -3,6 +3,7 @@ import { DISTRIBUTED_SYSTEMS_EXAM_BANK, gradeExamSubmission } from "./distribute
 
 const EXAMS_KEY = "ethio_uni_hub_published_exams_v1";
 const SUBS_KEY = "ethio_uni_hub_exam_submissions_v1";
+const TEACHER_SCORES_KEY = "ethio_uni_hub_teacher_exam_scores_v1";
 
 function hasSubmittedBefore(studentId, courseCode) {
   const sid = String(studentId || "").trim().toUpperCase();
@@ -35,7 +36,6 @@ function isVerificationExpired(examObj) {
 }
 
 export default function StudentOnlineExamRunner({ student = null }) {
-  // Empty inputs so only the student types Course Code, Student ID, and Verification Code
   const [courseCode, setCourseCode] = useState("");
   const [studentId, setStudentId] = useState("");
   const [verificationCode, setVerificationCode] = useState("");
@@ -62,8 +62,10 @@ export default function StudentOnlineExamRunner({ student = null }) {
     const rec = {
       id: Date.now(),
       studentId: String(active.studentId || "").trim().toUpperCase(),
-      studentName: student?.full_name || "Student",
+      studentName: (student && (student.full_name || student.name)) || active.studentName || "Student",
       courseCode: String(active.courseCode || "").trim().toUpperCase(),
+      score: g.correctCount,
+      total: g.totalQuestions,
       scoreText: g.correctCount + " / " + g.totalQuestions,
       autoSubmitted: auto,
       details: g.details,
@@ -72,25 +74,16 @@ export default function StudentOnlineExamRunner({ student = null }) {
     try {
       const prev = JSON.parse(localStorage.getItem(SUBS_KEY) || "[]");
       localStorage.setItem(SUBS_KEY, JSON.stringify([rec, ...(Array.isArray(prev) ? prev : [])]));
-
-    try {
-      const teacherScoresKey = "ethio_uni_hub_teacher_exam_scores_v1";
-      const existingScores = JSON.parse(localStorage.getItem(teacherScoresKey) || "[]");
-      const entry = {
-        id: Date.now(),
-        studentId: String(active.studentId || "").trim().toUpperCase(),
-        studentName: student?.full_name || "ABRHAM MINALE BELETE",
-        courseCode: String(active.courseCode || "ITEC3102").trim().toUpperCase(),
-        score: g.correctCount,
-        total: g.totalQuestions,
-        scoreText: g.correctCount + " / " + g.totalQuestions,
-        autoSubmitted: Boolean(auto),
-        submittedAt: new Date().toISOString()
-      };
-      localStorage.setItem(teacherScoresKey, JSON.stringify([entry, ...(Array.isArray(existingScores) ? existingScores : [])]));
+      const prevTeacher = JSON.parse(localStorage.getItem(TEACHER_SCORES_KEY) || "[]");
+      localStorage.setItem(TEACHER_SCORES_KEY, JSON.stringify([rec, ...(Array.isArray(prevTeacher) ? prevTeacher : [])]));
     } catch {}
-  
-    } catch {}
+    if (typeof fetch === "function") {
+      fetch("/api/exams/submissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(rec),
+      }).catch(() => {});
+    }
     setExam(null);
     setSubmitted(true);
     setNotice(
@@ -141,10 +134,12 @@ export default function StudentOnlineExamRunner({ student = null }) {
 
     let list = [];
     try {
-      list = JSON.parse(localStorage.getItem(EXAMS_KEY) || "[]");
+      const pub = JSON.parse(localStorage.getItem(EXAMS_KEY) || "[]");
+      const avail = JSON.parse(localStorage.getItem("ethio_uni_hub_student_available_exams_v1") || "[]");
+      list = [...(Array.isArray(avail) ? avail : []), ...(Array.isArray(pub) ? pub : [])];
     } catch {}
 
-    const matched = (Array.isArray(list) ? list : []).find(
+    const matched = list.find(
       (x) =>
         String(x.verificationCode || "").trim().toLowerCase() === vCode.toLowerCase() &&
         String(x.courseCode || "ITEC3102").trim().toUpperCase() === cCode
@@ -177,7 +172,7 @@ export default function StudentOnlineExamRunner({ student = null }) {
     setExam({ courseCode: cCode, studentId: sId, questions: qs });
   };
 
-  const q = exam?.questions?.[idx];
+  const q = exam && exam.questions ? exam.questions[idx] : null;
 
   return (
     <div style={{ marginTop: "12px", padding: "14px", borderRadius: "10px", border: "1px solid #334155", background: "rgba(15,23,42,0.85)" }}>
@@ -255,7 +250,7 @@ export default function StudentOnlineExamRunner({ student = null }) {
                       name={"q-" + q.id}
                       checked={answers[q.id] === opt}
                       onChange={() => setAnswers((p) => ({ ...p, [q.id]: opt }))}
-                    />{" "}
+                    />
                     {opt}
                   </label>
                 ))}
@@ -270,7 +265,7 @@ export default function StudentOnlineExamRunner({ student = null }) {
                           name={"q-" + q.id}
                           checked={answers[q.id] === ltr}
                           onChange={() => setAnswers((p) => ({ ...p, [q.id]: ltr }))}
-                        />{" "}
+                        />
                         {c}
                       </label>
                     </div>
