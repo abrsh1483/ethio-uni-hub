@@ -72,6 +72,24 @@ export default function StudentOnlineExamRunner({ student = null }) {
     try {
       const prev = JSON.parse(localStorage.getItem(SUBS_KEY) || "[]");
       localStorage.setItem(SUBS_KEY, JSON.stringify([rec, ...(Array.isArray(prev) ? prev : [])]));
+
+    try {
+      const teacherScoresKey = "ethio_uni_hub_teacher_exam_scores_v1";
+      const existingScores = JSON.parse(localStorage.getItem(teacherScoresKey) || "[]");
+      const entry = {
+        id: Date.now(),
+        studentId: String(active.studentId || "").trim().toUpperCase(),
+        studentName: student?.full_name || "ABRHAM MINALE BELETE",
+        courseCode: String(active.courseCode || "ITEC3102").trim().toUpperCase(),
+        score: g.correctCount,
+        total: g.totalQuestions,
+        scoreText: g.correctCount + " / " + g.totalQuestions,
+        autoSubmitted: Boolean(auto),
+        submittedAt: new Date().toISOString()
+      };
+      localStorage.setItem(teacherScoresKey, JSON.stringify([entry, ...(Array.isArray(existingScores) ? existingScores : [])]));
+    } catch {}
+  
     } catch {}
     setExam(null);
     setSubmitted(true);
