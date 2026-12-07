@@ -16,7 +16,6 @@ function getStoredToken() {
   );
 }
 
-
 function sanitizeNameInput(value) {
   return String(value || "").replace(/[^A-Za-z\u1200-\u137F\s'-]/g, "");
 }
@@ -47,6 +46,11 @@ export default function DeanDashboard({
     dashboardData?.college ||
     "College of Engineering and Technology";
 
+  const deanKey = String(staffUser?.staff_code || staffUser?.full_name || "dean")
+    .trim()
+    .toLowerCase();
+  const clearStorageKey = `dean_cleared_courses_${deanKey}`;
+
   // Closed by default so forms and tables only show when their button is clicked
   const [activeDeanAction, setActiveDeanAction] = useState(null);
 
@@ -64,6 +68,22 @@ export default function DeanDashboard({
   const [localHeads, setLocalHeads] = useState([]);
   const [fetchedHeads, setFetchedHeads] = useState([]);
   const [refreshingData, setRefreshingData] = useState(false);
+
+  // Cleared default list + custom college courses added by this Dean
+  const [listCleared, setListCleared] = useState(() => {
+    try {
+      return localStorage.getItem(clearStorageKey) === "1";
+    } catch {
+      return true;
+    }
+  });
+  const [customCourses, setCustomCourses] = useState([]);
+  const [newCourseCode, setNewCourseCode] = useState("");
+  const [newCourseTitle, setNewCourseTitle] = useState("");
+  const [newCourseDept, setNewCourseDept] = useState("Information Technology");
+  const [newCourseYear, setNewCourseYear] = useState("1");
+  const [newCourseSem, setNewCourseSem] = useState("1");
+  const [savingCourse, setSavingCourse] = useState(false);
 
   // Dean profile state
   const [myName, setMyName] = useState(staffUser?.full_name || "");
@@ -90,6 +110,16 @@ export default function DeanDashboard({
     setMyCollege(col);
     setHeadCollege((cur) => cur || col);
   }, [staffUser, dashboardData]);
+
+  useEffect(() => {
+    try {
+      const savedClear = localStorage.getItem(clearStorageKey);
+      // Default to cleared (clean slate) unless explicitly restored
+      setListCleared(savedClear === null ? true : savedClear === "1");
+    } catch {
+      setListCleared(true);
+    }
+  }, [clearStorageKey]);
 
   const deanFetch = async (url, opts = {}) => {
     const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -175,6 +205,99 @@ export default function DeanDashboard({
     return Array.from(map.values());
   }, [safeAccounts, fetchedHeads, localHeads]);
 
+  // Scoped college courses: when cleared, only show newly added/scoped courses for this dean
+  const visibleCollegeCourses = useMemo(() => {
+    const baseList = listCleared ? [] : safeCourses;
+    const merged = [...baseList, ...customCourses];
+    const seen = new Set();
+    return merged.filter((c) => {
+      const k = String(c?.code || c?.course_code || c?.title || c?.course_name || Math.random()).toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }, [listCleared, safeCourses, customCourses]);
+
+  const handleClearCoursesList = () => {
+    setListCleared(true);
+    setCustomCourses([]);
+    try {
+      localStorage.setItem(clearStorageKey, "1");
+    } catch {
+      // ignore storage error
+    }
+    showNotice(
+      isAm
+        ? "የኮርሶች ዝርዝር ጸድቷል። አዲስ መረጃ ማስገባት ይችላሉ።"
+        : "Courses list cleared. You can now enter new course data.",
+      "success"
+    );
+  };
+
+  const handleAddCourseSubmit = async (e) => {
+    e.preventDefault();
+    const code = newCourseCode.trim();
+    const title = newCourseTitle.trim();
+    const dept = newCourseDept.trim() || "Information Technology";
+    const yr = Number(newCourseYear) || 1;
+    const sem = Number(newCourseSem) || 1;
+
+    if (!code || !title) {
+      showNotice(
+        isAm ? "እባክዎ የኮርስ ኮድ እና ርዕስ ያስገቡ።" : "Please enter Course Code and Course Title.",
+        "error"
+      );
+      return;
+    }
+
+    setSavingCourse(true);
+    try {
+      const payload = {
+        code,
+        course_code: code,
+        title,
+        course_name: title,
+        department: dept,
+        college: defaultCollege,
+        year_of_study: yr,
+        semester: sem,
+      };
+
+      try {
+        await deanFetch(`${API_BASE}/staff/courses`, {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify(payload),
+        });
+      } catch {
+        // Keep local addition even if backend route rejects duplicate/unscoped
+      }
+
+      setCustomCourses((prev) => [
+        ...prev.filter(
+          (item) =>
+            String(item.code || item.course_code || "").toLowerCase() !== code.toLowerCase()
+        ),
+        payload,
+      ]);
+      setNewCourseCode("");
+      setNewCourseTitle("");
+      if (typeof onRefresh === "function") {
+        await onRefresh();
+      }
+      showNotice(
+        isAm
+          ? `ኮርስ "${code} - ${title}" በ${dept} ተጨምሯል።`
+          : `Added course "${code} - ${title}" under ${dept}.`,
+        "success"
+      );
+    } catch (err) {
+      showNotice(err?.message || "Failed to add course.", "error");
+    } finally {
+      setSavingCourse(false);
+    }
+  };
+
   const resetHeadForm = () => {
     setEditingCode("");
     setHeadCode("");
@@ -220,22 +343,21 @@ export default function DeanDashboard({
     const cleanEmail = headEmail.trim();
     const cleanPassword = headPassword.trim();
 
+    if (!cleanCode || !cleanName || !cleanDept) {
+      showNotice(
+        isAm
+          ? "እባክዎ Head Staff Code፣ Full Name እና Department ያስገቡ።"
+          : "Please enter Head Staff Code, Full Name, and Department.",
+        "error"
+      );
+      return;
+    }
 
     if (!isLettersOnlyName(cleanName)) {
       showNotice(
         isAm
           ? "ስም ፊደላትን ብቻ መያዝ አለበት (ቁጥር አይፈቀድም)።"
           : "Full Name must contain letters only (numbers are not allowed).",
-        "error"
-      );
-      return;
-    }
-
-    if (!cleanCode || !cleanName || !cleanDept) {
-      showNotice(
-        isAm
-          ? "እባክዎ Head Staff Code፣ Full Name እና Department ያስገቡ።"
-          : "Please enter Head Staff Code, Full Name, and Department.",
         "error"
       );
       return;
@@ -382,6 +504,15 @@ export default function DeanDashboard({
 
   const handleProfileSave = async (e) => {
     e.preventDefault();
+    if (!isLettersOnlyName(myName)) {
+      showNotice(
+        isAm
+          ? "ስም ፊደላትን ብቻ መያዝ አለበት (ቁጥር አይፈቀድም)።"
+          : "Full Name must contain letters only (numbers are not allowed).",
+        "error"
+      );
+      return;
+    }
     setSavingProfile(true);
     try {
       await deanFetch(`${API_BASE}/staff/profile`, {
@@ -478,7 +609,7 @@ export default function DeanDashboard({
           </div>
           <div style={statCardStyle}>
             <div style={mutedStyle}>{isAm ? "ጠቅላላ ኮርሶች" : "Total Courses"}</div>
-            <div style={statNumStyle}>{safeCourses.length}</div>
+            <div style={statNumStyle}>{visibleCollegeCourses.length}</div>
           </div>
           <div style={statCardStyle}>
             <div style={mutedStyle}>{isAm ? "የተመዘገቡ ተማሪዎች" : "Registered Students"}</div>
@@ -560,7 +691,7 @@ export default function DeanDashboard({
               <label style={labelStyle}>Full Name</label>
               <input
                 type="text"
-                placeholder="Full Name"
+                placeholder="Letters only (e.g. haymanot)"
                 value={headName}
                 onChange={(e) => setHeadName(sanitizeNameInput(e.target.value))}
                 style={inputStyle}
@@ -689,13 +820,92 @@ export default function DeanDashboard({
         </div>
       )}
 
-      {/* 3. College Courses & Students Table */}
+      {/* 3. Scoped College Courses & New Course Entry */}
       {activeDeanAction === "overview_data" && (
         <div style={cardStyle}>
-          <h5 style={sectionHeading}>
-            {isAm ? "የኮሌጅ ኮርሶች እና ተማሪዎች" : "College Overview & Courses"}
-          </h5>
-          <div style={{ overflowX: "auto", marginTop: 12 }}>
+          <div style={headerRowStyle}>
+            <h5 style={sectionHeading}>
+              {isAm ? "የኮሌጅ ኮርሶች እና ተማሪዎች" : "College Courses & Students"}
+            </h5>
+            <button type="button" onClick={handleClearCoursesList} style={dangerBtn}>
+              {isAm ? "ዝርዝሩን አጽዳ (Clear)" : "Clear List"}
+            </button>
+          </div>
+
+          <form onSubmit={handleAddCourseSubmit} style={{ ...grid3, marginTop: 14 }}>
+            <div style={{ minWidth: 0 }}>
+              <label style={labelStyle}>{isAm ? "የኮርስ ኮድ" : "Course Code"}</label>
+              <input
+                type="text"
+                placeholder="e.g. INSY301"
+                value={newCourseCode}
+                onChange={(e) => setNewCourseCode(e.target.value)}
+                style={inputStyle}
+                required
+              />
+            </div>
+
+            <div style={{ minWidth: 0 }}>
+              <label style={labelStyle}>{isAm ? "የኮርስ ስም" : "Course Title"}</label>
+              <input
+                type="text"
+                placeholder="e.g. Distributed Systems"
+                value={newCourseTitle}
+                onChange={(e) => setNewCourseTitle(e.target.value)}
+                style={inputStyle}
+                required
+              />
+            </div>
+
+            <div style={{ minWidth: 0 }}>
+              <label style={labelStyle}>{isAm ? "ዲፓርትመንት" : "Department"}</label>
+              <input
+                type="text"
+                placeholder="e.g. Information Technology"
+                value={newCourseDept}
+                onChange={(e) => setNewCourseDept(e.target.value)}
+                style={inputStyle}
+              />
+            </div>
+
+            <div style={{ minWidth: 0 }}>
+              <label style={labelStyle}>{isAm ? "ዓመት (Year)" : "Year"}</label>
+              <input
+                type="number"
+                min="1"
+                max="7"
+                value={newCourseYear}
+                onChange={(e) => setNewCourseYear(e.target.value)}
+                style={inputStyle}
+              />
+            </div>
+
+            <div style={{ minWidth: 0 }}>
+              <label style={labelStyle}>{isAm ? "ሴሚስተር (Sem)" : "Semester"}</label>
+              <input
+                type="number"
+                min="1"
+                max="3"
+                value={newCourseSem}
+                onChange={(e) => setNewCourseSem(e.target.value)}
+                style={inputStyle}
+              />
+            </div>
+
+            <div style={{ display: "flex", alignItems: "flex-end" }}>
+              <button type="submit" disabled={savingCourse} style={primaryBlueBtn}>
+                {savingCourse
+                  ? isAm
+                    ? "በማስገባት ላይ..."
+                    : "Adding..."
+                  : isAm
+                  ? "አዲስ ኮርስ ጨምር"
+                  : "Add Course"}
+              </button>
+            </div>
+          </form>
+
+          <div style={{ overflowX: "auto", marginTop: 16 }}>
             <table style={tableStyle}>
               <thead>
                 <tr>
@@ -706,14 +916,16 @@ export default function DeanDashboard({
                 </tr>
               </thead>
               <tbody>
-                {safeCourses.length === 0 ? (
+                {visibleCollegeCourses.length === 0 ? (
                   <tr>
                     <td colSpan={4} style={{ ...tdStyle, textAlign: "center", color: "#94a3b8" }}>
-                      {isAm ? "ምንም ኮርስ አልተገኘም።" : "No courses available."}
+                      {isAm
+                        ? "ዝርዝሩ ጸድቷል። ከላይ አዲስ ኮርስ ማስገባት ይችላሉ።"
+                        : "List is clean. Add new course data above."}
                     </td>
                   </tr>
                 ) : (
-                  safeCourses.map((c, idx) => (
+                  visibleCollegeCourses.map((c, idx) => (
                     <tr key={c.course_id || c.code || idx}>
                       <td style={tdStyle}>{c.code || c.course_code}</td>
                       <td style={tdStyle}>{c.title || c.course_name}</td>
