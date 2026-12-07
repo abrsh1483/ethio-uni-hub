@@ -26,6 +26,42 @@ export default function HeadDashboard({
   const isAm = lang === "am";
   const token = getStoredToken();
   const headDept = String(staffUser?.department || "").trim();
+  const headAccountKey = String(staffUser?.staff_code || staffUser?.code || staffUser?.full_name || "head")
+    .trim()
+    .toLowerCase();
+  const headClearedKey = `head_cleared_courses_${headAccountKey}`;
+  const headCustomCoursesKey = `head_custom_courses_${headAccountKey}`;
+
+  const [headCoursesCleared, setHeadCoursesCleared] = useState(() => {
+    try {
+      return localStorage.getItem(headClearedKey) === "1";
+    } catch {
+      return true;
+    }
+  });
+
+  const [headScopedCourses, setHeadScopedCourses] = useState(() => {
+    try {
+      const raw = localStorage.getItem(headCustomCoursesKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      const savedClear = localStorage.getItem(headClearedKey);
+      setHeadCoursesCleared(savedClear === null ? true : savedClear === "1");
+      const raw = localStorage.getItem(headCustomCoursesKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      setHeadScopedCourses(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      setHeadCoursesCleared(true);
+      setHeadScopedCourses([]);
+    }
+  }, [headClearedKey, headCustomCoursesKey]);
 
   const isSameDepartment = (recordDept) => {
     const rec = String(recordDept || "").trim().toLowerCase();
@@ -217,12 +253,30 @@ export default function HeadDashboard({
   }, [teachers, teacherFullName]);
 
   const deptCourses = useMemo(() => {
-    const list = Array.isArray(courses) ? courses : [];
-    return list.filter((c) => {
-      if (isCommonCourse(c)) return false;
-      return headDept ? isSameDepartment(c?.department) : true;
+    const propList = Array.isArray(courses) ? courses : [];
+    const scopedFromProps = headCoursesCleared
+      ? []
+      : propList.filter((c) => {
+          if (isCommonCourse(c)) return false;
+          const creator = String(
+            c?.created_by_staff_code || c?.created_by || c?.head_code || c?.staff_code || ""
+          )
+            .trim()
+            .toLowerCase();
+          if (creator && creator !== headAccountKey) return false;
+          return headDept ? isSameDepartment(c?.department) : true;
+        });
+
+    const combined = [...scopedFromProps, ...headScopedCourses];
+    const seen = new Set();
+    return combined.filter((c) => {
+      const k = String(c?.code || c?.course_code || c?.title || c?.course_name || "").trim().toLowerCase();
+      if (!k) return true;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
     });
-  }, [courses, headDept]);
+  }, [courses, headDept, headAccountKey, headCoursesCleared, headScopedCourses]);
 
   const deptStudents = useMemo(() => {
     const list = Array.isArray(students) ? students : [];
