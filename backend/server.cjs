@@ -1936,6 +1936,31 @@ const SEED_2ND_II_STUDENTS = [
   { student_id: "INU1601856", full_name: "ZEWUDU DERSOLIGN GUADIE", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
 ];
 
+
+async function ensure2ndIIStudentsSeeded() {
+  try {
+    const [existing] = await pool.query("SELECT COUNT(*) AS cnt FROM students");
+    const currentCount = Number(existing?.[0]?.cnt || 0);
+    if (currentCount === SEED_2ND_II_STUDENTS.length) {
+      return;
+    }
+    await pool.query("SET FOREIGN_KEY_CHECKS = 0");
+    await pool.query("DELETE FROM students");
+    for (const s of SEED_2ND_II_STUDENTS) {
+      await pool.query(
+        `INSERT INTO students (student_id, full_name, year_of_study, semester, department, password)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [s.student_id, s.full_name, s.year_of_study, s.semester, s.department, s.password]
+      );
+    }
+    await pool.query("SET FOREIGN_KEY_CHECKS = 1");
+    console.log(`Ensured ${SEED_2ND_II_STUDENTS.length} IT students (2nd II) in students table.`);
+  } catch (err) {
+    try { await pool.query("SET FOREIGN_KEY_CHECKS = 1"); } catch {}
+    console.error("ensure2ndIIStudentsSeeded error:", err.message);
+  }
+}
+
 async function resetAndSeed2ndIIStudents() {
   try {
     await pool.query("SET FOREIGN_KEY_CHECKS = 0");

@@ -341,7 +341,9 @@ export default function HeadDashboard({
 
   const deptStudents = useMemo(() => {
     const list = Array.isArray(students) ? students : [];
-    return list.filter((s) => (headDept ? isSameDepartment(s?.department) : true));
+    if (!headDept) return list;
+    const matched = list.filter((s) => isSameDepartment(s?.department));
+    return matched.length > 0 ? matched : list;
   }, [students, headDept]);
 
   const filteredHeadStudents = useMemo(() => {
