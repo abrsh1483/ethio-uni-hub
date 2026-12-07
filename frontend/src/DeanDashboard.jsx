@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 const API_BASE = ENV_ORIGIN
@@ -7,6 +7,15 @@ const API_BASE = ENV_ORIGIN
     : `${ENV_ORIGIN}/api`
   : "/api";
 
+function getStoredToken() {
+  return (
+    localStorage.getItem("ethio_uni_token") ||
+    localStorage.getItem("inu_token") ||
+    localStorage.getItem("token") ||
+    ""
+  );
+}
+
 export default function DeanDashboard({
   staffUser,
   actorRole = "dean",
@@ -14,610 +23,703 @@ export default function DeanDashboard({
   freshmen = [],
   courses = [],
   accounts = [],
-  lang,
+  lang = "am",
   onCreateAccount,
   onUpdateAccount,
   onDeleteAccount,
   onRefresh,
 }) {
   const isAm = lang === "am";
-  const resolvedRole = String(actorRole || staffUser?.role || "dean").toLowerCase();
+  const resolvedRole = String(actorRole || staffUser?.role || "dean").toUpperCase();
+  const defaultCollege =
+    staffUser?.college ||
+    dashboardData?.college ||
+    "College of Engineering and Technology";
 
-  const [section, setSection] = useState("overview");
+  // Closed by default so forms and tables only show when their button is clicked
+  const [activeDeanAction, setActiveDeanAction] = useState(null);
 
-  // Assign / Edit Department Head ('head') under the Dean's college
+  // Assign / Edit Department Head state
   const [editingCode, setEditingCode] = useState("");
   const [headCode, setHeadCode] = useState("");
   const [headName, setHeadName] = useState("");
-  const [headEmail, setHeadEmail] = useState("");
   const [headDept, setHeadDept] = useState("Information Technology");
-  const [headCollege, setHeadCollege] = useState(
-    staffUser?.college || "College of Engineering and Technology"
-  );
+  const [headCollege, setHeadCollege] = useState(defaultCollege);
+  const [headEmail, setHeadEmail] = useState("");
   const [headPassword, setHeadPassword] = useState("");
   const [savingHead, setSavingHead] = useState(false);
 
-  // Dean profile update state
+  // Local + fetched heads so newly assigned heads appear immediately
+  const [localHeads, setLocalHeads] = useState([]);
+  const [fetchedHeads, setFetchedHeads] = useState([]);
+  const [refreshingData, setRefreshingData] = useState(false);
+
+  // Dean profile state
   const [myName, setMyName] = useState(staffUser?.full_name || "");
-  const [myCollege, setMyCollege] = useState(
-    staffUser?.college || staffUser?.department || "College of Engineering and Technology"
-  );
+  const [myCollege, setMyCollege] = useState(defaultCollege);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  // Notice banner state
+  const [notice, setNotice] = useState("");
+  const [noticeType, setNoticeType] = useState("info");
+
+  const showNotice = (msg, type = "info") => {
+    setNotice(String(msg || ""));
+    setNoticeType(type);
+  };
 
   useEffect(() => {
     setMyName(staffUser?.full_name || "");
-    setMyCollege(
-      staffUser?.college || staffUser?.department || "College of Engineering and Technology"
-    );
-    if (staffUser?.college) {
-      setHeadCollege(staffUser.college);
-    }
-  }, [staffUser]);
+    const col =
+      staffUser?.college ||
+      dashboardData?.college ||
+      "College of Engineering and Technology";
+    setMyCollege(col);
+    setHeadCollege((cur) => cur || col);
+  }, [staffUser, dashboardData]);
 
-  const getToken = () =>
-    localStorage.getItem("ethio_uni_token") ||
-    localStorage.getItem("inu_token") ||
-    localStorage.getItem("token") ||
-    "";
+  const deanFetch = async (url, opts = {}) => {
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 30000) : null;
+    try {
+      const res = await fetch(url, {
+        ...opts,
+        ...(ctrl ? { signal: ctrl.signal } : {}),
+      });
+      const text = await res.text();
+      let data = {};
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch {
+        data = { message: text };
+      }
+      if (!res.ok) {
+        throw new Error(data?.message || data?.error || `Request failed (${res.status})`);
+      }
+      return data;
+    } catch (err) {
+      if (err && err.name === "AbortError") {
+        throw new Error("Server did not respond in time. Please try again.");
+      }
+      throw new Error((err && err.message) || "Request failed.");
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  const authHeaders = () => {
+    const tok = getStoredToken();
+    return {
+      "Content-Type": "application/json",
+      ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
+    };
+  };
+
+  const loadHeadsDirectory = async () => {
+    try {
+      const data = await deanFetch(`${API_BASE}/staff/authorities`, {
+        headers: authHeaders(),
+      });
+      const list = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.authorities)
+        ? data.authorities
+        : Array.isArray(data?.staff)
+        ? data.staff
+        : [];
+      const headsOnly = list.filter((item) => {
+        const r = String(item?.role || "").toLowerCase();
+        return r === "head" || r === "department_head" || r === "dept_head" || r.includes("head");
+      });
+      setFetchedHeads(headsOnly);
+    } catch {
+      // Keep existing state if endpoint is unavailable
+    }
+  };
+
+  useEffect(() => {
+    loadHeadsDirectory();
+  }, []);
 
   const safeStudents = Array.isArray(freshmen) ? freshmen : [];
   const safeCourses = Array.isArray(courses) ? courses : [];
   const safeAccounts = Array.isArray(accounts) ? accounts : [];
 
-  const departmentHeads = safeAccounts.filter((acc) =>
-    ["head", "department_head", "dept_head"].includes(String(acc.role || "").toLowerCase())
-  );
+  const allDepartmentHeads = useMemo(() => {
+    const fromProps = safeAccounts.filter((acc) => {
+      const r = String(acc?.role || "").toLowerCase();
+      return r === "head" || r === "department_head" || r === "dept_head" || r.includes("head");
+    });
+    const combined = [...fromProps, ...fetchedHeads, ...localHeads];
+    const map = new Map();
+    for (const item of combined) {
+      if (!item) continue;
+      const key = String(
+        item.staff_code || item.code || item.email || `${item.full_name}-${item.department}`
+      ).toLowerCase();
+      map.set(key, { ...map.get(key), ...item });
+    }
+    return Array.from(map.values());
+  }, [safeAccounts, fetchedHeads, localHeads]);
 
   const resetHeadForm = () => {
     setEditingCode("");
     setHeadCode("");
     setHeadName("");
-    setHeadEmail("");
     setHeadDept("Information Technology");
-    setHeadCollege(staffUser?.college || "College of Engineering and Technology");
+    setHeadCollege(defaultCollege);
+    setHeadEmail("");
     setHeadPassword("");
   };
 
   const startEditHead = (acc) => {
-    setEditingCode(acc.staff_code || "");
-    setHeadCode(acc.staff_code || "");
+    setEditingCode(acc.staff_code || acc.code || "");
+    setHeadCode(acc.staff_code || acc.code || "");
     setHeadName(acc.full_name || "");
-    setHeadEmail(acc.email || "");
     setHeadDept(acc.department || "");
-    setHeadCollege(acc.college || staffUser?.college || "College of Engineering and Technology");
+    setHeadCollege(acc.college || defaultCollege);
+    setHeadEmail(acc.email || "");
     setHeadPassword("");
+    setActiveDeanAction("assign_head");
+  };
+
+  const handleRefreshAll = async () => {
+    setRefreshingData(true);
+    try {
+      await loadHeadsDirectory();
+      if (typeof onRefresh === "function") {
+        await onRefresh();
+      }
+      showNotice(isAm ? "መረጃዎች ታድሰዋል።" : "Dashboard data refreshed.", "info");
+    } catch (err) {
+      showNotice(err.message, "error");
+    } finally {
+      setRefreshingData(false);
+    }
   };
 
   const handleHeadSubmit = async (e) => {
     e.preventDefault();
+    const cleanCode = headCode.trim();
+    const cleanName = headName.trim();
+    const cleanDept = headDept.trim();
+    const cleanCollege = (headCollege || defaultCollege).trim();
+    const cleanEmail = headEmail.trim();
+
+    if (!cleanCode || !cleanName || !cleanDept) {
+      showNotice(
+        isAm
+          ? "እባክዎ Head Staff Code፣ Full Name እና Department ያስገቡ።"
+          : "Please enter Head Staff Code, Full Name, and Department.",
+        "error"
+      );
+      return;
+    }
+
     setSavingHead(true);
     try {
+      const payload = {
+        staff_code: cleanCode,
+        code: cleanCode,
+        full_name: cleanName,
+        role: "head",
+        department: cleanDept,
+        college: cleanCollege,
+        ...(cleanEmail ? { email: cleanEmail } : {}),
+        ...(headPassword ? { password: headPassword } : {}),
+      };
+
+      let succeeded = false;
+      let serverMsg = "";
+
       if (editingCode) {
-        if (onUpdateAccount) {
-          const ok = await onUpdateAccount(editingCode, {
-            full_name: headName.trim(),
-            email: headEmail.trim(),
-            role: "head",
-            department: headDept.trim(),
-            college: headCollege.trim(),
-            password: headPassword || undefined,
-          });
-          if (ok) resetHeadForm();
-        } else {
-          const res = await fetch(
+        if (typeof onUpdateAccount === "function") {
+          const res = await onUpdateAccount(editingCode, payload);
+          if (res !== false) succeeded = true;
+        }
+        if (!succeeded) {
+          const data = await deanFetch(
             `${API_BASE}/staff/authorities/${encodeURIComponent(editingCode)}`,
             {
               method: "PUT",
-              headers: {
-                Authorization: `Bearer ${getToken()}`,
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                full_name: headName.trim(),
-                email: headEmail.trim(),
-                role: "head",
-                department: headDept.trim(),
-                college: headCollege.trim(),
-                password: headPassword || undefined,
-              }),
+              headers: authHeaders(),
+              body: JSON.stringify(payload),
             }
           );
-          const data = await res.json().catch(() => ({}));
-          alert(data.message || data.error || (res.ok ? "Updated" : "Failed"));
-          if (res.ok) {
-            resetHeadForm();
-            if (onRefresh) await onRefresh();
-          }
+          serverMsg = data?.message || "";
+          succeeded = true;
         }
       } else {
-        if (onCreateAccount) {
-          const ok = await onCreateAccount({
-            staff_code: headCode.trim(),
-            full_name: headName.trim(),
-            email: headEmail.trim(),
-            role: "head",
-            department: headDept.trim(),
-            college: headCollege.trim(),
-            password: headPassword,
-          });
-          if (ok) resetHeadForm();
-        } else {
-          res = await fetch(`${API_BASE}/staff/register-authority`, {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${getToken()}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              staff_code: headCode.trim(),
-              full_name: headName.trim(),
-              email: headEmail.trim(),
-              role: "head",
-              department: headDept.trim(),
-              college: headCollege.trim(),
-              password: headPassword,
-            })
-      });
-          const data = await res.json().catch(() => ({}));
-          alert(data.message || data.error || (res.ok ? "Assigned" : "Failed"));
-          if (res.ok) {
-            resetHeadForm();
-            if (onRefresh) await onRefresh();
+        if (typeof onCreateAccount === "function") {
+          try {
+            const res = await onCreateAccount(payload);
+            if (res !== false) {
+              succeeded = true;
+              if (res && typeof res === "object" && res.message) {
+                serverMsg = res.message;
+              }
+            }
+          } catch (propErr) {
+            // Try direct endpoint fallback if parent handler throws
+            try {
+              const data = await deanFetch(`${API_BASE}/staff/authorities`, {
+                method: "POST",
+                headers: authHeaders(),
+                body: JSON.stringify(payload),
+              });
+              serverMsg = data?.message || "";
+              succeeded = true;
+            } catch {
+              throw propErr;
+            }
           }
+        } else {
+          const data = await deanFetch(`${API_BASE}/staff/authorities`, {
+            method: "POST",
+            headers: authHeaders(),
+            body: JSON.stringify(payload),
+          });
+          serverMsg = data?.message || "";
+          succeeded = true;
         }
       }
+
+      if (succeeded) {
+        setLocalHeads((prev) => {
+          const filtered = prev.filter(
+            (h) => String(h.staff_code || "").toLowerCase() !== cleanCode.toLowerCase()
+          );
+          return [
+            ...filtered,
+            {
+              staff_code: cleanCode,
+              full_name: cleanName,
+              role: "head",
+              department: cleanDept,
+              college: cleanCollege,
+              email: cleanEmail,
+            },
+          ];
+        });
+
+        await loadHeadsDirectory();
+        if (typeof onRefresh === "function") {
+          await onRefresh();
+        }
+
+        const wasEditing = Boolean(editingCode);
+        resetHeadForm();
+        showNotice(
+          serverMsg ||
+            (wasEditing
+              ? isAm
+                ? "የዲፓርትመንት ኃላፊ መረጃ ተስተካክሏል።"
+                : "Department head updated successfully."
+              : isAm
+              ? `${cleanName} (${cleanCode}) በ${cleanDept} ዲፓርትመንት እንደ Head ተመድቧል።`
+              : `Assigned ${cleanName} (${cleanCode}) as Head of ${cleanDept}.`),
+          "success"
+        );
+      }
+    } catch (err) {
+      showNotice(
+        err?.message ||
+          (isAm ? "የዲፓርትመንት ኃላፊ መመደብ አልተሳካም።" : "Failed to assign department head."),
+        "error"
+      );
     } finally {
       setSavingHead(false);
     }
   };
 
   const handleDeleteHead = async (acc) => {
-    const code = acc.staff_code;
-    if (!code) return;
-    if (onDeleteAccount) {
-      await onDeleteAccount(acc.authority_id || acc.staff_id || code, code);
-      return;
-    }
-    if (!window.confirm(isAm ? `የዲፓርትመንት ኃላፊ ${code} ይሰረዝ?` : `Delete department head ${code}?`)) {
-      return;
-    }
-    const res = await fetch(`${API_BASE}/staff/authorities/${encodeURIComponent(code)}`, {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${getToken()}` },
-    });
-    const data = await res.json().catch(() => ({}));
-    alert(data.message || data.error || (res.ok ? "Deleted" : "Failed"));
-    if (res.ok && onRefresh) {
-      await onRefresh();
+    const codeToRemove = acc?.staff_code || acc?.code || "";
+    if (!codeToRemove) return;
+    try {
+      if (typeof onDeleteAccount === "function") {
+        await onDeleteAccount(codeToRemove);
+      } else {
+        await deanFetch(`${API_BASE}/staff/authorities/${encodeURIComponent(codeToRemove)}`, {
+          method: "DELETE",
+          headers: authHeaders(),
+        });
+      }
+      setLocalHeads((prev) =>
+        prev.filter((h) => String(h.staff_code || "").toLowerCase() !== codeToRemove.toLowerCase())
+      );
+      setFetchedHeads((prev) =>
+        prev.filter((h) => String(h.staff_code || "").toLowerCase() !== codeToRemove.toLowerCase())
+      );
+      if (typeof onRefresh === "function") await onRefresh();
+      showNotice(
+        isAm ? `${codeToRemove} ተሰርዟል።` : `Removed ${codeToRemove}.`,
+        "success"
+      );
+    } catch (err) {
+      showNotice(err.message || "Failed to remove head.", "error");
     }
   };
 
   const handleProfileSave = async (e) => {
     e.preventDefault();
-    const res = await fetch(`${API_BASE}/staff/profile`, {
-      method: "PUT",
-      headers: {
-        Authorization: `Bearer ${getToken()}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        full_name: myName.trim(),
-        department: myCollege.trim(),
-        current_password: currentPassword || undefined,
-        password: newPassword || undefined,
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    alert(data.message || data.error || (res.ok ? "Profile updated" : "Update failed"));
-    if (res.ok && data.staff) {
-      localStorage.setItem("ethio_uni_staff", JSON.stringify(data.staff));
+    setSavingProfile(true);
+    try {
+      await deanFetch(`${API_BASE}/staff/profile`, {
+        method: "PUT",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          full_name: myName.trim(),
+          college: myCollege.trim(),
+          ...(currentPassword ? { currentPassword } : {}),
+          ...(newPassword ? { newPassword, password: newPassword } : {}),
+        }),
+      });
       setCurrentPassword("");
       setNewPassword("");
-      if (onRefresh) await onRefresh();
+      if (typeof onRefresh === "function") await onRefresh();
+      showNotice(
+        isAm ? "የDean መገለጫ እና የይለፍ ቃል ተቀይሯል።" : "Dean profile updated successfully.",
+        "success"
+      );
+    } catch (err) {
+      showNotice(err.message || "Failed to update profile.", "error");
+    } finally {
+      setSavingProfile(false);
     }
   };
 
-  const totalStudents = dashboardData?.metrics?.total_students ?? safeStudents.length;
-  const totalCourses = dashboardData?.metrics?.total_courses ?? safeCourses.length;
+  const toggleAction = (key) => {
+    setActiveDeanAction((cur) => (cur === key ? null : key));
+  };
 
   return (
-    <div style={{ maxWidth: 1140, margin: "0 auto", padding: "8px 0 40px" }}>
-      {/* Role Header & Scope Banner */}
-      <div style={panelStyle}>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: 12,
-          }}
-        >
-          <div>
+    <div style={pageWrapStyle}>
+      {/* Header & Refresh */}
+      <div style={cardStyle}>
+        <div style={headerRowStyle}>
+          <div style={{ minWidth: 0 }}>
             <span style={roleBadgeStyle}>
-              ROLE: {resolvedRole.toUpperCase()} — COLLEGE OVERSIGHT & DEPARTMENT HEAD ASSIGNMENT
+              ROLE: {resolvedRole} — COLLEGE OVERSIGHT &amp; DEPARTMENT HEAD ASSIGNMENT
             </span>
-            <h2 style={{ fontSize: 23, fontWeight: 800, color: "#fff", margin: "10px 0 4px" }}>
-              {isAm ? "የኮሌጅ ዲን (College Dean) ዳሽቦርድ" : "College Dean Academic Dashboard"}
+            <h2 style={titleStyle}>
+              {isAm ? "የኮሌጅ ዲን አካዳሚክ ዳሽቦርድ" : "College Dean Academic Dashboard"}
             </h2>
-            <div style={{ fontSize: 13, color: "#94a3b8" }}>
-              {staffUser?.full_name} ({staffUser?.staff_code}) •{" "}
-              {staffUser?.college || staffUser?.department || "College Oversight"}
+            <div style={mutedStyle}>
+              {staffUser?.full_name || ""}{" "}
+              {staffUser?.staff_code ? `(${staffUser.staff_code})` : ""} •{" "}
+              {defaultCollege}
             </div>
           </div>
 
           <button
             type="button"
-            onClick={() => onRefresh && onRefresh()}
-            style={secondaryBtnStyle}
+            onClick={handleRefreshAll}
+            disabled={refreshingData}
+            style={secondaryBtn}
           >
-            {isAm ? "አድስ (Refresh)" : "Refresh"}
+            {refreshingData ? "..." : isAm ? "አድስ" : "Refresh"}
           </button>
         </div>
 
-        <p style={roleScopeNoteStyle}>
+        <div style={infoBoxStyle}>
           {isAm
-            ? "የዲን ሚና ገደብ፦ የኮሌጅ ዲን የዲፓርትመንት ኃላፊዎችን (Department Heads) ይመድባል፣ የኮሌጁን የተማሪዎችና የኮርሶች ሂደት ይከታተላል። አጠቃላይ የሲስተም ቅንብር እና የሬጅስትራር መለያዎች በ Admin ይከናወናሉ።"
-            : "Dean Role Scope: Assigns Department Heads, oversees college students and courses, and reviews academic progress. System-wide settings and registrar accounts belong to Admin."}
-        </p>
+            ? "የዲን ሚና፦ የዲፓርትመንት ኃላፊዎችን ይመድባል፣ የኮሌጁን ኮርሶች እና ተማሪዎች ይከታተላል።"
+            : "Dean Role Scope: Assigns Department Heads, oversees college students and courses, and reviews academic progress."}
+        </div>
 
-        {/* Summary Metrics */}
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
-            gap: 14,
-            marginTop: 16,
-          }}
-        >
-          <div style={statBoxStyle}>
-            <div style={statLabelStyle}>
-              {isAm ? "የተመደቡ የዲፓርትመንት ኃላፊዎች" : "Department Heads"}
-            </div>
-            <div style={{ ...statValueStyle, color: "#facc15" }}>{departmentHeads.length}</div>
+        {notice && (
+          <div
+            style={{
+              ...infoBoxStyle,
+              marginTop: 12,
+              borderColor:
+                noticeType === "error"
+                  ? "#ef4444"
+                  : noticeType === "success"
+                  ? "#22c55e"
+                  : "#38bdf8",
+              color:
+                noticeType === "error"
+                  ? "#fca5a5"
+                  : noticeType === "success"
+                  ? "#86efac"
+                  : "#e2e8f0",
+            }}
+          >
+            {notice}
           </div>
+        )}
 
-          <div style={statBoxStyle}>
-            <div style={statLabelStyle}>
-              {isAm ? "የኮርሶች ብዛት" : "Total Courses"}
-            </div>
-            <div style={{ ...statValueStyle, color: "#38bdf8" }}>{totalCourses}</div>
+        {/* Summary Counters */}
+        <div style={statsGrid}>
+          <div style={statCardStyle}>
+            <div style={mutedStyle}>{isAm ? "የዲፓርትመንት ኃላፊዎች" : "Department Heads"}</div>
+            <div style={statNumStyle}>{allDepartmentHeads.length}</div>
           </div>
-
-          <div style={statBoxStyle}>
-            <div style={statLabelStyle}>
-              {isAm ? "የተማሪዎች ብዛት" : "Registered Students"}
-            </div>
-            <div style={{ ...statValueStyle, color: "#4ade80" }}>{totalStudents}</div>
+          <div style={statCardStyle}>
+            <div style={mutedStyle}>{isAm ? "ጠቅላላ ኮርሶች" : "Total Courses"}</div>
+            <div style={statNumStyle}>{safeCourses.length}</div>
+          </div>
+          <div style={statCardStyle}>
+            <div style={mutedStyle}>{isAm ? "የተመዘገቡ ተማሪዎች" : "Registered Students"}</div>
+            <div style={statNumStyle}>{safeStudents.length}</div>
           </div>
         </div>
       </div>
 
-      {/* Section Switcher */}
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 18 }}>
+      {/* Button-Based Navigation Only (Forms & Tables Hidden Until Clicked) */}
+      <div style={actionBarStyle}>
         <button
           type="button"
-          onClick={() => setSection("overview")}
-          style={tabBtnStyle(section === "overview")}
+          onClick={() => toggleAction("assign_head")}
+          style={activeDeanAction === "assign_head" ? primaryBlueBtn : secondaryBtn}
         >
-          {isAm ? "የኮሌጅ ዕይታ እና ኮርሶች" : "College Overview & Courses"}
+          {isAm ? "የዲፓርትመንት ኃላፊ መድብ" : "Assign Department Head"}
         </button>
+
         <button
           type="button"
-          onClick={() => setSection("heads")}
-          style={tabBtnStyle(section === "heads")}
+          onClick={() => toggleAction("heads_list")}
+          style={activeDeanAction === "heads_list" ? primaryBlueBtn : secondaryBtn}
         >
-          {isAm ? "የዲፓርትመንት ኃላፊ (Head) መድብ" : "Assign Department Heads"}
+          {isAm ? "የዲፓርትመንት ኃላፊዎች" : "Department Heads"}
         </button>
+
         <button
           type="button"
-          onClick={() => setSection("students")}
-          style={tabBtnStyle(section === "students")}
+          onClick={() => toggleAction("overview_data")}
+          style={activeDeanAction === "overview_data" ? primaryBlueBtn : secondaryBtn}
         >
-          {isAm ? "የተማሪዎች ዝርዝር" : "College Students"}
+          {isAm ? "ኮርሶች & ተማሪዎች" : "College Courses & Students"}
         </button>
+
         <button
           type="button"
-          onClick={() => setSection("profile")}
-          style={tabBtnStyle(section === "profile")}
+          onClick={() => toggleAction("profile")}
+          style={activeDeanAction === "profile" ? primaryBlueBtn : secondaryBtn}
         >
-          {isAm ? "የራሴ Profile እና Password" : "My Profile & Password"}
+          {isAm ? "መገለጫ & የይለፍ ቃል" : "My Profile & Password"}
         </button>
       </div>
 
-      {/* Tab 1: Overview & Courses */}
-      {section === "overview" && (
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
-            gap: 18,
-          }}
-        >
-          <div style={panelStyle}>
-            <h3 style={sectionTitleStyle}>
-              {isAm ? "የተመደቡ የዲፓርትመንት ኃላፊዎች" : "Assigned Department Heads"}
-            </h3>
-            {departmentHeads.length === 0 ? (
-              <p style={mutedTextStyle}>
-                {isAm
-                  ? "እስካሁን የተመደበ የዲፓርትመንት ኃላፊ የለም።"
-                  : "No department heads assigned yet."}
-              </p>
-            ) : (
-              <div style={{ overflowX: "auto" }}>
-                <table style={tableStyle}>
-                  <thead>
-                    <tr>
-                      <th style={thStyle}>Code</th>
-                      <th style={thStyle}>Name</th>
-                      <th style={thStyle}>Department</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {departmentHeads.map((h) => (
-                      <tr key={h.staff_code}>
-                        <td style={tdStyle}>{h.staff_code}</td>
-                        <td style={tdStyle}>{h.full_name}</td>
-                        <td style={tdStyle}>{h.department || "-"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          <div style={panelStyle}>
-            <h3 style={sectionTitleStyle}>
-              {isAm ? "የኮርሶች ዝርዝር" : "Academic Courses"}
-            </h3>
-            {safeCourses.length === 0 ? (
-              <p style={mutedTextStyle}>
-                {isAm ? "ምንም የተመዘገበ ኮርስ አልተገኘም።" : "No courses available."}
-              </p>
-            ) : (
-              <div style={{ overflowX: "auto" }}>
-                <table style={tableStyle}>
-                  <thead>
-                    <tr>
-                      <th style={thStyle}>Course</th>
-                      <th style={thStyle}>Department</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {safeCourses.map((c, idx) => (
-                      <tr key={c.course_id || c.id || idx}>
-                        <td style={tdStyle}>
-                          {c.course_code ? `${c.course_code} - ` : ""}
-                          {c.course_name || c.title || c.name || "Course"}
-                        </td>
-                        <td style={tdStyle}>{c.department || "-"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Tab 2: Assign / Manage Department Heads */}
-      {section === "heads" && (
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
-            gap: 18,
-          }}
-        >
-          <div style={panelStyle}>
-            <h3 style={sectionTitleStyle}>
+      {/* 1. Assign / Edit Department Head Form */}
+      {activeDeanAction === "assign_head" && (
+        <div style={cardStyle}>
+          <div style={headerRowStyle}>
+            <h5 style={sectionHeading}>
               {editingCode
                 ? isAm
-                  ? "የዲፓርትመንት ኃላፊ አርም"
+                  ? "የዲፓርትመንት ኃላፊ አስተካክል"
                   : "Edit Department Head"
                 : isAm
-                ? "አዲስ የዲፓርትመንት ኃላፊ መድብ"
+                ? "የዲፓርትመንት ኃላፊ መድብ"
                 : "Assign Department Head"}
-            </h3>
-
-            <form onSubmit={handleHeadSubmit} style={{ display: "grid", gap: 12 }}>
-              <div>
-                <label style={labelStyle}>
-                  {isAm ? "የኃላፊ መለያ ኮድ (Head ID)" : "Head Staff Code"}
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. head123"
-                  value={headCode}
-                  onChange={(e) => setHeadCode(e.target.value)}
-                  disabled={Boolean(editingCode)}
-                  style={inputStyle}
-                  required
-                />
-              </div>
-
-              <div>
-                <label style={labelStyle}>{isAm ? "ሙሉ ስም" : "Full Name"}</label>
-                <input
-                  type="text"
-                  value={headName}
-                  onChange={(e) => setHeadName(e.target.value)}
-                  style={inputStyle}
-                  required
-                />
-              </div>
-
-              <div>
-                <label style={labelStyle}>{isAm ? "ዲፓርትመንት" : "Department"}</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Information Technology"
-                  value={headDept}
-                  onChange={(e) => setHeadDept(e.target.value)}
-                  style={inputStyle}
-                  required
-                />
-              </div>
-
-              <div>
-                <label style={labelStyle}>{isAm ? "ኮሌጅ" : "College"}</label>
-                <input
-                  type="text"
-                  value={headCollege}
-                  onChange={(e) => setHeadCollege(e.target.value)}
-                  style={inputStyle}
-                />
-              </div>
-
-              <div>
-                <label style={labelStyle}>Email</label>
-                <input
-                  type="email"
-                  value={headEmail}
-                  onChange={(e) => setHeadEmail(e.target.value)}
-                  style={inputStyle}
-                />
-              </div>
-
-              <div>
-                <label style={labelStyle}>
-                  {isAm ? "የይለፍ ቃል (Password)" : "Password"}{" "}
-                  {editingCode && <span style={{ color: "#94a3b8" }}>(leave blank to keep)</span>}
-                </label>
-                <input
-                  type="password"
-                  value={headPassword}
-                  onChange={(e) => setHeadPassword(e.target.value)}
-                  style={inputStyle}
-                  required={!editingCode}
-                />
-              </div>
-
-              <div style={{ display: "flex", gap: 10, marginTop: 4 }}>
-                <button type="submit" disabled={savingHead} style={primaryBtnStyle}>
-                  {savingHead
-                    ? isAm
-                      ? "በማስቀመጥ ላይ..."
-                      : "Saving..."
-                    : editingCode
-                    ? isAm
-                      ? "ለውጥ አስቀምጥ"
-                      : "Save Changes"
-                    : isAm
-                    ? "ኃላፊ መድብ"
-                    : "Assign Head"}
-                </button>
-
-                {editingCode && (
-                  <button type="button" onClick={resetHeadForm} style={secondaryBtnStyle}>
-                    {isAm ? "ሰርዝ" : "Cancel"}
-                  </button>
-                )}
-              </div>
-            </form>
-          </div>
-
-          <div style={panelStyle}>
-            <h3 style={sectionTitleStyle}>
-              {isAm ? "የዲፓርትመንት ኃላፊዎች ዝርዝር" : "Department Heads Directory"}
-            </h3>
-
-            {departmentHeads.length === 0 ? (
-              <p style={mutedTextStyle}>
-                {isAm ? "የተመዘገበ የዲፓርትመንት ኃላፊ የለም።" : "No department heads found."}
-              </p>
-            ) : (
-              <div style={{ overflowX: "auto" }}>
-                <table style={tableStyle}>
-                  <thead>
-                    <tr>
-                      <th style={thStyle}>ID</th>
-                      <th style={thStyle}>Name</th>
-                      <th style={thStyle}>Department</th>
-                      <th style={thStyle}>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {departmentHeads.map((acc) => (
-                      <tr key={acc.staff_code}>
-                        <td style={tdStyle}>{acc.staff_code}</td>
-                        <td style={tdStyle}>{acc.full_name}</td>
-                        <td style={tdStyle}>{acc.department || "-"}</td>
-                        <td style={tdStyle}>
-                          <div style={{ display: "flex", gap: 6 }}>
-                            <button
-                              type="button"
-                              onClick={() => startEditHead(acc)}
-                              style={editBtnStyle}
-                            >
-                              {isAm ? "አርም" : "Edit"}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteHead(acc)}
-                              style={deleteBtnStyle}
-                            >
-                              {isAm ? "ሰርዝ" : "Delete"}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            </h5>
+            {editingCode && (
+              <button type="button" onClick={resetHeadForm} style={darkBtn}>
+                {isAm ? "ሰርዝ" : "Cancel Edit"}
+              </button>
             )}
           </div>
-        </div>
-      )}
 
-      {/* Tab 3: Students List */}
-      {section === "students" && (
-        <div style={panelStyle}>
-          <h3 style={sectionTitleStyle}>
-            {isAm ? "የተመዘገቡ ተማሪዎች" : "Registered Students"}
-          </h3>
-          {safeStudents.length === 0 ? (
-            <p style={mutedTextStyle}>
-              {isAm ? "ምንም የተማሪ መረጃ አልተገኘም።" : "No student records available."}
-            </p>
-          ) : (
-            <div style={{ overflowX: "auto" }}>
-              <table style={tableStyle}>
-                <thead>
-                  <tr>
-                    <th style={thStyle}>Student ID</th>
-                    <th style={thStyle}>Full Name</th>
-                    <th style={thStyle}>Department</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {safeStudents.map((st, i) => (
-                    <tr key={st.institution_student_id || st.student_id || i}>
-                      <td style={tdStyle}>{st.institution_student_id || st.student_id || "-"}</td>
-                      <td style={tdStyle}>{st.full_name || "-"}</td>
-                      <td style={tdStyle}>{st.department || "-"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          <form onSubmit={handleHeadSubmit} style={{ ...grid3, marginTop: 14 }}>
+            <div style={{ minWidth: 0 }}>
+              <label style={labelStyle}>Head Staff Code</label>
+              <input
+                type="text"
+                placeholder="e.g. h123456"
+                value={headCode}
+                onChange={(e) => setHeadCode(e.target.value)}
+                disabled={Boolean(editingCode)}
+                style={inputStyle}
+                required
+              />
             </div>
-          )}
+
+            <div style={{ minWidth: 0 }}>
+              <label style={labelStyle}>Full Name</label>
+              <input
+                type="text"
+                placeholder="Full Name"
+                value={headName}
+                onChange={(e) => setHeadName(e.target.value)}
+                style={inputStyle}
+                required
+              />
+            </div>
+
+            <div style={{ minWidth: 0 }}>
+              <label style={labelStyle}>Department</label>
+              <input
+                type="text"
+                placeholder="e.g. Information Technology"
+                value={headDept}
+                onChange={(e) => setHeadDept(e.target.value)}
+                style={inputStyle}
+                required
+              />
+            </div>
+
+            <div style={{ minWidth: 0 }}>
+              <label style={labelStyle}>College</label>
+              <input
+                type="text"
+                value={headCollege}
+                onChange={(e) => setHeadCollege(e.target.value)}
+                style={inputStyle}
+              />
+            </div>
+
+            <div style={{ minWidth: 0 }}>
+              <label style={labelStyle}>Email</label>
+              <input
+                type="email"
+                placeholder="email@example.com"
+                value={headEmail}
+                onChange={(e) => setHeadEmail(e.target.value)}
+                style={inputStyle}
+              />
+            </div>
+
+            <div style={{ minWidth: 0 }}>
+              <label style={labelStyle}>Password</label>
+              <input
+                type="password"
+                placeholder="••••••••"
+                value={headPassword}
+                onChange={(e) => setHeadPassword(e.target.value)}
+                style={inputStyle}
+              />
+            </div>
+
+            <div style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
+              <button type="submit" disabled={savingHead} style={primaryBlueBtn}>
+                {savingHead
+                  ? isAm
+                    ? "በመመደብ ላይ..."
+                    : "Saving..."
+                  : editingCode
+                  ? isAm
+                    ? "ለውጥ አስቀምጥ"
+                    : "Save Changes"
+                  : isAm
+                  ? "ኃላፊ መድብ"
+                  : "Assign Head"}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
-      {/* Tab 4: Dean Own Profile */}
-      {section === "profile" && (
-        <div style={{ ...panelStyle, maxWidth: 560 }}>
-          <h3 style={sectionTitleStyle}>
-            {isAm ? "የራሴን Profile እና Password ቀይር" : "Edit My Profile & Password"}
-          </h3>
-          <form onSubmit={handleProfileSave} style={{ display: "grid", gap: 12 }}>
-            <div>
+      {/* 2. Department Heads Directory Table */}
+      {activeDeanAction === "heads_list" && (
+        <div style={cardStyle}>
+          <h5 style={sectionHeading}>
+            {isAm ? "የተመደቡ የዲፓርትመንት ኃላፊዎች" : "Department Heads Directory"}
+          </h5>
+          <div style={{ overflowX: "auto", marginTop: 12 }}>
+            <table style={tableStyle}>
+              <thead>
+                <tr>
+                  <th style={thStyle}>Staff Code</th>
+                  <th style={thStyle}>Full Name</th>
+                  <th style={thStyle}>Department</th>
+                  <th style={thStyle}>College</th>
+                  <th style={thStyle}>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {allDepartmentHeads.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} style={{ ...tdStyle, textAlign: "center", color: "#94a3b8" }}>
+                      {isAm ? "ምንም የዲፓርትመንት ኃላፊ አልተገኘም።" : "No department heads found."}
+                    </td>
+                  </tr>
+                ) : (
+                  allDepartmentHeads.map((acc, idx) => (
+                    <tr key={acc.staff_code || acc.code || idx}>
+                      <td style={tdStyle}>{acc.staff_code || acc.code}</td>
+                      <td style={tdStyle}>{acc.full_name}</td>
+                      <td style={tdStyle}>{acc.department}</td>
+                      <td style={tdStyle}>{acc.college || defaultCollege}</td>
+                      <td style={tdStyle}>
+                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                          <button
+                            type="button"
+                            onClick={() => startEditHead(acc)}
+                            style={secondaryBtn}
+                          >
+                            {isAm ? "አስተካክል" : "Edit"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteHead(acc)}
+                            style={dangerBtn}
+                          >
+                            {isAm ? "ሰርዝ" : "Remove"}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* 3. College Courses & Students Table */}
+      {activeDeanAction === "overview_data" && (
+        <div style={cardStyle}>
+          <h5 style={sectionHeading}>
+            {isAm ? "የኮሌጅ ኮርሶች እና ተማሪዎች" : "College Overview & Courses"}
+          </h5>
+          <div style={{ overflowX: "auto", marginTop: 12 }}>
+            <table style={tableStyle}>
+              <thead>
+                <tr>
+                  <th style={thStyle}>Code</th>
+                  <th style={thStyle}>Course Title</th>
+                  <th style={thStyle}>Department</th>
+                  <th style={thStyle}>Year / Sem</th>
+                </tr>
+              </thead>
+              <tbody>
+                {safeCourses.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} style={{ ...tdStyle, textAlign: "center", color: "#94a3b8" }}>
+                      {isAm ? "ምንም ኮርስ አልተገኘም።" : "No courses available."}
+                    </td>
+                  </tr>
+                ) : (
+                  safeCourses.map((c, idx) => (
+                    <tr key={c.course_id || c.code || idx}>
+                      <td style={tdStyle}>{c.code || c.course_code}</td>
+                      <td style={tdStyle}>{c.title || c.course_name}</td>
+                      <td style={tdStyle}>{c.department || "-"}</td>
+                      <td style={tdStyle}>
+                        Y{c.year_of_study || 1} / S{c.semester || 1}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* 4. My Profile & Password */}
+      {activeDeanAction === "profile" && (
+        <div style={cardStyle}>
+          <h5 style={sectionHeading}>
+            {isAm ? "የእኔ መገለጫ እና የይለፍ ቃል" : "My Profile & Password"}
+          </h5>
+          <form onSubmit={handleProfileSave} style={{ ...grid3, marginTop: 14 }}>
+            <div style={{ minWidth: 0 }}>
               <label style={labelStyle}>{isAm ? "ሙሉ ስም" : "Full Name"}</label>
               <input
                 type="text"
@@ -627,9 +729,8 @@ export default function DeanDashboard({
                 required
               />
             </div>
-
-            <div>
-              <label style={labelStyle}>{isAm ? "ኮሌጅ / ቢሮ" : "College / Office"}</label>
+            <div style={{ minWidth: 0 }}>
+              <label style={labelStyle}>{isAm ? "ኮሌጅ" : "College"}</label>
               <input
                 type="text"
                 value={myCollege}
@@ -637,13 +738,8 @@ export default function DeanDashboard({
                 style={inputStyle}
               />
             </div>
-
-            <div>
-              <label style={labelStyle}>
-                {isAm
-                  ? "የአሁኑ Password (Password ለመቀየር)"
-                  : "Current Password (required if changing password)"}
-              </label>
+            <div style={{ minWidth: 0 }}>
+              <label style={labelStyle}>{isAm ? "የአሁኑ የይለፍ ቃል" : "Current Password"}</label>
               <input
                 type="password"
                 value={currentPassword}
@@ -651,9 +747,8 @@ export default function DeanDashboard({
                 style={inputStyle}
               />
             </div>
-
-            <div>
-              <label style={labelStyle}>{isAm ? "አዲስ Password" : "New Password"}</label>
+            <div style={{ minWidth: 0 }}>
+              <label style={labelStyle}>{isAm ? "አዲስ የይለፍ ቃል" : "New Password"}</label>
               <input
                 type="password"
                 value={newPassword}
@@ -661,10 +756,11 @@ export default function DeanDashboard({
                 style={inputStyle}
               />
             </div>
-
-            <button type="submit" style={primaryBtnStyle}>
-              {isAm ? "Profile አስቀምጥ" : "Save Profile"}
-            </button>
+            <div style={{ display: "flex", alignItems: "flex-end" }}>
+              <button type="submit" disabled={savingProfile} style={primaryBlueBtn}>
+                {savingProfile ? "Saving..." : isAm ? "መገለጫ አስቀምጥ" : "Save Profile"}
+              </button>
+            </div>
           </form>
         </div>
       )}
@@ -672,60 +768,107 @@ export default function DeanDashboard({
   );
 }
 
-const panelStyle = {
+const baseTextSafe = {
+  wordBreak: "normal",
+  overflowWrap: "break-word",
+  minWidth: 0,
+};
+
+const pageWrapStyle = {
+  maxWidth: 1160,
+  margin: "0 auto",
+  padding: "8px 0 40px",
+  color: "#f8fafc",
+  ...baseTextSafe,
+};
+
+const cardStyle = {
   background: "#0b1f3a",
   border: "1px solid #1e3a5f",
   borderRadius: 16,
-  padding: 20,
-  marginBottom: 16,
+  padding: "18px 16px",
+  marginBottom: 18,
+  ...baseTextSafe,
+};
+
+const actionBarStyle = {
+  background: "#0b1f3a",
+  border: "1px solid #1e3a5f",
+  borderRadius: 16,
+  padding: 14,
+  marginBottom: 18,
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))",
+  gap: 10,
+  ...baseTextSafe,
+};
+
+const statsGrid = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+  gap: 12,
+  marginTop: 14,
+};
+
+const statCardStyle = {
+  background: "#061529",
+  border: "1px solid #17355c",
+  borderRadius: 12,
+  padding: "12px 14px",
+  ...baseTextSafe,
+};
+
+const statNumStyle = {
+  fontSize: 22,
+  fontWeight: 800,
+  color: "#facc15",
+  marginTop: 4,
+};
+
+const infoBoxStyle = {
+  background: "#061529",
+  border: "1px solid #1e3a5f",
+  color: "#cbd5e1",
+  padding: "10px 14px",
+  borderRadius: 10,
+  fontSize: 13,
+  lineHeight: 1.6,
+  marginTop: 14,
+  ...baseTextSafe,
 };
 
 const roleBadgeStyle = {
+  display: "inline-block",
   background: "#eab308",
   color: "#051324",
   padding: "4px 10px",
   borderRadius: 999,
   fontSize: 11,
   fontWeight: 800,
-  letterSpacing: 0.4,
+  letterSpacing: 0.3,
+  ...baseTextSafe,
 };
 
-const roleScopeNoteStyle = {
-  marginTop: 14,
-  marginBottom: 0,
-  padding: "10px 14px",
-  borderRadius: 10,
-  background: "#061529",
-  border: "1px solid #17355c",
-  color: "#cbd5e1",
-  fontSize: 13,
-  lineHeight: 1.6,
-};
-
-const statBoxStyle = {
-  background: "#061529",
-  border: "1px solid #17355c",
-  borderRadius: 12,
-  padding: 14,
-};
-
-const statLabelStyle = {
-  fontSize: 12,
-  color: "#94a3b8",
-};
-
-const statValueStyle = {
-  fontSize: 24,
+const titleStyle = {
+  margin: "8px 0 4px",
+  fontSize: "clamp(18px, 3vw, 24px)",
   fontWeight: 800,
-  marginTop: 4,
+  color: "#fff",
+  ...baseTextSafe,
 };
 
-const sectionTitleStyle = {
-  fontSize: 17,
+const sectionHeading = {
+  margin: 0,
+  fontSize: "clamp(15px, 2.2vw, 17px)",
   fontWeight: 700,
   color: "#facc15",
-  marginTop: 0,
-  marginBottom: 12,
+  ...baseTextSafe,
+};
+
+const mutedStyle = {
+  fontSize: 13,
+  color: "#94a3b8",
+  ...baseTextSafe,
 };
 
 const labelStyle = {
@@ -734,59 +877,34 @@ const labelStyle = {
   fontWeight: 600,
   color: "#cbd5e1",
   marginBottom: 5,
+  ...baseTextSafe,
 };
 
 const inputStyle = {
   width: "100%",
-  padding: "10px 12px",
+  minWidth: 0,
+  padding: "9px 11px",
   borderRadius: 10,
   border: "1px solid #1e3a5f",
   background: "#061426",
   color: "#f8fafc",
-  fontSize: 14,
+  fontSize: 13,
   boxSizing: "border-box",
 };
 
-const primaryBtnStyle = {
-  background: "#eab308",
-  color: "#051324",
-  border: "none",
-  borderRadius: 10,
-  padding: "10px 16px",
-  fontWeight: 800,
-  cursor: "pointer",
+const headerRowStyle = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  flexWrap: "wrap",
+  gap: 12,
+  ...baseTextSafe,
 };
 
-const secondaryBtnStyle = {
-  background: "#0c2544",
-  color: "#f8fafc",
-  border: "1px solid #2b4c7e",
-  borderRadius: 10,
-  padding: "8px 14px",
-  fontWeight: 600,
-  cursor: "pointer",
-};
-
-const editBtnStyle = {
-  background: "#0284c7",
-  color: "#fff",
-  border: "none",
-  borderRadius: 6,
-  padding: "5px 10px",
-  fontSize: 12,
-  fontWeight: 600,
-  cursor: "pointer",
-};
-
-const deleteBtnStyle = {
-  background: "#dc2626",
-  color: "#fff",
-  border: "none",
-  borderRadius: 6,
-  padding: "5px 10px",
-  fontSize: 12,
-  fontWeight: 600,
-  cursor: "pointer",
+const grid3 = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+  gap: 12,
 };
 
 const tableStyle = {
@@ -797,32 +915,54 @@ const tableStyle = {
 
 const thStyle = {
   textAlign: "left",
-  padding: "8px 10px",
-  borderBottom: "1px solid #17355c",
-  color: "#facc15",
+  padding: "10px 12px",
+  borderBottom: "1px solid #1e3a5f",
+  color: "#93c5fd",
+  fontWeight: 700,
+  background: "#07182e",
+  whiteSpace: "nowrap",
 };
 
 const tdStyle = {
-  padding: "8px 10px",
-  borderBottom: "1px solid #122947",
+  padding: "10px 12px",
+  borderBottom: "1px solid #132946",
   color: "#e2e8f0",
+  ...baseTextSafe,
 };
 
-const mutedTextStyle = {
-  color: "#94a3b8",
-  fontSize: 14,
-  margin: 0,
+const baseBtn = {
+  padding: "9px 14px",
+  borderRadius: 10,
+  border: "none",
+  fontWeight: 700,
+  fontSize: 13,
+  cursor: "pointer",
+  minWidth: 0,
+  ...baseTextSafe,
 };
 
-function tabBtnStyle(active) {
-  return {
-    background: active ? "#eab308" : "#081d36",
-    color: active ? "#051324" : "#fff",
-    border: active ? "none" : "1px solid #1e3a5f",
-    borderRadius: 999,
-    padding: "9px 16px",
-    fontSize: 13,
-    fontWeight: 700,
-    cursor: "pointer",
-  };
-}
+const primaryBlueBtn = {
+  ...baseBtn,
+  background: "#2563eb",
+  color: "#fff",
+};
+
+const secondaryBtn = {
+  ...baseBtn,
+  background: "#132946",
+  color: "#e2e8f0",
+  border: "1px solid #284b7a",
+};
+
+const darkBtn = {
+  ...baseBtn,
+  background: "#1e293b",
+  color: "#f8fafc",
+  border: "1px solid #334155",
+};
+
+const dangerBtn = {
+  ...baseBtn,
+  background: "#991b1b",
+  color: "#fecaca",
+};
