@@ -340,7 +340,46 @@ export default function HeadDashboard({
   }, [courses, headDept, headAccountKey, headCoursesCleared, headScopedCourses]);
 
   const deptStudents = useMemo(() => {
-    const raw = Array.isArray(students) && students.length > 0 ? students : FALLBACK_IT_STUDENTS;
+    const fallbackStudents = [
+      { student_id: 1, institution_student_id: "INU1600659", full_name: "ABEBAW YIHUN WORKNEH", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 2, institution_student_id: "INU1600700", full_name: "ABRHAM BIRHAN GETAHUN", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 3, institution_student_id: "INU1600702", full_name: "ABRHAM MINALE BELETE", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 4, institution_student_id: "INU1600723", full_name: "ADDISU AYNIE BEYENE", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 5, institution_student_id: "INU1600734", full_name: "ADDISU WOLELAW KASSAHUN", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 6, institution_student_id: "INU1600775", full_name: "ALEMNEH TECHANE KEBEDE", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 7, institution_student_id: "INU1600826", full_name: "ANTENEH TILAHUN ANILEY", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 8, institution_student_id: "INU1600918", full_name: "BELAYNEW NEGA DEMSSIE", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 9, institution_student_id: "INU1600969", full_name: "BIRHANAU WORKAYEHU TILAHUN", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 10, institution_student_id: "INU1601023", full_name: "DAMTIE ALEBACHEW CHERIE", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 11, institution_student_id: "INU1601026", full_name: "DANIEL BERIE TAREKEGN", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 12, institution_student_id: "INU1601071", full_name: "DEREJE GETACHEW AYALEW", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 13, institution_student_id: "INU1702047", full_name: "ELIAS HIMANOT MENGIST", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 14, institution_student_id: "INU1601118", full_name: "EMEBET MELESE MOLLA", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 15, institution_student_id: "INU1601150", full_name: "ESUBALEW AGEDEW AGAJE", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 16, institution_student_id: "INU1601187", full_name: "FIKADU WASIE ABEBE", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 17, institution_student_id: "INU1702046", full_name: "Getent Dessie Chekol", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 18, institution_student_id: "INU1601871", full_name: "GIRMAW BELAYNEH MULUALEM", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 19, institution_student_id: "INU1601269", full_name: "HABITAMU BELAY KEBEDE", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 20, institution_student_id: "INU1601305", full_name: "HANNA YENEW TSEDALU", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 21, institution_student_id: "INU1601478", full_name: "MOLLA TESSEMA KASSAHUN", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 22, institution_student_id: "INU1601498", full_name: "MULUSEW LAKE TEMESGEN", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 23, institution_student_id: "INU1601525", full_name: "NIGUSSIE BIRHAN ALEBEL", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 24, institution_student_id: "INU1601572", full_name: "SEWASEW ASSEFA WOLDE", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 25, institution_student_id: "INU1601587", full_name: "SIMR NEGA AKANAW", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 26, institution_student_id: "INU1601595", full_name: "SNEWERK YASAB MEKONEN", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 27, institution_student_id: "INU1601617", full_name: "TAYE YESHIWAS DAGNE", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 28, institution_student_id: "INU1601915", full_name: "TIRUDIL TADDESE KEBEDE", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 29, institution_student_id: "INU1601692", full_name: "TSION ABEL LULU", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 30, institution_student_id: "INU1601731", full_name: "YALEMTSEHAY ABEBE DEMEKE", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 31, institution_student_id: "INU1601921", full_name: "YESHALEM WORKNEH TEFERA", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 32, institution_student_id: "INU1601776", full_name: "YIBELTAL MELKAMU WUBALE", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 33, institution_student_id: "INU1601783", full_name: "YIGERMAL ALEMU MELESE", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 34, institution_student_id: "INU1601797", full_name: "YIRGALEM AGALU KASSIE", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 35, institution_student_id: "INU1601802", full_name: "YITAYAL MELAK MELESE", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 36, institution_student_id: "INU1601810", full_name: "YOHANNIS MELKAMU BELAY", year_of_study: 2, semester: 2, department: "Information Technology" },
+      { student_id: 37, institution_student_id: "INU1601856", full_name: "ZEWUDU DERSOLIGN GUADIE", year_of_study: 2, semester: 2, department: "Information Technology" },
+    ];
+    const raw = Array.isArray(students) && students.length > 0 ? students : fallbackStudents;
     const normalized = raw.map((s, idx) => ({
       ...s,
       student_id: s.student_id ?? idx + 1,
