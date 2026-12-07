@@ -25,29 +25,106 @@ function safeWriteJson(key, value) {
   } catch {}
 }
 
-function extractStudentsFromAnyValue(val, inheritedMeta, outList) {
+function resolveTeacherDisplayName(teacherUser) {
+  if (teacherUser && typeof teacherUser === "object") {
+    const direct = String(
+      teacherUser.full_name ||
+      teacherUser.fullName ||
+      teacherUser.name ||
+      teacherUser.teacher_name ||
+      teacherUser.username ||
+      ""
+    ).trim();
+    if (direct) return direct;
+  }
+  try {
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (!k) continue;
+      const lk = k.toLowerCase();
+      if (lk.includes("user") || lk.includes("auth") || lk.includes("session") || lk.includes("teacher")) {
+        const val = safeReadJson(k, null);
+        if (val && typeof val === "object" && !Array.isArray(val)) {
+          const candidate = String(
+            val.full_name || val.fullName || val.teacher_name || val.teacherName || val.username || ""
+          ).trim();
+          if (candidate && candidate.toLowerCase() !== "head123") return candidate;
+        }
+      }
+    }
+  } catch {}
+  return "Agerie B. (T_AGERIE)";
+}
+
+function extractStudentsDeep(val, inheritedMeta, outList) {
   if (!val) return;
   const meta = inheritedMeta || {};
   if (Array.isArray(val)) {
     for (const item of val) {
-      extractStudentsFromAnyValue(item, meta, outList);
+      extractStudentsDeep(item, meta, outList);
     }
     return;
   }
   if (typeof val !== "object") return;
 
   const nextMeta = {
-    batch: String(val.batch || val.batchCode || val.batch_code || val.semesterBatch || val.semester_batch || meta.batch || "").trim(),
-    course: String(val.course || val.courseCode || val.course_code || val.assignedCourse || val.courseName || val.course_name || meta.course || "").trim(),
-    teacher: String(val.teacher || val.teacherName || val.teacher_name || val.instructor || val.assignedTeacher || meta.teacher || "").trim(),
+    batch: String(
+      val.batch ||
+      val.batchCode ||
+      val.batch_code ||
+      val.semesterBatch ||
+      val.semester_batch ||
+      val.batchName ||
+      val.batch_name ||
+      meta.batch ||
+      ""
+    ).trim(),
+    course: String(
+      val.course ||
+      val.courseCode ||
+      val.course_code ||
+      val.assignedCourse ||
+      val.assigned_course ||
+      val.courseName ||
+      val.course_name ||
+      meta.course ||
+      ""
+    ).trim(),
+    teacher: String(
+      val.teacher ||
+      val.teacherName ||
+      val.teacher_name ||
+      val.instructor ||
+      val.assignedTeacher ||
+      val.assigned_teacher ||
+      meta.teacher ||
+      ""
+    ).trim(),
   };
 
-  const sid = String(val.studentId || val.student_id || val.institution_student_id || val.idNumber || val.id_no || "").trim();
-  const fname = String(val.fullName || val.full_name || val.studentName || val.student_name || val.name || "").trim();
+  const sid = String(
+    val.studentId ||
+    val.student_id ||
+    val.institution_student_id ||
+    val.idNumber ||
+    val.id_no ||
+    val.code ||
+    ""
+  ).trim();
 
-  if (sid || fname) {
+  const fname = String(
+    val.fullName ||
+    val.full_name ||
+    val.studentName ||
+    val.student_name ||
+    val.name ||
+    ""
+  ).trim();
+
+  const looksLikeStudent = Boolean(sid && fname) || Boolean(/^inu\d+/i.test(sid) && fname);
+  if (looksLikeStudent) {
     outList.push({
-      batch: nextMeta.batch,
+      batch: nextMeta.batch || "Batch",
       course: nextMeta.course || "Assigned Course",
       studentId: sid,
       fullName: fname,
@@ -58,47 +135,26 @@ function extractStudentsFromAnyValue(val, inheritedMeta, outList) {
   for (const propKey of Object.keys(val)) {
     const child = val[propKey];
     if (Array.isArray(child) || (child && typeof child === "object")) {
-      extractStudentsFromAnyValue(child, nextMeta, outList);
+      extractStudentsDeep(child, nextMeta, outList);
     }
   }
 }
 
-function readDepartmentHeadSentStudents(teacherUser) {
+function readAllDepartmentHeadStudents() {
   const collected = [];
-  const tName = String((teacherUser && (teacherUser.username || teacherUser.full_name)) || "").trim().toLowerCase();
-
   try {
     for (let i = 0; i < window.localStorage.length; i += 1) {
       const k = window.localStorage.key(i);
       if (!k) continue;
-      const lowerKey = k.toLowerCase();
-      if (
-        lowerKey.includes("student") ||
-        lowerKey.includes("batch") ||
-        lowerKey.includes("dept") ||
-        lowerKey.includes("head") ||
-        lowerKey.includes("assign") ||
-        lowerKey.includes("sent") ||
-        lowerKey.includes("teacher") ||
-        lowerKey.includes("course")
-      ) {
-        const parsed = safeReadJson(k, null);
-        extractStudentsFromAnyValue(parsed, {}, collected);
-      }
+      const parsed = safeReadJson(k, null);
+      extractStudentsDeep(parsed, {}, collected);
     }
   } catch {}
 
-  const filtered = collected.filter((s) => {
-    const hasStudent = Boolean(s.studentId && s.fullName);
-    if (!hasStudent) return false;
-    if (!tName || !s.teacher) return true;
-    const stLower = s.teacher.toLowerCase();
-    return stLower.includes(tName) || tName.includes(stLower);
-  });
-
   const seen = new Set();
-  return filtered.filter((s) => {
-    const key = (s.batch || "") + "|" + s.studentId + "|" + s.fullName;
+  return collected.filter((s) => {
+    if (!s.studentId && !s.fullName) return false;
+    const key = (s.batch || "") + "|" + (s.studentId || "") + "|" + (s.fullName || "");
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -134,7 +190,8 @@ function computeGradeFromBoundaries(total, bounds) {
 
 export default function TeacherDashboard({ user, onLogout }) {
   const [activeTab, setActiveTab] = useState("batches");
-  const [studentList, setStudentList] = useState(() => readDepartmentHeadSentStudents(user));
+  const [teacherName] = useState(() => resolveTeacherDisplayName(user));
+  const [studentList, setStudentList] = useState(() => readAllDepartmentHeadStudents());
   const [selectedBatchFilter, setSelectedBatchFilter] = useState("ALL");
   const [gradeBatchCode, setGradeBatchCode] = useState("");
   const [selectedStudentId, setSelectedStudentId] = useState("");
@@ -198,7 +255,7 @@ export default function TeacherDashboard({ user, onLogout }) {
   });
 
   useEffect(() => {
-    const loaded = readDepartmentHeadSentStudents(user);
+    const loaded = readAllDepartmentHeadStudents();
     setStudentList(loaded);
     if (loaded.length > 0) {
       setSelectedStudentId((prev) => prev || loaded[0].studentId);
@@ -209,7 +266,7 @@ export default function TeacherDashboard({ user, onLogout }) {
       }
     }
     const handleStorageEvent = () => {
-      setStudentList(readDepartmentHeadSentStudents(user));
+      setStudentList(readAllDepartmentHeadStudents());
     };
     window.addEventListener("storage", handleStorageEvent);
     return () => window.removeEventListener("storage", handleStorageEvent);
@@ -466,7 +523,7 @@ export default function TeacherDashboard({ user, onLogout }) {
   }
 
   function handleRefresh() {
-    setStudentList(readDepartmentHeadSentStudents(user));
+    setStudentList(readAllDepartmentHeadStudents());
     if (activeTab === "exam") {
       handleSaveAndSendExamToAllStudents();
     }
@@ -479,8 +536,8 @@ export default function TeacherDashboard({ user, onLogout }) {
       <div style={{ padding: "18px 20px", borderRadius: "12px", background: "#0f172a", border: "1px solid #1e293b", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
         <div>
           <h2 style={{ margin: 0 }}>የመምህር ዳሽቦርድ (Teacher Dashboard)</h2>
-          <div style={{ fontSize: "0.9rem", opacity: 0.85, marginTop: "4px" }}>
-            {(user && (user.full_name || user.username)) || ""} • Batches: {availableBatches.length} • Students: {studentList.length}
+          <div style={{ fontSize: "0.92rem", color: "#e2e8f0", marginTop: "4px", fontWeight: "600" }}>
+            {teacherName} • Batches: {availableBatches.length} • Students: {studentList.length}
           </div>
         </div>
         <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
@@ -537,7 +594,7 @@ export default function TeacherDashboard({ user, onLogout }) {
       {activeTab === "batches" && (
         <div style={{ marginTop: "16px", padding: "18px", borderRadius: "12px", background: "#0f172a", border: "1px solid #1e293b" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "12px" }}>
-            <h3 style={{ margin: 0 }}>ከ Department Head የተላኩ ኮርሶች እና የተማሪ ዝርዝር</h3>
+            <h3 style={{ margin: 0 }}>ከ Department Head የተላኩ ኮርሶች እና የተማሪ ዝርዝር ({teacherName})</h3>
             <select
               value={selectedBatchFilter}
               onChange={(e) => setSelectedBatchFilter(e.target.value)}
