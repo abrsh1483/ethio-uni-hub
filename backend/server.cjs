@@ -850,6 +850,7 @@ app.get("/api/staff/authorities", authenticateToken, async (req, res) => {
 });
 
 app.post("/api/staff/register-authority", authenticateToken, async (req, res) => {
+    console.log("[register-authority] start", { staff_code: req.body?.staff_code, role: req.body?.role });
   try {
     const u = req.user || {};
     if (u.actor_type !== "staff") return res.status(403).json({ error: "Unauthorized." });
