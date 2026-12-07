@@ -1,3 +1,4 @@
+import StudentOnlineExamRunner from "./StudentOnlineExamRunner";
 import { DISTRIBUTED_SYSTEMS_EXAM_BANK, gradeExamSubmission } from "./distributedSystemsExamBank";
 import React, { useCallback, useEffect, useState, useRef } from "react";
 import CampusAiAssistant from "./CampusAiAssistant.jsx";
@@ -400,7 +401,7 @@ const [moreMenuOpen, setMoreMenuOpen] = useState(false);
               {exams.length === 0 ? (
                 <p style={mutedStyle}>
                   {isAm
-                    ? "በአሁኑ ሰዓት የተዘጋጀ ፈተና የለም።"
+                    ? "<StudentOnlineExamRunner student={typeof student !== "undefined" ? student : null} />"
                     : "No online exams available right now."}
                 </p>
               ) : (
