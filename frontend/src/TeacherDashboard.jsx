@@ -465,6 +465,40 @@ export default function TeacherDashboard({
     { key: "exam", label: "ፈተና ማዘጋጀት (T/F, Choice, Blankspace)" },
   ];
 
+  const [selectedBatchFilter, setSelectedBatchFilter] = useState("ALL");
+  const [examTargetBatch, setExamTargetBatch] = useState("SEM2-BATCH-2");
+  const [gradeByStudentId, setGradeByStudentId] = useState("INU1600702");
+  const [gradeByCourseCode, setGradeByCourseCode] = useState("ITEC3102");
+  const [studentExamAnswersById, setStudentExamAnswersById] = useState([
+    {
+      studentId: "INU1600702",
+      fullName: "ABRHAM MINALE BELETE",
+      batchCode: "SEM2-BATCH-2",
+      courseCode: "ITEC3102",
+      score: "26 / 30",
+      answersSummary: "TF-1: True, TF-2: False, MC-1: B, FB-1: location independent",
+    },
+  ]);
+  const batchListOptions = useMemo(() => {
+    const set = new Set(["SEM2-BATCH-1", "SEM2-BATCH-2"]);
+    (typeof batches !== "undefined" && Array.isArray(batches) ? batches : []).forEach((b) => {
+      if (b?.batch_code) set.add(String(b.batch_code));
+    });
+    (typeof flatAssignedStudents !== "undefined" && Array.isArray(flatAssignedStudents) ? flatAssignedStudents : []).forEach((r) => {
+      if (r?.batchCode) set.add(String(r.batchCode));
+    });
+    return Array.from(set);
+  }, [typeof batches !== "undefined" ? batches : null, typeof flatAssignedStudents !== "undefined" ? flatAssignedStudents : null]);
+  const visibleAssignedStudents = useMemo(() => {
+    const list = typeof flatAssignedStudents !== "undefined" && Array.isArray(flatAssignedStudents) ? flatAssignedStudents : [];
+    if (!selectedBatchFilter || selectedBatchFilter === "ALL") {
+      return list;
+    }
+    return list.filter(
+      (r) => String(r.batchCode || "").toUpperCase() === String(selectedBatchFilter).toUpperCase()
+    );
+  }, [typeof flatAssignedStudents !== "undefined" ? flatAssignedStudents : null, selectedBatchFilter]);
+
   return (
     <div style={{ padding: "16px", display: "flex", flexDirection: "column", gap: "16px" }}>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "12px", padding: "14px", borderRadius: "10px", border: "1px solid rgba(255,255,255,0.12)", background: "rgba(15, 23, 42, 0.85)" }}>
