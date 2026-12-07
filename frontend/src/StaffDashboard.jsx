@@ -281,7 +281,11 @@ export default function StaffDashboard({
     setNotice("");
     try {
       const targetRole = isDean ? "head" : authRole === "dean" ? "dean" : "staff";
-      const res = await fetch(`${API_BASE}/staff/register-authority`, {
+      const __ctrl = new AbortController();
+      const __t = setTimeout(() => __ctrl.abort(), 20000);
+      let res;
+      try {
+        res = await fetch(`${API_BASE}/staff/register-authority`, {
         method: "POST",
         headers: authHeaders,
         body: JSON.stringify({
@@ -291,7 +295,10 @@ export default function StaffDashboard({
           password: authPass.trim(),
           role: targetRole,
         }),
-      });
+      , signal: __ctrl.signal });
+      } finally {
+        clearTimeout(__t);
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setNoticeType("danger");

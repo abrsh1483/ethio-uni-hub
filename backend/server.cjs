@@ -928,11 +928,12 @@ app.post("/api/staff/register-authority", authenticateToken, async (req, res) =>
       message: `${desiredRole.toUpperCase()} "${full_name}" registered successfully!`,
     });
   } catch (err) {
-    console.error("Register authority error:", err && err.message ? err.message : err);
-    if (err && err.code === "DB_QUERY_TIMEOUT") {
-      return res.status(503).json({ error: "Database response timed out. Check DB_HOST/connection in Render Environment." });
+    console.error("Register authority error:", err && (err.code || err.message) ? (err.code ? err.code + ": " + err.message : err.message) : err);
+    const code = err && err.code ? String(err.code) : "";
+    if (code === "DB_QUERY_TIMEOUT" || ["ETIMEDOUT", "ECONNREFUSED", "ENOTFOUND", "PROTOCOL_CONNECTION_LOST"].includes(code)) {
+      return res.status(503).json({ error: "Database connection timed out or unreachable. Check Railway DB status and DB_SSL=true on Render." });
     }
-    return res.status(500).json({ error: err && err.message ? err.message : "Failed to register authority." });
+    return res.status(500).json({ error: (err && err.message) || "Failed to register authority." });
   }
 });
 
