@@ -17,18 +17,12 @@ const KNOWN_TEACHER_NAME_PATTERNS = [
   /anteneh/i,
   /simachew/i,
   /yirga/i,
-  /t_/i
+  /t_/i,
+  /teacher/i,
+  /department head/i
 ];
 
-const DEFAULT_CLEAN_STUDENTS = [
-  {
-    batch: "SEM2-BATCH-2",
-    course: "ITEC3102",
-    studentId: "INU1600659",
-    fullName: "ABEBAW YIHUN WORKNEH",
-    teacher: "Agerie B. (T_AGERIE)",
-  }
-];
+const DEFAULT_CLEAN_STUDENTS = [];
 
 const CANDIDATE_BATCH_ENDPOINTS = [
   "/api/sent-batches",
@@ -60,10 +54,11 @@ function safeWriteJson(key, value) {
   } catch {}
 }
 
-function isLikelyTeacherEntry(studentId, fullName) {
+function isLikelyTeacherOrInvalidEntry(studentId, fullName) {
   const idStr = String(studentId || "").trim();
   const nameStr = String(fullName || "").trim();
   if (!idStr || idStr.toUpperCase() === "N/A") return true;
+  if (!nameStr) return true;
   for (const pat of KNOWN_TEACHER_NAME_PATTERNS) {
     if (pat.test(nameStr) || pat.test(idStr)) {
       return true;
@@ -203,7 +198,7 @@ function extractStudentsDeep(val, inheritedMeta, outList) {
     ""
   ).trim();
 
-  if (sid && fname && !isLikelyTeacherEntry(sid, fname)) {
+  if (sid && fname && !isLikelyTeacherOrInvalidEntry(sid, fname)) {
     outList.push({
       batch: nextMeta.batch || "SEM2-BATCH-2",
       course: nextMeta.course || "ITEC3102",
@@ -225,7 +220,7 @@ function cleanAndDedupeStudents(list) {
   const seen = new Set();
   return list.filter((s) => {
     if (!s || !s.studentId || !s.fullName) return false;
-    if (isLikelyTeacherEntry(s.studentId, s.fullName)) return false;
+    if (isLikelyTeacherOrInvalidEntry(s.studentId, s.fullName)) return false;
     const key = (s.batch || "") + "|" + s.studentId.toUpperCase() + "|" + s.fullName.toUpperCase();
     if (seen.has(key)) return false;
     seen.add(key);
@@ -311,8 +306,8 @@ export default function TeacherDashboard({ user, onLogout }) {
   const [teacherName] = useState(() => resolveTeacherDisplayName(user));
   const [studentList, setStudentList] = useState(() => resolveInitialStudentList());
   const [selectedBatchFilter, setSelectedBatchFilter] = useState("ALL");
-  const [gradeBatchCode, setGradeBatchCode] = useState("SEM2-BATCH-2");
-  const [selectedStudentId, setSelectedStudentId] = useState("INU1600659");
+  const [gradeBatchCode, setGradeBatchCode] = useState("");
+  const [selectedStudentId, setSelectedStudentId] = useState("");
   const [courseCodeInput, setCourseCodeInput] = useState("ITEC3102");
   const [gradeCourseSlot, setGradeCourseSlot] = useState("");
   const [cleanNoticeMsg, setCleanNoticeMsg] = useState("");
@@ -377,37 +372,51 @@ export default function TeacherDashboard({ user, onLogout }) {
     const storageStudents = readStudentsFromWebStorages();
     const apiStudents = await fetchStudentsFromBackendApi();
     const merged = cleanAndDedupeStudents([...storageStudents, ...apiStudents]);
+    setStudentList(merged);
+    safeWriteJson(CLEAN_STUDENTS_KEY, merged);
     if (merged.length > 0) {
-      setStudentList(merged);
-      safeWriteJson(CLEAN_STUDENTS_KEY, merged);
       setSelectedStudentId((prev) => prev || merged[0].studentId);
-      setGradeBatchCode((prev) => prev || merged[0].batch || "SEM2-BATCH-2");
-      return;
+      setGradeBatchCode((prev) => prev || merged[0].batch || "");
+    } else {
+      setSelectedStudentId("");
+      setGradeBatchCode("");
     }
-    setStudentList(DEFAULT_CLEAN_STUDENTS);
-    safeWriteJson(CLEAN_STUDENTS_KEY, DEFAULT_CLEAN_STUDENTS);
   }
 
-  function handlePurgeOldTeachersAndPolluted() {
-    try {
-      const keysToRemove = [];
-      for (let i = 0; i < window.localStorage.length; i += 1) {
-        const k = window.localStorage.key(i);
-        if (!k) continue;
-        const lk = k.toLowerCase();
-        if (lk.includes("batch") || lk.includes("student") || lk.includes("assign") || lk.includes("head")) {
-          keysToRemove.push(k);
+  function handlePurgeAllTeachersAndStudents() {
+    const storages = [];
+    try { if (window.localStorage) storages.push(window.localStorage); } catch {}
+    try { if (window.sessionStorage) storages.push(window.sessionStorage); } catch {}
+
+    for (const st of storages) {
+      try {
+        const keysToRemove = [];
+        for (let i = 0; i < st.length; i += 1) {
+          const k = st.key(i);
+          if (!k) continue;
+          const lk = k.toLowerCase();
+          if (
+            lk.includes("batch") ||
+            lk.includes("student") ||
+            lk.includes("assign") ||
+            lk.includes("head") ||
+            lk.includes("teacher") ||
+            lk.includes("course")
+          ) {
+            keysToRemove.push(k);
+          }
         }
-      }
-      for (const k of keysToRemove) {
-        window.localStorage.removeItem(k);
-      }
-    } catch {}
-    setStudentList(DEFAULT_CLEAN_STUDENTS);
-    safeWriteJson(CLEAN_STUDENTS_KEY, DEFAULT_CLEAN_STUDENTS);
-    setSelectedStudentId("INU1600659");
-    setGradeBatchCode("SEM2-BATCH-2");
-    setCleanNoticeMsg("ቀድሞ የገቡ የመምህር ስሞች እና የተቀላቀሉ ዝርዝሮች ጸድተዋል።");
+        for (const k of keysToRemove) {
+          st.removeItem(k);
+        }
+      } catch {}
+    }
+
+    setStudentList([]);
+    safeWriteJson(CLEAN_STUDENTS_KEY, []);
+    setSelectedStudentId("");
+    setGradeBatchCode("");
+    setCleanNoticeMsg("በDepartment Head ስር ያሉ መምህራን እና ተማሪዎች በሙሉ ተወግደዋል/ጸድተዋል።");
   }
 
   useEffect(() => {
@@ -731,10 +740,10 @@ export default function TeacherDashboard({ user, onLogout }) {
           </button>
           <button
             type="button"
-            onClick={handlePurgeOldTeachersAndPolluted}
+            onClick={handlePurgeAllTeachersAndStudents}
             style={{ padding: "9px 14px", borderRadius: "8px", background: "#d97706", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700" }}
           >
-            የቆዩትን አጽዳ
+            ሁሉንም አጽዳ
           </button>
           {typeof onLogout === "function" && (
             <button type="button" onClick={onLogout} style={{ padding: "9px 14px", borderRadius: "8px", background: "#dc2626", color: "#fff", border: "none", cursor: "pointer", fontWeight: "600" }}>
