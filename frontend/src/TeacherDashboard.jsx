@@ -1,14 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { DISTRIBUTED_SYSTEMS_EXAM_BANK } from "./distributedSystemsExamBank";
 
-const SENT_STUDENTS_KEYS = [
-  "ethio_uni_hub_sent_batch_students_v1",
-  "ethio_uni_hub_dept_sent_students_v1",
-  "ethio_uni_hub_assigned_students_v1",
-  "ethio_uni_hub_teacher_batches_v1",
-  "ethio_uni_hub_dept_batches_v1",
-];
-
 const TEACHER_EXAMS_KEY = "ethio_uni_hub_teacher_exams_v1";
 const STUDENT_EXAMS_KEY = "ethio_uni_hub_student_available_exams_v1";
 const PUBLISHED_EXAMS_KEY = "ethio_uni_hub_published_exams_v1";
@@ -33,6 +25,86 @@ function safeWriteJson(key, value) {
   } catch {}
 }
 
+function extractStudentsFromAnyValue(val, inheritedMeta, outList) {
+  if (!val) return;
+  const meta = inheritedMeta || {};
+  if (Array.isArray(val)) {
+    for (const item of val) {
+      extractStudentsFromAnyValue(item, meta, outList);
+    }
+    return;
+  }
+  if (typeof val !== "object") return;
+
+  const nextMeta = {
+    batch: String(val.batch || val.batchCode || val.batch_code || val.semesterBatch || val.semester_batch || meta.batch || "").trim(),
+    course: String(val.course || val.courseCode || val.course_code || val.assignedCourse || val.courseName || val.course_name || meta.course || "").trim(),
+    teacher: String(val.teacher || val.teacherName || val.teacher_name || val.instructor || val.assignedTeacher || meta.teacher || "").trim(),
+  };
+
+  const sid = String(val.studentId || val.student_id || val.institution_student_id || val.idNumber || val.id_no || "").trim();
+  const fname = String(val.fullName || val.full_name || val.studentName || val.student_name || val.name || "").trim();
+
+  if (sid || fname) {
+    outList.push({
+      batch: nextMeta.batch,
+      course: nextMeta.course || "Assigned Course",
+      studentId: sid,
+      fullName: fname,
+      teacher: nextMeta.teacher,
+    });
+  }
+
+  for (const propKey of Object.keys(val)) {
+    const child = val[propKey];
+    if (Array.isArray(child) || (child && typeof child === "object")) {
+      extractStudentsFromAnyValue(child, nextMeta, outList);
+    }
+  }
+}
+
+function readDepartmentHeadSentStudents(teacherUser) {
+  const collected = [];
+  const tName = String((teacherUser && (teacherUser.username || teacherUser.full_name)) || "").trim().toLowerCase();
+
+  try {
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (!k) continue;
+      const lowerKey = k.toLowerCase();
+      if (
+        lowerKey.includes("student") ||
+        lowerKey.includes("batch") ||
+        lowerKey.includes("dept") ||
+        lowerKey.includes("head") ||
+        lowerKey.includes("assign") ||
+        lowerKey.includes("sent") ||
+        lowerKey.includes("teacher") ||
+        lowerKey.includes("course")
+      ) {
+        const parsed = safeReadJson(k, null);
+        extractStudentsFromAnyValue(parsed, {}, collected);
+      }
+    }
+  } catch {}
+
+  const filtered = collected.filter((s) => {
+    const hasStudent = Boolean(s.studentId && s.fullName);
+    if (!hasStudent) return false;
+    if (!tName || !s.teacher) return true;
+    const stLower = s.teacher.toLowerCase();
+    return stLower.includes(tName) || tName.includes(stLower);
+  });
+
+  const seen = new Set();
+  return filtered.filter((s) => {
+    const key = (s.batch || "") + "|" + s.studentId + "|" + s.fullName;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 function buildInitialQuestionBank() {
   const saved = safeReadJson(TEACHER_QUESTIONS_KEY, []);
   if (Array.isArray(saved) && saved.length > 0) return saved;
@@ -46,55 +118,6 @@ function buildInitialQuestionBank() {
     options: Array.isArray(q.choices) ? q.choices : [],
     answer: q.answer || "",
   }));
-}
-
-function readDepartmentHeadSentStudents(teacherUser) {
-  const collected = [];
-  const tName = String((teacherUser && (teacherUser.username || teacherUser.full_name)) || "").trim().toLowerCase();
-
-  for (const k of SENT_STUDENTS_KEYS) {
-    const parsed = safeReadJson(k, []);
-    if (!Array.isArray(parsed)) continue;
-    for (const item of parsed) {
-      if (!item) continue;
-      if (Array.isArray(item.students)) {
-        for (const st of item.students) {
-          if (!st) continue;
-          collected.push({
-            batch: String(st.batch || st.batchCode || st.batch_code || item.batch || item.batchCode || item.batch_code || "").trim(),
-            course: String(st.course || st.courseCode || st.course_code || item.course || item.courseCode || item.course_code || "Assigned Course").trim(),
-            studentId: String(st.studentId || st.student_id || st.id || "").trim(),
-            fullName: String(st.fullName || st.full_name || st.name || "").trim(),
-            teacher: String(st.teacher || item.teacher || item.teacherName || item.teacher_name || "").trim(),
-          });
-        }
-      } else {
-        collected.push({
-          batch: String(item.batch || item.batchCode || item.batch_code || "").trim(),
-          course: String(item.course || item.courseCode || item.course_code || "Assigned Course").trim(),
-          studentId: String(item.studentId || item.student_id || item.id || "").trim(),
-          fullName: String(item.fullName || item.full_name || item.name || "").trim(),
-          teacher: String(item.teacher || item.teacherName || item.teacher_name || "").trim(),
-        });
-      }
-    }
-  }
-
-  const filtered = collected.filter((s) => {
-    const hasStudent = Boolean(s.studentId || s.fullName);
-    if (!hasStudent) return false;
-    if (!tName || !s.teacher) return true;
-    const stLower = s.teacher.toLowerCase();
-    return stLower.includes(tName) || tName.includes(stLower);
-  });
-
-  const seen = new Set();
-  return filtered.filter((s) => {
-    const key = (s.batch || "") + "|" + (s.studentId || "") + "|" + (s.fullName || "");
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
 }
 
 function computeGradeFromBoundaries(total, bounds) {
