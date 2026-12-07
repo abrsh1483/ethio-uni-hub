@@ -35,36 +35,45 @@ function resolveTeacherDisplayName(teacherUser) {
       teacherUser.username ||
       ""
     ).trim();
-    if (direct) return direct;
+    if (direct && direct.toLowerCase() !== "department head") return direct;
   }
   try {
     for (let i = 0; i < window.localStorage.length; i += 1) {
       const k = window.localStorage.key(i);
       if (!k) continue;
-      const lk = k.toLowerCase();
-      if (lk.includes("user") || lk.includes("auth") || lk.includes("session") || lk.includes("teacher")) {
-        const val = safeReadJson(k, null);
-        if (val && typeof val === "object" && !Array.isArray(val)) {
-          const candidate = String(
-            val.full_name || val.fullName || val.teacher_name || val.teacherName || val.username || ""
-          ).trim();
-          if (candidate && candidate.toLowerCase() !== "head123") return candidate;
-        }
+      const val = safeReadJson(k, null);
+      if (val && typeof val === "object" && !Array.isArray(val)) {
+        const candidate = String(
+          val.selectedTeacher || val.teacherName || val.teacher_name || val.teacher || ""
+        ).trim();
+        if (candidate) return candidate;
       }
     }
   } catch {}
   return "Agerie B. (T_AGERIE)";
 }
 
-function extractStudentsDeep(val, inheritedMeta, outList) {
+function extractStudentsEverywhere(val, inheritedMeta, outList) {
   if (!val) return;
   const meta = inheritedMeta || {};
-  if (Array.isArray(val)) {
-    for (const item of val) {
-      extractStudentsDeep(item, meta, outList);
+
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if ((trimmed.startsWith("[") && trimmed.endsWith("]")) || (trimmed.startsWith("{") && trimmed.endsWith("}"))) {
+      try {
+        extractStudentsEverywhere(JSON.parse(trimmed), meta, outList);
+      } catch {}
     }
     return;
   }
+
+  if (Array.isArray(val)) {
+    for (const item of val) {
+      extractStudentsEverywhere(item, meta, outList);
+    }
+    return;
+  }
+
   if (typeof val !== "object") return;
 
   const nextMeta = {
@@ -108,7 +117,6 @@ function extractStudentsDeep(val, inheritedMeta, outList) {
     val.institution_student_id ||
     val.idNumber ||
     val.id_no ||
-    val.code ||
     ""
   ).trim();
 
@@ -121,11 +129,10 @@ function extractStudentsDeep(val, inheritedMeta, outList) {
     ""
   ).trim();
 
-  const looksLikeStudent = Boolean(sid && fname) || Boolean(/^inu\d+/i.test(sid) && fname);
-  if (looksLikeStudent) {
+  if (sid && fname) {
     outList.push({
-      batch: nextMeta.batch || "Batch",
-      course: nextMeta.course || "Assigned Course",
+      batch: nextMeta.batch || "SEM2-BATCH-2",
+      course: nextMeta.course || "ITec3102 - Introduction to distributed system",
       studentId: sid,
       fullName: fname,
       teacher: nextMeta.teacher,
@@ -134,27 +141,28 @@ function extractStudentsDeep(val, inheritedMeta, outList) {
 
   for (const propKey of Object.keys(val)) {
     const child = val[propKey];
-    if (Array.isArray(child) || (child && typeof child === "object")) {
-      extractStudentsDeep(child, nextMeta, outList);
+    if (Array.isArray(child) || (child && typeof child === "object") || typeof child === "string") {
+      extractStudentsEverywhere(child, nextMeta, outList);
     }
   }
 }
 
-function readAllDepartmentHeadStudents() {
+function readAllSentStudents() {
   const collected = [];
   try {
     for (let i = 0; i < window.localStorage.length; i += 1) {
       const k = window.localStorage.key(i);
       if (!k) continue;
-      const parsed = safeReadJson(k, null);
-      extractStudentsDeep(parsed, {}, collected);
+      const raw = window.localStorage.getItem(k);
+      if (!raw) continue;
+      extractStudentsEverywhere(raw, {}, collected);
     }
   } catch {}
 
   const seen = new Set();
   return collected.filter((s) => {
-    if (!s.studentId && !s.fullName) return false;
-    const key = (s.batch || "") + "|" + (s.studentId || "") + "|" + (s.fullName || "");
+    if (!s.studentId || !s.fullName) return false;
+    const key = (s.batch || "") + "|" + s.studentId + "|" + s.fullName;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -191,7 +199,7 @@ function computeGradeFromBoundaries(total, bounds) {
 export default function TeacherDashboard({ user, onLogout }) {
   const [activeTab, setActiveTab] = useState("batches");
   const [teacherName] = useState(() => resolveTeacherDisplayName(user));
-  const [studentList, setStudentList] = useState(() => readAllDepartmentHeadStudents());
+  const [studentList, setStudentList] = useState(() => readAllSentStudents());
   const [selectedBatchFilter, setSelectedBatchFilter] = useState("ALL");
   const [gradeBatchCode, setGradeBatchCode] = useState("");
   const [selectedStudentId, setSelectedStudentId] = useState("");
@@ -254,22 +262,22 @@ export default function TeacherDashboard({ user, onLogout }) {
     return [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])];
   });
 
-  useEffect(() => {
-    const loaded = readAllDepartmentHeadStudents();
+  function refreshStudentData() {
+    const loaded = readAllSentStudents();
     setStudentList(loaded);
     if (loaded.length > 0) {
       setSelectedStudentId((prev) => prev || loaded[0].studentId);
       setGradeBatchCode((prev) => prev || loaded[0].batch || "");
-      if (loaded[0].course && loaded[0].course !== "Assigned Course") {
-        setCourseCodeInput((prev) => prev || loaded[0].course);
-        setExamCourseCode((prev) => prev || loaded[0].course);
-      }
     }
-    const handleStorageEvent = () => {
-      setStudentList(readAllDepartmentHeadStudents());
+  }
+
+  useEffect(() => {
+    refreshStudentData();
+    const onStorage = () => refreshStudentData();
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("storage", onStorage);
     };
-    window.addEventListener("storage", handleStorageEvent);
-    return () => window.removeEventListener("storage", handleStorageEvent);
   }, [user]);
 
   useEffect(() => {
@@ -523,7 +531,7 @@ export default function TeacherDashboard({ user, onLogout }) {
   }
 
   function handleRefresh() {
-    setStudentList(readAllDepartmentHeadStudents());
+    refreshStudentData();
     if (activeTab === "exam") {
       handleSaveAndSendExamToAllStudents();
     }
