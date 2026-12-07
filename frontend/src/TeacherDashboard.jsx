@@ -222,6 +222,22 @@ function resolveStudent(item, studentsProp = []) {
   };
 }
 
+
+function computeLetterGrade(totalScore) {
+  const n = Number(totalScore);
+  if (Number.isNaN(n)) return "-";
+  if (n >= 90) return "A+";
+  if (n >= 85) return "A";
+  if (n >= 80) return "A-";
+  if (n >= 75) return "B+";
+  if (n >= 70) return "B";
+  if (n >= 65) return "B-";
+  if (n >= 60) return "C+";
+  if (n >= 50) return "C";
+  if (n >= 40) return "D";
+  return "F";
+}
+
 export default function TeacherDashboard({
   staffUser = null,
   apiBase = "",
@@ -466,6 +482,18 @@ export default function TeacherDashboard({
   ];
 
   const [selectedBatchFilter, setSelectedBatchFilter] = useState("ALL");
+
+  const [teacherAutoExamScores, setTeacherAutoExamScores] = useState(() => {
+    try {
+      const a = JSON.parse(localStorage.getItem("ethio_uni_hub_teacher_exam_scores_v1") || "[]");
+      const b = JSON.parse(localStorage.getItem("ethio_uni_hub_exam_submissions_v1") || "[]");
+      return [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])];
+    } catch { return []; }
+  });
+  const [midScoreInput, setMidScoreInput] = useState("");
+  const [assignmentScoreInput, setAssignmentScoreInput] = useState("");
+  const [finalScoreInput, setFinalScoreInput] = useState("");
+  const [gradeNoticeMsg, setGradeNoticeMsg] = useState("");
   const [examTargetBatch, setExamTargetBatch] = useState("SEM2-BATCH-2");
   const [gradeByStudentId, setGradeByStudentId] = useState("INU1600702");
   const [gradeByCourseCode, setGradeByCourseCode] = useState("ITEC3102");
@@ -1045,6 +1073,75 @@ export default function TeacherDashboard({
           )}
         </div>
       )}
-    </div>
+    
+      {/* Auto-received Student Exam ID & Score + Separate Mid/Assignment/Final + Auto Grade */}
+      <div style={{ marginTop: "16px", padding: "14px", borderRadius: "10px", border: "1px solid #334155", background: "rgba(15,23,42,0.85)" }}>
+        <h4 style={{ marginTop: 0 }}>የተፈተኑ ተማሪዎች ID እና Score (ከፈተና Submit በኋላ በራሱ የሚመጣ)</h4>
+        {teacherAutoExamScores.length === 0 ? (
+          <div style={{ opacity: 0.75, fontSize: "0.9rem" }}>እስካሁን ፈተና Submit ያደረገ ተማሪ የለም።</div>
+        ) : (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "12px" }}>
+            {teacherAutoExamScores.map((sc, i) => (
+              <div key={sc.id || i} style={{ padding: "8px 12px", borderRadius: "8px", background: "#1e293b", border: "1px solid #475569", fontSize: "0.9rem" }}>
+                <strong>ID:</strong> {sc.studentId || sc.student_id} | <strong>Course:</strong> {sc.courseCode || sc.course_code || "ITEC3102"} | <strong>Score:</strong> {sc.scoreText || sc.score_text}
+              </div>
+            ))}
+          </div>
+        )}
+
+        <h4 style={{ margin: "12px 0 8px 0" }}>Mid፣ Assignment እና Final ውጤት ለየብቻ መሙላትና Grade መስጠት</h4>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "8px" }}>
+          <input
+            type="number"
+            min="0"
+            max="100"
+            placeholder="Mid ውጤት (ለምሳሌ 20)"
+            value={midScoreInput}
+            onChange={(e) => setMidScoreInput(e.target.value)}
+            style={{ padding: "8px", borderRadius: "6px", background: "#1e293b", color: "#fff", border: "1px solid #475569" }}
+          />
+          <input
+            type="number"
+            min="0"
+            max="100"
+            placeholder="Assignment ውጤት (ለምሳሌ 15)"
+            value={assignmentScoreInput}
+            onChange={(e) => setAssignmentScoreInput(e.target.value)}
+            style={{ padding: "8px", borderRadius: "6px", background: "#1e293b", color: "#fff", border: "1px solid #475569" }}
+          />
+          <input
+            type="number"
+            min="0"
+            max="100"
+            placeholder="Final ውጤት (ለምሳሌ 45)"
+            value={finalScoreInput}
+            onChange={(e) => setFinalScoreInput(e.target.value)}
+            style={{ padding: "8px", borderRadius: "6px", background: "#1e293b", color: "#fff", border: "1px solid #475569" }}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              if (midScoreInput === "" || assignmentScoreInput === "" || finalScoreInput === "") {
+                setGradeNoticeMsg("እባክዎ Mid፣ Assignment እና Final ሶስቱንም ውጤት ለየብቻ ይሙሉ።");
+                return;
+              }
+              const totalVal = Number(midScoreInput) + Number(assignmentScoreInput) + Number(finalScoreInput);
+              const assignedGrade = computeLetterGrade(totalVal);
+              setGradeNoticeMsg("ውጤት ተሞልቶ ተሳውቋል — ድምር: " + totalVal + " | የተሰጠ Grade: " + assignedGrade);
+            }}
+            style={{ padding: "8px 12px", borderRadius: "6px", background: "#16a34a", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700" }}
+          >
+            ውጤት አሳውቅ & Grade ስጥ
+          </button>
+        </div>
+
+        {gradeNoticeMsg && (
+          <div style={{ marginTop: "10px", padding: "8px 12px", borderRadius: "6px", background: "rgba(22,163,74,0.2)", color: "#bbf7d0", fontWeight: "600" }}>
+            {gradeNoticeMsg}
+          </div>
+        )}
+      </div>
+
+</div>
   );
 }
