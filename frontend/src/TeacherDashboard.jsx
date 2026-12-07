@@ -15,20 +15,6 @@ const DEFAULT_HEAD_BATCH_STUDENTS = [
     studentId: "INU1600659",
     fullName: "ABEBAW YIHUN WORKNEH",
     teacher: "Agerie B. (T_AGERIE)",
-  },
-  {
-    batch: "SEM2-BATCH-2",
-    course: "ITec3102 - Introduction to distributed system",
-    studentId: "INU1600702",
-    fullName: "SELAMAWIT TADESSE BEKELE",
-    teacher: "Agerie B. (T_AGERIE)",
-  },
-  {
-    batch: "SEM2-BATCH-2",
-    course: "ITec3102 - Introduction to distributed system",
-    studentId: "INU1600715",
-    fullName: "Dawit Mekonnen Alemu",
-    teacher: "Agerie B. (T_AGERIE)",
   }
 ];
 
@@ -193,12 +179,12 @@ function extractStudentsDeep(val, inheritedMeta, outList) {
     ""
   ).trim();
 
-  if (sid && fname) {
+  if (sid || fname) {
     outList.push({
       batch: nextMeta.batch || "SEM2-BATCH-2",
       course: nextMeta.course || "ITec3102 - Introduction to distributed system",
-      studentId: sid,
-      fullName: fname,
+      studentId: sid || "N/A",
+      fullName: fname || sid,
       teacher: nextMeta.teacher,
     });
   }
@@ -215,7 +201,7 @@ function dedupeStudents(list) {
   const seen = new Set();
   return list.filter((s) => {
     if (!s || (!s.studentId && !s.fullName)) return false;
-    const key = (s.batch || "") + "|" + (s.studentId || "") + "|" + (s.fullName || "");
+    const key = (s.batch || "") + "|" + (s.course || "") + "|" + (s.studentId || "") + "|" + (s.fullName || "");
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -363,17 +349,12 @@ export default function TeacherDashboard({ user, onLogout }) {
 
   async function syncAllSentStudents() {
     const storageStudents = readStudentsFromWebStorages();
-    if (storageStudents.length > 0) {
-      setStudentList(storageStudents);
-      setSelectedStudentId((prev) => prev || storageStudents[0].studentId);
-      setGradeBatchCode((prev) => prev || storageStudents[0].batch || "SEM2-BATCH-2");
-      return;
-    }
     const apiStudents = await fetchStudentsFromBackendApi();
-    if (apiStudents.length > 0) {
-      setStudentList(apiStudents);
-      setSelectedStudentId((prev) => prev || apiStudents[0].studentId);
-      setGradeBatchCode((prev) => prev || apiStudents[0].batch || "SEM2-BATCH-2");
+    const merged = dedupeStudents([...storageStudents, ...apiStudents]);
+    if (merged.length > 0) {
+      setStudentList(merged);
+      setSelectedStudentId((prev) => prev || merged[0].studentId);
+      setGradeBatchCode((prev) => prev || merged[0].batch || "SEM2-BATCH-2");
       return;
     }
     setStudentList(DEFAULT_HEAD_BATCH_STUDENTS);
@@ -416,6 +397,21 @@ export default function TeacherDashboard({ user, onLogout }) {
     if (selectedBatchFilter === "ALL") return studentList;
     return studentList.filter((s) => s.batch === selectedBatchFilter);
   }, [studentList, selectedBatchFilter]);
+
+  const groupedByBatch = useMemo(() => {
+    const map = new Map();
+    for (const s of filteredBatchStudents) {
+      const bName = s.batch || "SEM2-BATCH-2";
+      if (!map.has(bName)) {
+        map.set(bName, []);
+      }
+      map.get(bName).push(s);
+    }
+    return Array.from(map.entries()).map(([batchName, students]) => ({
+      batchName,
+      students,
+    }));
+  }, [filteredBatchStudents]);
 
   const studentsInSelectedGradeBatch = useMemo(() => {
     if (!gradeBatchCode) return studentList;
@@ -718,7 +714,7 @@ export default function TeacherDashboard({ user, onLogout }) {
 
       {activeTab === "batches" && (
         <div style={{ marginTop: "16px", padding: "18px", borderRadius: "12px", background: "#0f172a", border: "1px solid #1e293b" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "12px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "14px" }}>
             <h3 style={{ margin: 0 }}>ከ Department Head የተላኩ ኮርሶች እና የተማሪ ዝርዝር ({teacherName})</h3>
             <select
               value={selectedBatchFilter}
@@ -732,32 +728,51 @@ export default function TeacherDashboard({ user, onLogout }) {
             </select>
           </div>
 
-          {filteredBatchStudents.length === 0 ? (
+          {groupedByBatch.length === 0 ? (
             <div style={{ padding: "12px", borderRadius: "8px", background: "#1e293b", fontSize: "0.9rem", opacity: 0.85 }}>
               ከ Department Head የተላከ ተማሪ እስካሁን አልተገኘም። Department Head ተማሪ ሲልክ እዚህ ይታያል።
             </div>
           ) : (
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.92rem" }}>
-                <thead>
-                  <tr style={{ textAlign: "left", borderBottom: "1px solid #334155", color: "#cbd5e1" }}>
-                    <th style={{ padding: "10px 8px" }}>Batch</th>
-                    <th style={{ padding: "10px 8px" }}>Course</th>
-                    <th style={{ padding: "10px 8px" }}>Student ID</th>
-                    <th style={{ padding: "10px 8px" }}>Full Name</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredBatchStudents.map((st, idx) => (
-                    <tr key={(st.batch || "") + "-" + (st.studentId || "") + "-" + idx} style={{ borderBottom: "1px solid #1e293b" }}>
-                      <td style={{ padding: "10px 8px" }}>{st.batch}</td>
-                      <td style={{ padding: "10px 8px" }}>{st.course}</td>
-                      <td style={{ padding: "10px 8px", fontWeight: "700" }}>{st.studentId}</td>
-                      <td style={{ padding: "10px 8px" }}>{st.fullName}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+              {groupedByBatch.map((grp) => (
+                <div
+                  key={grp.batchName}
+                  style={{ padding: "14px", borderRadius: "10px", background: "#111827", border: "1px solid #334155" }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px", flexWrap: "wrap", gap: "8px" }}>
+                    <div style={{ fontWeight: "700", fontSize: "1rem", color: "#93c5fd" }}>
+                      Batch: {grp.batchName}
+                    </div>
+                    <div style={{ fontSize: "0.85rem", padding: "3px 10px", borderRadius: "999px", background: "#1e3a8a", color: "#dbeafe", fontWeight: "700" }}>
+                      ተማሪዎች: {grp.students.length}
+                    </div>
+                  </div>
+                  <div style={{ overflowX: "auto" }}>
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.92rem" }}>
+                      <thead>
+                        <tr style={{ textAlign: "left", borderBottom: "1px solid #334155", color: "#cbd5e1" }}>
+                          <th style={{ padding: "8px" }}>#</th>
+                          <th style={{ padding: "8px" }}>Batch</th>
+                          <th style={{ padding: "8px" }}>Course</th>
+                          <th style={{ padding: "8px" }}>Student ID</th>
+                          <th style={{ padding: "8px" }}>Full Name</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {grp.students.map((st, idx) => (
+                          <tr key={(st.batch || "") + "-" + (st.studentId || "") + "-" + idx} style={{ borderBottom: "1px solid #1e293b" }}>
+                            <td style={{ padding: "8px", color: "#94a3b8" }}>{idx + 1}</td>
+                            <td style={{ padding: "8px" }}>{st.batch}</td>
+                            <td style={{ padding: "8px" }}>{st.course}</td>
+                            <td style={{ padding: "8px", fontWeight: "700" }}>{st.studentId}</td>
+                            <td style={{ padding: "8px" }}>{st.fullName}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>
