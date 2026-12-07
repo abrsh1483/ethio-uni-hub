@@ -8,6 +8,19 @@ const TEACHER_QUESTIONS_KEY = "ethio_uni_hub_teacher_questions_v1";
 const TEACHER_UPLOADS_KEY = "ethio_uni_hub_teacher_uploads_v1";
 const TEACHER_GRADES_KEY = "ethio_uni_hub_teacher_grades_v1";
 
+const CANDIDATE_BATCH_ENDPOINTS = [
+  "/api/sent-batches",
+  "/api/department/sent-batches",
+  "/api/department-head/batches",
+  "/api/department-head/students",
+  "/api/teacher/batches",
+  "/api/teacher/students",
+  "/api/course-assignments",
+  "/api/batch-assignments",
+  "/api/batches",
+  "/api/students"
+];
+
 function safeReadJson(key, fallback) {
   try {
     const raw = window.localStorage.getItem(key);
@@ -23,6 +36,33 @@ function safeWriteJson(key, value) {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch {}
+}
+
+function allowOnlyNumberKeyDown(e) {
+  const allowed = [
+    "Backspace",
+    "Delete",
+    "Tab",
+    "Escape",
+    "Enter",
+    "ArrowLeft",
+    "ArrowRight",
+    "ArrowUp",
+    "ArrowDown",
+    "Home",
+    "End",
+    ".",
+    "-"
+  ];
+  if (allowed.includes(e.key)) return;
+  if (e.ctrlKey || e.metaKey) return;
+  if (/^[0-9]$/.test(e.key)) return;
+  e.preventDefault();
+}
+
+function sanitizeNumericInput(val) {
+  const str = String(val ?? "");
+  return str.replace(/[^0-9.-]/g, "");
 }
 
 function resolveTeacherDisplayName(teacherUser) {
@@ -53,7 +93,7 @@ function resolveTeacherDisplayName(teacherUser) {
   return "Agerie B. (T_AGERIE)";
 }
 
-function extractStudentsEverywhere(val, inheritedMeta, outList) {
+function extractStudentsDeep(val, inheritedMeta, outList) {
   if (!val) return;
   const meta = inheritedMeta || {};
 
@@ -61,7 +101,7 @@ function extractStudentsEverywhere(val, inheritedMeta, outList) {
     const trimmed = val.trim();
     if ((trimmed.startsWith("[") && trimmed.endsWith("]")) || (trimmed.startsWith("{") && trimmed.endsWith("}"))) {
       try {
-        extractStudentsEverywhere(JSON.parse(trimmed), meta, outList);
+        extractStudentsDeep(JSON.parse(trimmed), meta, outList);
       } catch {}
     }
     return;
@@ -69,7 +109,7 @@ function extractStudentsEverywhere(val, inheritedMeta, outList) {
 
   if (Array.isArray(val)) {
     for (const item of val) {
-      extractStudentsEverywhere(item, meta, outList);
+      extractStudentsDeep(item, meta, outList);
     }
     return;
   }
@@ -142,31 +182,60 @@ function extractStudentsEverywhere(val, inheritedMeta, outList) {
   for (const propKey of Object.keys(val)) {
     const child = val[propKey];
     if (Array.isArray(child) || (child && typeof child === "object") || typeof child === "string") {
-      extractStudentsEverywhere(child, nextMeta, outList);
+      extractStudentsDeep(child, nextMeta, outList);
     }
   }
 }
 
-function readAllSentStudents() {
-  const collected = [];
-  try {
-    for (let i = 0; i < window.localStorage.length; i += 1) {
-      const k = window.localStorage.key(i);
-      if (!k) continue;
-      const raw = window.localStorage.getItem(k);
-      if (!raw) continue;
-      extractStudentsEverywhere(raw, {}, collected);
-    }
-  } catch {}
-
+function dedupeStudents(list) {
   const seen = new Set();
-  return collected.filter((s) => {
-    if (!s.studentId || !s.fullName) return false;
-    const key = (s.batch || "") + "|" + s.studentId + "|" + s.fullName;
+  return list.filter((s) => {
+    if (!s || (!s.studentId && !s.fullName)) return false;
+    const key = (s.batch || "") + "|" + (s.studentId || "") + "|" + (s.fullName || "");
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
   });
+}
+
+function readStudentsFromWebStorages() {
+  const collected = [];
+  const storages = [];
+  try { if (window.localStorage) storages.push(window.localStorage); } catch {}
+  try { if (window.sessionStorage) storages.push(window.sessionStorage); } catch {}
+
+  for (const st of storages) {
+    try {
+      for (let i = 0; i < st.length; i += 1) {
+        const k = st.key(i);
+        if (!k) continue;
+        const raw = st.getItem(k);
+        if (!raw) continue;
+        extractStudentsDeep(raw, {}, collected);
+      }
+    } catch {}
+  }
+  return dedupeStudents(collected);
+}
+
+async function fetchStudentsFromBackendApi() {
+  if (typeof fetch !== "function") return [];
+  const collected = [];
+  for (const endpoint of CANDIDATE_BATCH_ENDPOINTS) {
+    try {
+      const res = await fetch(endpoint, { credentials: "include" });
+      if (!res || !res.ok) continue;
+      const contentType = res.headers.get("content-type") || "";
+      if (contentType.includes("application/json")) {
+        const data = await res.json();
+        extractStudentsDeep(data, {}, collected);
+      } else {
+        const txt = await res.text();
+        extractStudentsDeep(txt, {}, collected);
+      }
+    } catch {}
+  }
+  return dedupeStudents(collected);
 }
 
 function buildInitialQuestionBank() {
@@ -199,7 +268,7 @@ function computeGradeFromBoundaries(total, bounds) {
 export default function TeacherDashboard({ user, onLogout }) {
   const [activeTab, setActiveTab] = useState("batches");
   const [teacherName] = useState(() => resolveTeacherDisplayName(user));
-  const [studentList, setStudentList] = useState(() => readAllSentStudents());
+  const [studentList, setStudentList] = useState(() => readStudentsFromWebStorages());
   const [selectedBatchFilter, setSelectedBatchFilter] = useState("ALL");
   const [gradeBatchCode, setGradeBatchCode] = useState("");
   const [selectedStudentId, setSelectedStudentId] = useState("");
@@ -262,18 +331,25 @@ export default function TeacherDashboard({ user, onLogout }) {
     return [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])];
   });
 
-  function refreshStudentData() {
-    const loaded = readAllSentStudents();
-    setStudentList(loaded);
-    if (loaded.length > 0) {
-      setSelectedStudentId((prev) => prev || loaded[0].studentId);
-      setGradeBatchCode((prev) => prev || loaded[0].batch || "");
+  async function syncAllSentStudents() {
+    const storageStudents = readStudentsFromWebStorages();
+    if (storageStudents.length > 0) {
+      setStudentList(storageStudents);
+      setSelectedStudentId((prev) => prev || storageStudents[0].studentId);
+      setGradeBatchCode((prev) => prev || storageStudents[0].batch || "");
+      return;
+    }
+    const apiStudents = await fetchStudentsFromBackendApi();
+    if (apiStudents.length > 0) {
+      setStudentList(apiStudents);
+      setSelectedStudentId((prev) => prev || apiStudents[0].studentId);
+      setGradeBatchCode((prev) => prev || apiStudents[0].batch || "");
     }
   }
 
   useEffect(() => {
-    refreshStudentData();
-    const onStorage = () => refreshStudentData();
+    syncAllSentStudents();
+    const onStorage = () => { syncAllSentStudents(); };
     window.addEventListener("storage", onStorage);
     return () => {
       window.removeEventListener("storage", onStorage);
@@ -345,7 +421,7 @@ export default function TeacherDashboard({ user, onLogout }) {
       return;
     }
     if (rawValue === "" || Number.isNaN(Number(rawValue))) {
-      setGradeStatusMsg("እባክዎ የ " + labelText + " ውጤት በትክክል ያስገቡ።");
+      setGradeStatusMsg("እባክዎ የ " + labelText + " ውጤት በቁጥር በትክክል ያስገቡ።");
       return;
     }
     const numVal = Number(rawValue);
@@ -397,7 +473,7 @@ export default function TeacherDashboard({ user, onLogout }) {
     const hasFinal = finalScoreInput !== "" && !Number.isNaN(Number(finalScoreInput));
 
     if (!hasMid || !hasAssign || !hasFinal) {
-      setGradeStatusMsg("Grade ለመስጠት Mid፣ Assignment እና Final ሶስቱም ውጤቶች መሞላት አለባቸው።");
+      setGradeStatusMsg("Grade ለመስጠት Mid፣ Assignment እና Final ሶስቱም ውጤቶች በቁጥር መሞላት አለባቸው።");
       return;
     }
 
@@ -531,7 +607,7 @@ export default function TeacherDashboard({ user, onLogout }) {
   }
 
   function handleRefresh() {
-    refreshStudentData();
+    syncAllSentStudents();
     if (activeTab === "exam") {
       handleSaveAndSendExamToAllStudents();
     }
@@ -693,39 +769,39 @@ export default function TeacherDashboard({ user, onLogout }) {
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: "10px", marginBottom: "10px" }}>
               <div>
                 <div style={{ fontSize: "0.78rem", color: "#cbd5e1", marginBottom: "4px" }}>Mid Weight (%)</div>
-                <input type="number" value={midWeight} onChange={(e) => setMidWeight(Number(e.target.value) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
+                <input type="text" inputMode="numeric" onKeyDown={allowOnlyNumberKeyDown} value={midWeight} onChange={(e) => setMidWeight(Number(sanitizeNumericInput(e.target.value)) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
               </div>
               <div>
                 <div style={{ fontSize: "0.78rem", color: "#cbd5e1", marginBottom: "4px" }}>Assignment Weight (%)</div>
-                <input type="number" value={assignmentWeight} onChange={(e) => setAssignmentWeight(Number(e.target.value) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
+                <input type="text" inputMode="numeric" onKeyDown={allowOnlyNumberKeyDown} value={assignmentWeight} onChange={(e) => setAssignmentWeight(Number(sanitizeNumericInput(e.target.value)) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
               </div>
               <div>
                 <div style={{ fontSize: "0.78rem", color: "#cbd5e1", marginBottom: "4px" }}>Final Weight (%)</div>
-                <input type="number" value={finalWeight} onChange={(e) => setFinalWeight(Number(e.target.value) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
+                <input type="text" inputMode="numeric" onKeyDown={allowOnlyNumberKeyDown} value={finalWeight} onChange={(e) => setFinalWeight(Number(sanitizeNumericInput(e.target.value)) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
               </div>
               <div>
                 <div style={{ fontSize: "0.78rem", color: "#cbd5e1", marginBottom: "4px" }}>A+ Min</div>
-                <input type="number" value={gradeAPlusMin} onChange={(e) => setGradeAPlusMin(Number(e.target.value) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
+                <input type="text" inputMode="numeric" onKeyDown={allowOnlyNumberKeyDown} value={gradeAPlusMin} onChange={(e) => setGradeAPlusMin(Number(sanitizeNumericInput(e.target.value)) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
               </div>
               <div>
                 <div style={{ fontSize: "0.78rem", color: "#cbd5e1", marginBottom: "4px" }}>A Min</div>
-                <input type="number" value={gradeAMin} onChange={(e) => setGradeAMin(Number(e.target.value) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
+                <input type="text" inputMode="numeric" onKeyDown={allowOnlyNumberKeyDown} value={gradeAMin} onChange={(e) => setGradeAMin(Number(sanitizeNumericInput(e.target.value)) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
               </div>
               <div>
                 <div style={{ fontSize: "0.78rem", color: "#cbd5e1", marginBottom: "4px" }}>B+ Min</div>
-                <input type="number" value={gradeBPlusMin} onChange={(e) => setGradeBPlusMin(Number(e.target.value) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
+                <input type="text" inputMode="numeric" onKeyDown={allowOnlyNumberKeyDown} value={gradeBPlusMin} onChange={(e) => setGradeBPlusMin(Number(sanitizeNumericInput(e.target.value)) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
               </div>
               <div>
                 <div style={{ fontSize: "0.78rem", color: "#cbd5e1", marginBottom: "4px" }}>B Min</div>
-                <input type="number" value={gradeBMin} onChange={(e) => setGradeBMin(Number(e.target.value) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
+                <input type="text" inputMode="numeric" onKeyDown={allowOnlyNumberKeyDown} value={gradeBMin} onChange={(e) => setGradeBMin(Number(sanitizeNumericInput(e.target.value)) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
               </div>
               <div>
                 <div style={{ fontSize: "0.78rem", color: "#cbd5e1", marginBottom: "4px" }}>C Min</div>
-                <input type="number" value={gradeCMin} onChange={(e) => setGradeCMin(Number(e.target.value) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
+                <input type="text" inputMode="numeric" onKeyDown={allowOnlyNumberKeyDown} value={gradeCMin} onChange={(e) => setGradeCMin(Number(sanitizeNumericInput(e.target.value)) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
               </div>
               <div>
                 <div style={{ fontSize: "0.78rem", color: "#cbd5e1", marginBottom: "4px" }}>D Min</div>
-                <input type="number" value={gradeDMin} onChange={(e) => setGradeDMin(Number(e.target.value) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
+                <input type="text" inputMode="numeric" onKeyDown={allowOnlyNumberKeyDown} value={gradeDMin} onChange={(e) => setGradeDMin(Number(sanitizeNumericInput(e.target.value)) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
               </div>
             </div>
             <div style={{ fontSize: "0.82rem", color: "#cbd5e1" }}>
@@ -734,10 +810,10 @@ export default function TeacherDashboard({ user, onLogout }) {
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "10px", marginBottom: "12px" }}>
-            <input type="number" placeholder="Mid ውጤት" value={midScoreInput} onChange={(e) => setMidScoreInput(e.target.value)} style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
-            <input type="number" placeholder="Assignment ውጤት" value={assignmentScoreInput} onChange={(e) => setAssignmentScoreInput(e.target.value)} style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
-            <input type="number" placeholder="Final ውጤት" value={finalScoreInput} onChange={(e) => setFinalScoreInput(e.target.value)} style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
-            <input type="number" placeholder="የፈተና ውጤት" value={examScoreInput} onChange={(e) => setExamScoreInput(e.target.value)} style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
+            <input type="text" inputMode="decimal" onKeyDown={allowOnlyNumberKeyDown} placeholder="Mid ውጤት (ቁጥር)" value={midScoreInput} onChange={(e) => setMidScoreInput(sanitizeNumericInput(e.target.value))} style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
+            <input type="text" inputMode="decimal" onKeyDown={allowOnlyNumberKeyDown} placeholder="Assignment ውጤት (ቁጥር)" value={assignmentScoreInput} onChange={(e) => setAssignmentScoreInput(sanitizeNumericInput(e.target.value))} style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
+            <input type="text" inputMode="decimal" onKeyDown={allowOnlyNumberKeyDown} placeholder="Final ውጤት (ቁጥር)" value={finalScoreInput} onChange={(e) => setFinalScoreInput(sanitizeNumericInput(e.target.value))} style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
+            <input type="text" inputMode="decimal" onKeyDown={allowOnlyNumberKeyDown} placeholder="የፈተና ውጤት (ቁጥር)" value={examScoreInput} onChange={(e) => setExamScoreInput(sanitizeNumericInput(e.target.value))} style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
             <input type="text" placeholder="Exam / Course Slot" value={gradeCourseSlot} onChange={(e) => setGradeCourseSlot(e.target.value)} style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
           </div>
 
@@ -834,7 +910,7 @@ export default function TeacherDashboard({ user, onLogout }) {
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "10px", marginBottom: "10px" }}>
               <input type="text" value={examCourseCode} onChange={(e) => setExamCourseCode(e.target.value)} placeholder="Course Code" style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
               <input type="text" value={examVerificationCode} onChange={(e) => setExamVerificationCode(e.target.value)} placeholder="Verification Code" style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
-              <input type="number" value={examDurationMinutes} onChange={(e) => setExamDurationMinutes(e.target.value)} placeholder="60" style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
+              <input type="text" inputMode="numeric" onKeyDown={allowOnlyNumberKeyDown} value={examDurationMinutes} onChange={(e) => setExamDurationMinutes(sanitizeNumericInput(e.target.value))} placeholder="60" style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
               <select value={questionType} onChange={(e) => setQuestionType(e.target.value)} style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}>
                 <option value="True / False (T/F)">True / False (T/F)</option>
                 <option value="Choice">Choice</option>
