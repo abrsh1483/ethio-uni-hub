@@ -738,9 +738,10 @@ app.post("/api/staff/login", async (req, res) => {
 
     const dbRole = normalizeRole(staff.role);
     if (cleanRole && dbRole && dbRole !== cleanRole) {
-      return res.status(403).json({ error: `Account role is '${dbRole}', not '${cleanRole}'.` });
+      return res.status(403).json({
+        error: `Account role is '${staff.role || dbRole}', not '${role}'.`,
+      });
     }
-
     const resolvedRole = dbRole || cleanRole || "staff";
 
     const token = jwt.sign(
