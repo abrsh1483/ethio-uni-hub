@@ -478,7 +478,20 @@ export default function TeacherDashboard({ user, onLogout }) {
       {activeTab === "batches" && (
         <div style={{ marginTop: "16px", padding: "18px", borderRadius: "12px", background: "#0f172a", border: "1px solid #1e293b" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "12px" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "10px", marginBottom: "10px" }}>
             <h3 style={{ margin: 0 }}>ከ Department Head የተላኩ ኮርሶች እና የተማሪ ዝርዝር</h3>
+            <select
+              aria-label="Filter by Batch"
+              value={selectedBatchFilter}
+              onChange={(e) => setSelectedBatchFilter(e.target.value)}
+              style={{ padding: "8px 12px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #475569" }}
+            >
+              <option value="ALL">ሁሉም Batch ({flatAssignedStudents.length})</option>
+              {batchListOptions.map((bc) => (
+                <option key={bc} value={bc}>{bc}</option>
+              ))}
+            </select>
+          </div>
             <select
               value={selectedBatchFilter}
               onChange={(e) => setSelectedBatchFilter(e.target.value)}
@@ -524,7 +537,31 @@ export default function TeacherDashboard({ user, onLogout }) {
 
       {activeTab === "grades" && (
         <div style={{ marginTop: "16px", padding: "18px", borderRadius: "12px", background: "#0f172a", border: "1px solid #1e293b" }}>
-          <h3 style={{ marginTop: 0 }}>Mid፣ Assignment እና Final ውጤት • አሳውቅ ለተማሪ</h3>
+          <div>
+            <h3 style={{ margin: "0 0 8px 0" }}>Mid፣ Assignment እና Final ውጤት • አሳውቅ ለተማሪ</h3>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "10px" }}>
+              <input
+                type="text"
+                placeholder="Student ID (e.g. INU1600702)"
+                value={gradeByStudentId || selectedStudentId}
+                onChange={(e) => {
+                  setGradeByStudentId(e.target.value);
+                  setSelectedStudentId(e.target.value);
+                }}
+                style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #475569" }}
+              />
+              <input
+                type="text"
+                placeholder="Course Code (e.g. ITEC3102)"
+                value={gradeByCourseCode || gradeCourseCode}
+                onChange={(e) => {
+                  setGradeByCourseCode(e.target.value);
+                  setGradeCourseCode(e.target.value);
+                }}
+                style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #475569" }}
+              />
+            </div>
+          </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "10px", marginBottom: "10px" }}>
             <select
