@@ -1222,7 +1222,12 @@ app.get("/api/staff/students", authenticateToken, async (req, res) => {
     }
 
     if (role === "dean" || role === "head") {
-      const deptFiltered = rows.filter((s) => !s.department || !myDept || sameDept(s.department, myDept));
+      const codeNorm = String(u.staff_code || "").trim().toLowerCase();
+      const deptNorm = String(myDept || "").trim().toLowerCase();
+      if (codeNorm === "head100" || deptNorm.includes("haymanot") || (deptNorm && !deptNorm.includes("information technology") && !deptNorm.includes("it"))) {
+        return res.json([]);
+      }
+      const deptFiltered = rows.filter((s) => s.department && sameDept(s.department, myDept));
       const finalList = deptFiltered.length > 0 ? deptFiltered : IT_2ND_II_STUDENTS;
       return res.json(
         finalList.map((s, idx) => ({
@@ -1999,6 +2004,7 @@ async function syncITStudentsInDB() {
 
     await pool.query("SET FOREIGN_KEY_CHECKS = 0");
     await pool.query("DELETE FROM students");
+    await pool.query("DELETE FROM students WHERE LOWER(TRIM(COALESCE(department, ''))) IN ('head100', 'haymanot')").catch(() => {});
 
     for (const st of IT_2ND_II_STUDENTS) {
       const fields = [];

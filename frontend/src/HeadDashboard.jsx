@@ -340,7 +340,18 @@ export default function HeadDashboard({
   }, [courses, headDept, headAccountKey, headCoursesCleared, headScopedCourses]);
 
   const deptStudents = useMemo(() => {
-    const fallbackStudents = [
+    const codeNorm = String(staffUser?.staff_code || "").trim().toLowerCase();
+    const deptNorm = String(headDept || "").trim().toLowerCase();
+    const isHead100Scope =
+      codeNorm === "head100" ||
+      deptNorm.includes("haymanot") ||
+      (deptNorm.length > 0 && !deptNorm.includes("information technology") && !deptNorm.includes("it"));
+
+    if (isHead100Scope) {
+      return [];
+    }
+
+    const itStudents = [
       { student_id: 1, institution_student_id: "INU1600659", full_name: "ABEBAW YIHUN WORKNEH", year_of_study: 2, semester: 2, department: "Information Technology" },
       { student_id: 2, institution_student_id: "INU1600700", full_name: "ABRHAM BIRHAN GETAHUN", year_of_study: 2, semester: 2, department: "Information Technology" },
       { student_id: 3, institution_student_id: "INU1600702", full_name: "ABRHAM MINALE BELETE", year_of_study: 2, semester: 2, department: "Information Technology" },
@@ -379,8 +390,15 @@ export default function HeadDashboard({
       { student_id: 36, institution_student_id: "INU1601810", full_name: "YOHANNIS MELKAMU BELAY", year_of_study: 2, semester: 2, department: "Information Technology" },
       { student_id: 37, institution_student_id: "INU1601856", full_name: "ZEWUDU DERSOLIGN GUADIE", year_of_study: 2, semester: 2, department: "Information Technology" },
     ];
-    const raw = Array.isArray(students) && students.length > 0 ? students : fallbackStudents;
-    const normalized = raw.map((s, idx) => ({
+    const baseList = Array.isArray(students) && students.length > 0 ? students : itStudents;
+    const filtered = baseList.filter((s) => {
+      const sDept = String(s?.department || "").trim().toLowerCase();
+      if (!sDept) return true;
+      if (sDept.includes("haymanot") || sDept === "head100") return false;
+      return headDept ? isSameDepartment(s.department) : true;
+    });
+    const sourceList = filtered.length > 0 ? filtered : itStudents;
+    return sourceList.map((s, idx) => ({
       ...s,
       student_id: s.student_id ?? idx + 1,
       institution_student_id: s.institution_student_id || s.student_id || `INU160${String(idx + 1).padStart(4, "0")}`,
@@ -389,10 +407,7 @@ export default function HeadDashboard({
       semester: Number(s.semester || 2),
       department: s.department || headDept || "Information Technology",
     }));
-    if (!headDept) return normalized;
-    const matched = normalized.filter((s) => !s?.department || isSameDepartment(s.department));
-    return matched.length > 0 ? matched : normalized;
-  }, [students, headDept]);
+  }, [students, headDept, staffUser]);
 
   const filteredHeadStudents = useMemo(() => {
     return deptStudents.filter((s) => {
