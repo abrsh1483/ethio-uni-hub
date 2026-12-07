@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 const API_BASE = ENV_ORIGIN
@@ -20,9 +20,7 @@ export default function HeadDashboard({
   staffUser,
   courses = [],
   registrations = [],
-  freshmen = [],
   lang = "am",
-  onAddFreshman,
   onRefresh,
 }) {
   const isAm = lang === "am";
@@ -47,12 +45,23 @@ export default function HeadDashboard({
     );
   };
 
+  // Active action tab/panel: null by default so forms/tables stay hidden until clicked
+  const [activeHeadAction, setActiveHeadAction] = useState(null);
+
   // Profile state
   const [profileName, setProfileName] = useState(staffUser?.full_name || "");
   const [profilePassword, setProfilePassword] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
 
-  // Register Teachers state
+  // Student registration state
+  const [studentIdInput, setStudentIdInput] = useState("");
+  const [studentNameInput, setStudentNameInput] = useState("");
+  const [studentYearInput, setStudentYearInput] = useState("1");
+  const [studentSemInput, setStudentSemInput] = useState("1");
+  const [studentPassInput, setStudentPassInput] = useState("");
+  const [registeringStudent, setRegisteringStudent] = useState(false);
+
+  // Teacher registration state
   const [teacherCodeInput, setTeacherCodeInput] = useState("");
   const [teacherNameInput, setTeacherNameInput] = useState("");
   const [teacherDeptInput, setTeacherDeptInput] = useState(
@@ -60,9 +69,8 @@ export default function HeadDashboard({
   );
   const [teacherPassInput, setTeacherPassInput] = useState("");
   const [registeringTeacher, setRegisteringTeacher] = useState(false);
-  const [activeHeadAction, setActiveHeadAction] = useState(null);
 
-  // Course creation state (1-to-1 course to teacher, excluding common courses)
+  // Course registration & 1-to-1 teacher assignment state
   const [code, setCode] = useState("");
   const [title, setTitle] = useState("");
   const [creditHours, setCreditHours] = useState("3");
@@ -71,44 +79,10 @@ export default function HeadDashboard({
   const [courseTeacherCode, setCourseTeacherCode] = useState("");
   const [addingCourse, setAddingCourse] = useState(false);
 
-  // 1-to-1 reassign state for existing non-common course
-  const [reassignCourseId, setReassignCourseId] = useState("");
-  const [reassignTeacherCode, setReassignTeacherCode] = useState("");
-
-  // Freshman & Cost Sharing state
-  const [freshId, setFreshId] = useState("");
-  const [freshName, setFreshName] = useState("");
-  const [freshSex, setFreshSex] = useState("Male");
-  const [freshNationality, setFreshNationality] = useState("Ethiopian");
-  const [freshDob, setFreshDob] = useState("");
-  const [freshMotherName, setFreshMotherName] = useState("");
-  const [freshRegion, setFreshRegion] = useState("Amhara");
-  const [freshZone, setFreshZone] = useState("");
-  const [freshWereda, setFreshWereda] = useState("");
-  const [freshKebele, setFreshKebele] = useState("");
-  const [freshCity, setFreshCity] = useState("");
-  const [freshPhone, setFreshPhone] = useState("");
-  const [freshPrepSchool, setFreshPrepSchool] = useState("");
-  const [freshPrepDateCompleted, setFreshPrepDateCompleted] = useState("");
-  const [freshUniversity, setFreshUniversity] = useState("Injibara University");
-  const [freshCollege, setFreshCollege] = useState("Engineering and Technology");
-  const [freshDept, setFreshDept] = useState(staffUser?.department || "Information Technology");
-  const [freshEntranceYear, setFreshEntranceYear] = useState("2016");
-  const [freshYear, setFreshYear] = useState("1");
-  const [freshSemester, setFreshSemester] = useState("1");
-  const [freshServiceMode, setFreshServiceMode] = useState("In kind");
-  const [freshServiceType, setFreshServiceType] = useState("Food and Boarding");
-  const [freshTuitionCost, setFreshTuitionCost] = useState("135.00");
-  const [freshFoodCost, setFreshFoodCost] = useState("7980.00");
-  const [freshBoardingCost, setFreshBoardingCost] = useState("300.00");
-  const [freshMedicalCost, setFreshMedicalCost] = useState("50.00");
-  const [registeredFreshmenList, setRegisteredFreshmenList] = useState([]);
-
-  // Students & Semester Batch assignment
+  // Students & Semester Batch assignment state
   const [students, setStudents] = useState([]);
   const [headYearFilter, setHeadYearFilter] = useState("ALL");
   const [headSemFilter, setHeadSemFilter] = useState("ALL");
-
   const [authorities, setAuthorities] = useState([]);
   const [teacherFullName, setTeacherFullName] = useState("");
   const [teacherCode, setTeacherCode] = useState("");
@@ -116,20 +90,40 @@ export default function HeadDashboard({
   const [assignCourseId, setAssignCourseId] = useState("");
   const [selectedStudentIds, setSelectedStudentIds] = useState([]);
   const [assignments, setAssignments] = useState([]);
+  const [sendingBatch, setSendingBatch] = useState(false);
 
-  // Grades from teachers -> submit each student's all course grades at a time to Registrar
+  // Grades state
   const [headGrades, setHeadGrades] = useState([]);
+  const [submittingGrades, setSubmittingGrades] = useState(false);
+
+  // Notice state
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState("info");
+
+  const showNotice = (msg, type = "info") => {
+    setNotice(msg);
+    setNoticeType(type);
+  };
 
   const headFetch = async (url, opts = {}) => {
     const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), 30000) : null;
     try {
-      return await headFetch(url, {
+      const res = await fetch(url, {
         ...opts,
         ...(ctrl ? { signal: ctrl.signal } : {}),
       });
+      const text = await res.text();
+      let data = {};
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch {
+        data = { message: text };
+      }
+      if (!res.ok) {
+        throw new Error(data?.message || data?.error || `Request failed (${res.status})`);
+      }
+      return data;
     } catch (err) {
       if (err && err.name === "AbortError") {
         throw new Error("Server did not respond in time. Please try again.");
@@ -149,473 +143,232 @@ export default function HeadDashboard({
     setProfileName(staffUser?.full_name || "");
     if (staffUser?.department) {
       setTeacherDeptInput(staffUser.department);
-      setFreshDept(staffUser.department);
     }
   }, [staffUser]);
 
-  async function loadHeadExtras() {
-    const activeToken = getStoredToken();
-    if (!activeToken) return;
-    const headers = {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${activeToken}`,
-    };
-
+  const loadHeadData = async () => {
     try {
-      const [stRes, auRes, asRes, grRes] = await Promise.allSettled([
-        fetch(`${API_BASE}/staff/students`, { headers }),
-        fetch(`${API_BASE}/staff/authorities`, { headers }),
-        fetch(`${API_BASE}/head/teacher-assignments`, { headers }),
-        fetch(`${API_BASE}/staff/grades`, { headers }),
+      const [stuRes, authRes, assignRes, gradesRes] = await Promise.allSettled([
+        headFetch(`${API_BASE}/students`, { headers: authHeaders }),
+        headFetch(`${API_BASE}/staff/authorities`, { headers: authHeaders }),
+        headFetch(`${API_BASE}/head/student-batches`, { headers: authHeaders }),
+        headFetch(`${API_BASE}/head/grades`, { headers: authHeaders }),
       ]);
 
-      if (stRes.status === "fulfilled" && stRes.value.ok) {
-        const stList = await stRes.value.json().catch(() => []);
-        const arr = Array.isArray(stList) ? stList : [];
-        setStudents(arr.filter((s) => isSameDepartment(s.department)));
+      if (stuRes.status === "fulfilled") {
+        const list = Array.isArray(stuRes.value)
+          ? stuRes.value
+          : Array.isArray(stuRes.value?.students)
+          ? stuRes.value.students
+          : [];
+        setStudents(list);
       }
 
-      if (auRes.status === "fulfilled" && auRes.value.ok) {
-        const authList = await auRes.value.json().catch(() => []);
-        const list = Array.isArray(authList) ? authList : [];
-        const scopedTeachers = list.filter(
-          (a) =>
-            String(a.role || "").toLowerCase() === "teacher" &&
-            isSameDepartment(a.department) &&
-            String(a.created_by_staff_code || "").toLowerCase() ===
-              String(staffUser?.staff_code || "").toLowerCase()
-        );
-        setAuthorities(scopedTeachers);
-        if (scopedTeachers.length > 0 && !teacherFullName) {
-          setTeacherFullName(scopedTeachers[0].full_name);
-          setTeacherCode(scopedTeachers[0].staff_code);
-        }
+      if (authRes.status === "fulfilled") {
+        const list = Array.isArray(authRes.value)
+          ? authRes.value
+          : Array.isArray(authRes.value?.authorities)
+          ? authRes.value.authorities
+          : [];
+        setAuthorities(list);
       }
 
-      if (asRes.status === "fulfilled" && asRes.value.ok) {
-        const asList = await asRes.value.json().catch(() => []);
-        setAssignments(Array.isArray(asList) ? asList : []);
+      if (assignRes.status === "fulfilled") {
+        const list = Array.isArray(assignRes.value)
+          ? assignRes.value
+          : Array.isArray(assignRes.value?.batches)
+          ? assignRes.value.batches
+          : [];
+        setAssignments(list);
       }
 
-      if (grRes.status === "fulfilled" && grRes.value.ok) {
-        const grList = await grRes.value.json().catch(() => []);
-        const arr = Array.isArray(grList) ? grList : [];
-        setHeadGrades(arr.filter((g) => !g.department || isSameDepartment(g.department)));
+      if (gradesRes.status === "fulfilled") {
+        const list = Array.isArray(gradesRes.value)
+          ? gradesRes.value
+          : Array.isArray(gradesRes.value?.grades)
+          ? gradesRes.value.grades
+          : [];
+        setHeadGrades(list);
       }
-    } catch (err) {
-      console.error(err);
+    } catch {
+      // Handled per settled promise
     }
-  }
+  };
 
   useEffect(() => {
-    loadHeadExtras();
-  }, [token, registrations.length]);
+    loadHeadData();
+  }, []);
 
-  const teachers = authorities.filter((a) => String(a.role || "").toLowerCase() === "teacher");
-  const safeCourses = Array.isArray(courses) ? courses : [];
-  const deptCourses = safeCourses.filter(
-    (c) => !isCommonCourse(c) && (!c.department || isSameDepartment(c.department))
-  );
-  const assignedTeacherCodesForCourses = new Set(
-    deptCourses
-      .map((c) => String(c.assigned_teacher_code || "").trim().toLowerCase())
-      .filter(Boolean)
-  );
+  const teachers = useMemo(() => {
+    const list = Array.isArray(authorities) ? authorities : [];
+    return list.filter((a) => {
+      const role = String(a?.role || "").toLowerCase();
+      const isTeacher = role.includes("teacher") || role.includes("instructor") || role.includes("lecturer");
+      if (!isTeacher) return false;
+      return headDept ? isSameDepartment(a?.department) : true;
+    });
+  }, [authorities, headDept]);
 
-  const totalCostSharing = (
-    Number(freshTuitionCost || 0) +
-    Number(freshFoodCost || 0) +
-    Number(freshBoardingCost || 0) +
-    Number(freshMedicalCost || 0)
-  ).toFixed(2);
+  useEffect(() => {
+    if (teachers.length > 0 && !teacherFullName) {
+      setTeacherFullName(teachers[0].full_name || "");
+      setTeacherCode(teachers[0].staff_code || "");
+    }
+  }, [teachers, teacherFullName]);
+
+  const deptCourses = useMemo(() => {
+    const list = Array.isArray(courses) ? courses : [];
+    return list.filter((c) => {
+      if (isCommonCourse(c)) return false;
+      return headDept ? isSameDepartment(c?.department) : true;
+    });
+  }, [courses, headDept]);
+
+  const deptStudents = useMemo(() => {
+    const list = Array.isArray(students) ? students : [];
+    return list.filter((s) => (headDept ? isSameDepartment(s?.department) : true));
+  }, [students, headDept]);
+
+  const filteredHeadStudents = useMemo(() => {
+    return deptStudents.filter((s) => {
+      const yrOk =
+        headYearFilter === "ALL" || String(s?.year_of_study || "1") === String(headYearFilter);
+      const semOk =
+        headSemFilter === "ALL" || String(s?.semester || "1") === String(headSemFilter);
+      return yrOk && semOk;
+    });
+  }, [deptStudents, headYearFilter, headSemFilter]);
+
+  const groupedStudentGrades = useMemo(() => {
+    const list = Array.isArray(headGrades) ? headGrades : [];
+    const map = new Map();
+    for (const g of list) {
+      if (headDept && g?.department && !isSameDepartment(g.department)) continue;
+      const key = g.student_id || g.institution_student_id || g.full_name;
+      if (!map.has(key)) {
+        map.set(key, {
+          student_id: g.student_id,
+          institution_student_id: g.institution_student_id || "",
+          full_name: g.full_name || g.student_name || "Student",
+          courses: [],
+        });
+      }
+      map.get(key).courses.push(g);
+    }
+    return Array.from(map.values());
+  }, [headGrades, headDept]);
+
+  const handleUpdateProfile = async (e) => {
+    e.preventDefault();
+    setSavingProfile(true);
+    try {
+      await headFetch(`${API_BASE}/staff/profile`, {
+        method: "PUT",
+        headers: authHeaders,
+        body: JSON.stringify({
+          full_name: profileName,
+          ...(profilePassword ? { password: profilePassword } : {}),
+        }),
+      });
+      setProfilePassword("");
+      showNotice(isAm ? "መገለጫ ተቀይሯል።" : "Profile updated.", "success");
+      if (typeof onRefresh === "function") onRefresh();
+    } catch (err) {
+      showNotice(err.message, "error");
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleRegisterStudent = async (e) => {
+    e.preventDefault();
+    setRegisteringStudent(true);
+    try {
+      await headFetch(`${API_BASE}/students`, {
+        method: "POST",
+        headers: authHeaders,
+        body: JSON.stringify({
+          institution_student_id: studentIdInput.trim(),
+          full_name: studentNameInput.trim(),
+          department: headDept || "Information Technology",
+          year_of_study: Number(studentYearInput || 1),
+          semester: Number(studentSemInput || 1),
+          ...(studentPassInput ? { password: studentPassInput } : {}),
+        }),
+      });
+      setStudentIdInput("");
+      setStudentNameInput("");
+      setStudentPassInput("");
+      await loadHeadData();
+      if (typeof onRefresh === "function") onRefresh();
+      showNotice(isAm ? "ተማሪ በትክክል ተመዝግቧል።" : "Student registered successfully.", "success");
+    } catch (err) {
+      showNotice(err.message, "error");
+    } finally {
+      setRegisteringStudent(false);
+    }
+  };
 
   const handleRegisterTeacher = async (e) => {
     e.preventDefault();
-    if (!teacherCodeInput.trim() || !teacherNameInput.trim() || !teacherPassInput.trim()) return;
     setRegisteringTeacher(true);
-    setNotice("");
     try {
-      const res = await headFetch(`${API_BASE}/staff/register-authority`, {
+      await headFetch(`${API_BASE}/staff/teachers`, {
         method: "POST",
         headers: authHeaders,
         body: JSON.stringify({
           staff_code: teacherCodeInput.trim(),
           full_name: teacherNameInput.trim(),
           department: headDept || teacherDeptInput.trim(),
-          password: teacherPassInput.trim(),
-          role: "teacher",
-        })
+          password: teacherPassInput,
+        }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setNoticeType("danger");
-        setNotice(data.error || "Failed to register teacher.");
-        return;
-      }
-      setTeacherFullName(teacherNameInput.trim());
-      setTeacherCode(teacherCodeInput.trim());
       setTeacherCodeInput("");
       setTeacherNameInput("");
       setTeacherPassInput("");
-      setNoticeType("success");
-      setNotice(data.message || "Teacher registered!");
-      await loadHeadExtras();
-      if (onRefresh) await onRefresh();
+      await loadHeadData();
+      if (typeof onRefresh === "function") onRefresh();
+      showNotice(isAm ? "መምህር በትክክል ተመዝግቧል።" : "Teacher registered successfully.", "success");
     } catch (err) {
-      setNoticeType("danger");
-      setNotice((err && err.message) || "Failed to register teacher.");
+      showNotice(err.message, "error");
     } finally {
       setRegisteringTeacher(false);
     }
   };
 
-  const handleUpdateProfile = async (e) => {
-    e.preventDefault();
-    if (!profileName.trim() && !profilePassword.trim()) return;
-    setSavingProfile(true);
-    setNotice("");
-    try {
-      const res = await headFetch(`${API_BASE}/staff/profile`, {
-        method: "PUT",
-        headers: authHeaders,
-        body: JSON.stringify({
-          full_name: profileName.trim() || staffUser?.full_name,
-          ...(profilePassword.trim() ? { password: profilePassword.trim() } : {}),
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setNoticeType("danger");
-        setNotice(data.error || "Failed to update profile.");
-        return;
-      }
-      const updatedStaff = {
-        ...(staffUser || {}),
-        full_name: data.staff?.full_name || profileName.trim(),
-      };
-      localStorage.setItem("ethio_uni_staff", JSON.stringify(updatedStaff));
-      setProfilePassword("");
-      setNoticeType("success");
-      setNotice(data.message || "Profile updated!");
-      if (onRefresh) await onRefresh();
-    } catch (err) {
-      setNoticeType("danger");
-      setNotice("Network error while updating profile.");
-    } finally {
-      setSavingProfile(false);
-    }
-  };
-
   const handleAddCourse = async (e) => {
     e.preventDefault();
-    if (!code.trim() || !title.trim()) return;
-    if (!courseTeacherCode) {
-      setNoticeType("danger");
-      setNotice(
-        isAm
-          ? "እባክዎ ለዚህ ኮርስ አንድ መምህር (1-to-1) ይምረጡ።"
-          : "Please select one teacher (1-to-1) for this course."
-      );
-      return;
-    }
-    if (assignedTeacherCodesForCourses.has(courseTeacherCode.toLowerCase())) {
-      setNoticeType("danger");
-      setNotice(
-        isAm
-          ? "ይህ መምህር ቀድሞ ሌላ 1-to-1 ኮርስ ተመድቦለታል። እያንዳንዱ መምህር አንድ ኮርስ ብቻ ይይዛል።"
-          : "This teacher already has a 1-to-1 course assigned (strictly 1 course per teacher)."
-      );
-      return;
-    }
-
-    const chosenTeacher = teachers.find(
-      (t) => String(t.staff_code).toLowerCase() === courseTeacherCode.toLowerCase()
-    );
-
     setAddingCourse(true);
-    setNotice("");
     try {
-      const payload = {
-        code: code.trim().toUpperCase(),
-        title: title.trim(),
-        credit_hours: Number(creditHours || 3),
-        year_of_study: Number(yearOfStudy || 1),
-        semester: Number(courseSemester || 1),
-        department: headDept || "Information Technology",
-        modality: "regular",
-        is_common: 0,
-        assigned_teacher_code: chosenTeacher?.staff_code || courseTeacherCode,
-        assigned_teacher_name: chosenTeacher?.full_name || "",
-      };
-
-      const res = await headFetch(`${API_BASE}/staff/courses`, {
+      await headFetch(`${API_BASE}/courses`, {
         method: "POST",
         headers: authHeaders,
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          code: code.trim(),
+          title: title.trim(),
+          credit_hours: Number(creditHours || 3),
+          year_of_study: Number(yearOfStudy || 1),
+          semester: Number(courseSemester || 1),
+          department: headDept || "Information Technology",
+          assigned_teacher_code: courseTeacherCode || undefined,
+          is_common: false,
+        }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setNoticeType("danger");
-        setNotice(data.error || "Failed to add course.");
-        return;
-      }
       setCode("");
       setTitle("");
       setCourseTeacherCode("");
-      setNoticeType("success");
-      setNotice(
-        data.message ||
-          `Course ${payload.code} assigned 1-to-1 to ${chosenTeacher?.full_name || ""}!`
-      );
-      await loadHeadExtras();
-      if (onRefresh) await onRefresh();
+      if (typeof onRefresh === "function") onRefresh();
+      showNotice(isAm ? "ኮርስ ተመዝግቦ ለመምህር ተመድቧል።" : "Course registered and assigned.", "success");
     } catch (err) {
-      setNoticeType("danger");
-      setNotice("Network error while adding course.");
+      showNotice(err.message, "error");
     } finally {
       setAddingCourse(false);
     }
   };
 
-  async function handleReassignCourseOneToOne(e) {
-    e.preventDefault();
-    if (!reassignCourseId || !reassignTeacherCode) return;
-    const targetCourse = deptCourses.find((c) => String(c.course_id) === String(reassignCourseId));
-    const chosenTeacher = teachers.find(
-      (t) => String(t.staff_code).toLowerCase() === reassignTeacherCode.toLowerCase()
-    );
-    if (!targetCourse || !chosenTeacher) return;
-
-    const alreadyUsedByOther = deptCourses.some(
-      (c) =>
-        String(c.course_id) !== String(reassignCourseId) &&
-        String(c.assigned_teacher_code || "").toLowerCase() === reassignTeacherCode.toLowerCase()
-    );
-    if (alreadyUsedByOther) {
-      setNoticeType("danger");
-      setNotice(
-        isAm
-          ? "ይህ መምህር ሌላ 1-to-1 ኮርስ አለው። 1-to-1 ህግ አንድ ኮርስ ለአንድ መምህር ብቻ ይፈቅዳል።"
-          : "Selected teacher already holds another 1-to-1 course."
-      );
-      return;
-    }
-
-    const res = await headFetch(`${API_BASE}/staff/courses/${reassignCourseId}/assign-teacher`, {
-      method: "PUT",
-      headers: authHeaders,
-      body: JSON.stringify({
-        assigned_teacher_code: chosenTeacher.staff_code,
-        assigned_teacher_name: chosenTeacher.full_name,
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    setNoticeType(res.ok ? "success" : "danger");
-    setNotice(data.message || data.error || "Updated 1-to-1 course assignment.");
-    if (res.ok) {
-      setReassignCourseId("");
-      setReassignTeacherCode("");
-      await loadHeadExtras();
-      if (onRefresh) await onRefresh();
-    }
-  }
-
-  const handleAddFresh = async (e) => {
-    e.preventDefault();
-    if (!freshName.trim()) return;
-    setNotice("");
-    const costSharingAgreement = {
-      sex: freshSex,
-      nationality: freshNationality,
-      date_of_birth: freshDob,
-      mother_full_name: freshMotherName,
-      region: freshRegion,
-      zone: freshZone,
-      wereda: freshWereda,
-      kebele: freshKebele,
-      city: freshCity,
-      phone: freshPhone,
-      preparatory_school: freshPrepSchool,
-      preparatory_date_completed: freshPrepDateCompleted,
-      university: freshUniversity,
-      college: freshCollege,
-      department: headDept || freshDept.trim(),
-      year_of_entrance: freshEntranceYear,
-      year_of_study: Number(freshYear || 1),
-      semester: Number(freshSemester || 1),
-      service_mode: freshServiceMode,
-      service_type: freshServiceType,
-      costs: {
-        tuition_15_percent: Number(freshTuitionCost || 0),
-        food_expense: Number(freshFoodCost || 0),
-        boarding_expense: Number(freshBoardingCost || 0),
-        medical_service: Number(freshMedicalCost || 0),
-        total_birr: Number(totalCostSharing),
-      },
-    };
-
-    try {
-      if (token && freshId.trim()) {
-        const res = await headFetch(`${API_BASE}/head/register-freshman`, {
-          method: "POST",
-          headers: authHeaders,
-          body: JSON.stringify({
-            institution_student_id: freshId.trim(),
-            full_name: freshName.trim(),
-            department: headDept || freshDept.trim(),
-            year_of_study: Number(freshYear || 1),
-            semester: Number(freshSemester || 1),
-            modality: "regular",
-            cost_sharing: costSharingAgreement,
-          }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok) {
-          setRegisteredFreshmenList((prev) => [
-            {
-              institution_student_id: freshId.trim(),
-              full_name: freshName.trim(),
-              department: headDept || freshDept.trim(),
-              year: freshYear,
-              semester: freshSemester,
-              total_birr: totalCostSharing,
-            },
-            ...prev,
-          ]);
-          setNoticeType("success");
-          setNotice(data.message || "Freshman registered!");
-          setFreshId("");
-          setFreshName("");
-          await loadHeadExtras();
-          if (onRefresh) await onRefresh();
-          return;
-        }
-      }
-      if (onAddFreshman) {
-        await onAddFreshman({
-          institution_student_id: freshId.trim() || undefined,
-          full_name: freshName.trim(),
-          department: headDept || freshDept.trim(),
-          cost_sharing: costSharingAgreement,
-        });
-      }
-    } catch (err) {
-      setNoticeType("danger");
-      setNotice("Error while registering freshman.");
-    }
-  };
-
-  const handleForwardRegistrationsToStaffDean = async () => {
-    if (!token) return;
-    const res = await headFetch(`${API_BASE}/head/forward-registrations`, {
-      method: "POST",
-      headers: authHeaders,
-      body: JSON.stringify({ department: headDept || null }),
-    });
-    const data = await res.json().catch(() => ({}));
-    setNoticeType(res.ok ? "success" : "danger");
-    setNotice(data.message || data.error || "Done");
-    if (onRefresh) await onRefresh();
-  };
-
-  async function handleRegistrationStatus(regId, status) {
-    if (!token) return;
-    const res = await headFetch(`${API_BASE}/staff/registrations/${regId}/status`, {
-      method: "PUT",
-      headers: authHeaders,
-      body: JSON.stringify({ status }),
-    });
-    const data = await res.json().catch(() => ({}));
-    setNoticeType(res.ok ? "success" : "danger");
-    setNotice(data.message || data.error || `Registration marked ${status}`);
-    if (onRefresh) await onRefresh();
-  }
-
-  const filteredHeadStudents = students.filter((s) => {
-    const matchYear =
-      headYearFilter === "ALL" || String(s.year_of_study || 3) === String(headYearFilter);
-    const matchSem = headSemFilter === "ALL" || String(s.semester || 1) === String(headSemFilter);
-    return matchYear && matchSem;
-  });
-
-  const handleSendStudentsToTeacher = async (e) => {
-    e.preventDefault();
-    if (!token || !teacherFullName.trim()) return;
-    setNotice("");
-
-    const idsToSend =
-      selectedStudentIds.length > 0
-        ? selectedStudentIds
-        : filteredHeadStudents.map((s) => s.student_id);
-
-    const res = await headFetch(`${API_BASE}/head/assign-students-to-teacher`, {
-      method: "POST",
-      headers: authHeaders,
-      body: JSON.stringify({
-        teacher_full_name: teacherFullName.trim(),
-        teacher_code: teacherCode.trim(),
-        batch_code: batchCode.trim() || "SEM1-BATCH-1",
-        semester: headSemFilter === "ALL" ? 1 : Number(headSemFilter),
-        course_id: assignCourseId || null,
-        student_ids: idsToSend,
-        department: headDept,
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setNoticeType("danger");
-      setNotice(data.error || "Failed to send semester batch to teacher.");
-      return;
-    }
-    setNoticeType("success");
-    setNotice(data.message || "Semester batch sent separately to teacher.");
-    setSelectedStudentIds([]);
-    await loadHeadExtras();
-  };
-
-  const handleSubmitAllGradesAtOnceToRegistrar = async (targetStudentId = null) => {
-    if (!token) return;
-    setNotice("");
-    const res = await headFetch(`${API_BASE}/head/forward-grades-to-registrar`, {
-      method: "POST",
-      headers: authHeaders,
-      body: JSON.stringify({
-        release_to_students: true,
-        submit_all_courses_at_once: true,
-        student_id: targetStudentId,
-        department: headDept,
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    setNoticeType(res.ok ? "success" : "danger");
-    setNotice(
-      data.message ||
-        data.error ||
-        (isAm
-          ? "የተማሪዎች ሁሉም የኮርስ ውጤቶች በአንድ ጊዜ ወደ Registrar ተልከዋል።"
-          : "Submitted each student's all course grades at once to Registrar.")
-    );
-    await loadHeadExtras();
-  };
-
-  const gradesByStudentMap = new Map();
-  headGrades.forEach((g) => {
-    const key = String(g.student_id || g.institution_student_id || g.full_name);
-    if (!gradesByStudentMap.has(key)) {
-      gradesByStudentMap.set(key, {
-        student_id: g.student_id,
-        full_name: g.full_name,
-        institution_student_id: g.institution_student_id,
-        courses: [],
-      });
-    }
-    gradesByStudentMap.get(key).courses.push(g);
-  });
-  const groupedStudentGrades = Array.from(gradesByStudentMap.values());
-
-  const toggleStudentSelection = (id) => {
+  const toggleStudentSelection = (studentId) => {
     setSelectedStudentIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+      prev.includes(studentId) ? prev.filter((id) => id !== studentId) : [...prev, studentId]
     );
   };
 
@@ -630,72 +383,86 @@ export default function HeadDashboard({
     }
   };
 
-  const safeRegistrations = Array.isArray(registrations) ? registrations : [];
-  const safeFreshmen = Array.isArray(freshmen) ? freshmen : [];
+  const handleSendStudentsToTeacher = async (e) => {
+    e.preventDefault();
+    if (selectedStudentIds.length === 0) {
+      showNotice(
+        isAm ? "እባክዎ መጀመሪያ ተማሪዎችን ይምረጡ።" : "Please select at least one student.",
+        "error"
+      );
+      return;
+    }
+    setSendingBatch(true);
+    try {
+      await headFetch(`${API_BASE}/head/student-batches`, {
+        method: "POST",
+        headers: authHeaders,
+        body: JSON.stringify({
+          teacher_full_name: teacherFullName,
+          teacher_code: teacherCode,
+          batch_code: batchCode.trim(),
+          course_id: assignCourseId || undefined,
+          student_ids: selectedStudentIds,
+          department: headDept || undefined,
+        }),
+      });
+      setSelectedStudentIds([]);
+      await loadHeadData();
+      showNotice(
+        isAm ? "የሴሚስተር ተማሪዎች ለመምህር ተልከዋል።" : "Student batch sent to teacher.",
+        "success"
+      );
+    } catch (err) {
+      showNotice(err.message, "error");
+    } finally {
+      setSendingBatch(false);
+    }
+  };
 
-  const deptRegistrations = safeRegistrations.filter(
-    (r) => !r.department || isSameDepartment(r.department)
-  );
-  const allFreshmenRows = [...registeredFreshmenList, ...safeFreshmen].filter(
-    (f) => !f.department || isSameDepartment(f.department)
-  );
+  const handleSubmitAllGradesAtOnceToRegistrar = async (studentId = null) => {
+    setSubmittingGrades(true);
+    try {
+      await headFetch(`${API_BASE}/head/grades/submit-to-registrar`, {
+        method: "POST",
+        headers: authHeaders,
+        body: JSON.stringify({
+          ...(studentId ? { student_id: studentId } : { all: true }),
+          department: headDept || undefined,
+        }),
+      });
+      await loadHeadData();
+      showNotice(
+        isAm ? "ውጤቶች ወደ Registrar ተልከዋል።" : "Grades submitted to Registrar.",
+        "success"
+      );
+    } catch (err) {
+      showNotice(err.message, "error");
+    } finally {
+      setSubmittingGrades(false);
+    }
+  };
 
   return (
     <div style={pageWrapStyle}>
+      {/* Department Head Profile & Header */}
       <div style={cardStyle}>
         <div style={headerRowStyle}>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <span style={roleBadgeStyle}>
-              ROLE: DEPARTMENT HEAD — DEPARTMENT COURSES, TEACHERS, BATCHES & GRADES
+              {isAm ? "የትምህርት ክፍል ኃላፊ" : "DEPARTMENT HEAD"}
             </span>
-            <h3 style={titleStyle}>
-              {isAm ? "የዲፓርትመንት ኃላፊ ዳሽቦርድ" : "Department Head Dashboard"}
-            </h3>
+            <h2 style={titleStyle}>
+              {headDept || (isAm ? "የትምህርት ክፍል" : "Department")}
+            </h2>
             <div style={mutedStyle}>
-              {profileName || staffUser?.full_name} ({staffUser?.staff_code}) •{" "}
-              {headDept || "Department"} • 1-to-1 Courses: {deptCourses.length} • Teachers:{" "}
-              {teachers.length}
+              {staffUser?.full_name || ""} {staffUser?.staff_code ? `(${staffUser.staff_code})` : ""}
             </div>
           </div>
-
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button
-              type="button"
-              onClick={handleForwardRegistrationsToStaffDean}
-              style={primaryBlueBtn}
-            >
-              {isAm
-                ? "የOnline ምዝገባን ለ Staff እና Dean ላክ"
-                : "Forward Online Registrations to Staff & Dean"}
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                await loadHeadExtras();
-                if (onRefresh) await onRefresh();
-              }}
-              style={secondaryBtn}
-            >
-              {isAm ? "አድስ" : "Refresh"}
-            </button>
-          </div>
         </div>
-
-        <div style={infoBoxStyle}>
-          {isAm
-            ? "የዲፓርትመንት ኃላፊ ሚና፦ መምህራንን ይመዘግባል፣ ኮርሶችን 1-to-1 ይመድባል፣ የተማሪ ባቾችን በሴሚስተር ለመምህር ይልካል፣ እና የተማሪዎችን ውጤቶች ወደ Registrar ይልካል። የጋራ (Common) ኮርሶች በሬጅስትራር ይመደባሉ።"
-            : "Department Head Scope: Registers teachers, assigns courses 1-to-1, sends semester student batches to teachers, and forwards student grades to Registrar. Common courses are handled by Registrar."}
-        </div>
-
-        {notice && (
-          <div style={noticeType === "danger" ? dangerBanner : successBanner}>{notice}</div>
-        )}
 
         <form onSubmit={handleUpdateProfile} style={inlineFormGrid}>
-          <div>
-            <label style={labelStyle}>
-              {isAm ? "የኃላፊ ሙሉ ስም ቀይር" : "Edit Full Name"}
-            </label>
+          <div style={{ minWidth: 0 }}>
+            <label style={labelStyle}>{isAm ? "ሙሉ ስም" : "Full Name"}</label>
             <input
               type="text"
               value={profileName}
@@ -704,182 +471,53 @@ export default function HeadDashboard({
               required
             />
           </div>
-          <div>
-            <label style={labelStyle}>
-              {isAm ? "አዲስ የይለፍ ቃል" : "New Password (Optional)"}
-            </label>
+          <div style={{ minWidth: 0 }}>
+            <label style={labelStyle}>{isAm ? "አዲስ የይለፍ ቃል (አማራጭ)" : "New Password (Optional)"}</label>
             <input
               type="password"
               value={profilePassword}
               onChange={(e) => setProfilePassword(e.target.value)}
+              placeholder="••••••••"
               style={inputStyle}
             />
           </div>
           <div style={{ display: "flex", alignItems: "flex-end" }}>
             <button type="submit" disabled={savingProfile} style={darkBtn}>
-              {savingProfile ? "Saving..." : isAm ? "ፕሮፋይል አድስ" : "Update Profile"}
+              {savingProfile ? "Saving..." : isAm ? "መገለጫ አድስ" : "Update Profile"}
             </button>
           </div>
         </form>
-      </div>
 
-      {/* Add Course (1-to-1 Teacher Assignment) */}
-      {activeHeadAction === "student_register" && (
-<div style={cardStyle}>
-        <h5 style={sectionHeading}>
-          {isAm
-            ? "ኮርስ ጨምር እና ለአንድ መምህር ብቻ (1-to-1) መድብ"
-            : "Add Course & Assign 1-to-1 to a Teacher (Non-Common)"}
-        </h5>
-        <div style={mutedStyle}>
-          Each department course is assigned 1-to-1 to a single teacher. Common courses are assigned
-          by Registrar without 1-to-1.
-        </div>
-
-        <form onSubmit={handleAddCourse} style={{ ...grid6, marginTop: 14 }}>
-          <input
-            type="text"
-            placeholder="Code (e.g. IT301)"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            style={inputStyle}
-            required
-          />
-          <input
-            type="text"
-            placeholder="Course Title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            style={inputStyle}
-            required
-          />
-          <input
-            type="number"
-            min="1"
-            max="10"
-            value={creditHours}
-            onChange={(e) => setCreditHours(e.target.value)}
-            style={inputStyle}
-          />
-          <div style={{ display: "flex", gap: 6 }}>
-            <select
-              value={yearOfStudy}
-              onChange={(e) => setYearOfStudy(e.target.value)}
-              style={inputStyle}
-            >
-              <option value="1">Y1</option>
-              <option value="2">Y2</option>
-              <option value="3">Y3</option>
-              <option value="4">Y4</option>
-              <option value="5">Y5</option>
-            </select>
-            <select
-              value={courseSemester}
-              onChange={(e) => setCourseSemester(e.target.value)}
-              style={inputStyle}
-            >
-              <option value="1">S1</option>
-              <option value="2">S2</option>
-            </select>
+        {notice && (
+          <div
+            style={{
+              ...infoBoxStyle,
+              borderColor:
+                noticeType === "error"
+                  ? "#ef4444"
+                  : noticeType === "success"
+                  ? "#22c55e"
+                  : "#38bdf8",
+              color:
+                noticeType === "error"
+                  ? "#fca5a5"
+                  : noticeType === "success"
+                  ? "#86efac"
+                  : "#e2e8f0",
+            }}
+          >
+            {notice}
           </div>
-          <select
-            value={courseTeacherCode}
-            onChange={(e) => setCourseTeacherCode(e.target.value)}
-            style={inputStyle}
-            required
-          >
-            <option value="">-- Teacher (1-to-1) --</option>
-            {teachers.map((t) => {
-              const busy = assignedTeacherCodesForCourses.has(
-                String(t.staff_code).toLowerCase()
-              );
-              return (
-                <option key={t.staff_code} value={t.staff_code} disabled={busy}>
-                  {t.full_name} {busy ? "(Already 1-to-1)" : ""}
-                </option>
-              );
-            })}
-          </select>
-          <button type="submit" disabled={addingCourse} style={goldBtn}>
-            {addingCourse ? "Adding..." : isAm ? "ኮርስ ጨምር & መድብ" : "Add & Assign 1-to-1"}
-          </button>
-        </form>
-
-        <form onSubmit={handleReassignCourseOneToOne} style={{ ...subBoxStyle, ...grid3 }}>
-          <select
-            value={reassignCourseId}
-            onChange={(e) => setReassignCourseId(e.target.value)}
-            style={inputStyle}
-          >
-            <option value="">-- Reassign Existing Course (1-to-1) --</option>
-            {deptCourses.map((c) => (
-              <option key={c.course_id} value={c.course_id}>
-                {c.code} - {c.title} ({c.assigned_teacher_name || c.assigned_teacher_code || "None"})
-              </option>
-            ))}
-          </select>
-          <select
-            value={reassignTeacherCode}
-            onChange={(e) => setReassignTeacherCode(e.target.value)}
-            style={inputStyle}
-          >
-            <option value="">-- New Teacher (1-to-1) --</option>
-            {teachers.map((t) => (
-              <option key={t.staff_code} value={t.staff_code}>
-                {t.full_name} ({t.staff_code})
-              </option>
-            ))}
-          </select>
-          <button type="submit" style={darkBtn}>
-            Update 1-to-1
-          </button>
-        </form>
-
-        <div style={{ overflowX: "auto", marginTop: 14 }}>
-          <table style={tableStyle}>
-            <thead>
-              <tr>
-                <th style={thStyle}>Code</th>
-                <th style={thStyle}>Title</th>
-                <th style={thStyle}>Year / Sem</th>
-                <th style={thStyle}>Assigned Teacher (1-to-1)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {deptCourses.length === 0 ? (
-                <tr>
-                  <td colSpan={4} style={{ ...tdStyle, textAlign: "center", color: "#94a3b8" }}>
-                    No department courses added yet.
-                  </td>
-                </tr>
-              ) : (
-                deptCourses.map((c) => (
-                  <tr key={c.course_id}>
-                    <td style={tdStyle}>{c.code}</td>
-                    <td style={tdStyle}>{c.title}</td>
-                    <td style={tdStyle}>
-                      Y{c.year_of_study || 1} / S{c.semester || 1}
-                    </td>
-                    <td style={tdStyle}>
-                      {c.assigned_teacher_name || c.assigned_teacher_code || "Unassigned"}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        )}
       </div>
 
-      
-      
-
-      {/* Register Teachers in Own Department */}
-      
-      <div style={{ ...cardStyle, display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+      {/* 5 Core Action Buttons Only */}
+      <div style={actionBarStyle}>
         <button
           type="button"
-          onClick={() => setActiveHeadAction((cur) => (cur === "student_register" ? null : "student_register"))}
+          onClick={() =>
+            setActiveHeadAction((cur) => (cur === "student_register" ? null : "student_register"))
+          }
           style={activeHeadAction === "student_register" ? primaryBlueBtn : secondaryBtn}
         >
           {isAm ? "ተማሪ መዝግብ" : "Student Register"}
@@ -887,7 +525,9 @@ export default function HeadDashboard({
 
         <button
           type="button"
-          onClick={() => setActiveHeadAction((cur) => (cur === "teacher_register" ? null : "teacher_register"))}
+          onClick={() =>
+            setActiveHeadAction((cur) => (cur === "teacher_register" ? null : "teacher_register"))
+          }
           style={activeHeadAction === "teacher_register" ? primaryBlueBtn : secondaryBtn}
         >
           {isAm ? "መምህር መዝግብ" : "Teacher Register"}
@@ -895,7 +535,9 @@ export default function HeadDashboard({
 
         <button
           type="button"
-          onClick={() => setActiveHeadAction((cur) => (cur === "course_register" ? null : "course_register"))}
+          onClick={() =>
+            setActiveHeadAction((cur) => (cur === "course_register" ? null : "course_register"))
+          }
           style={activeHeadAction === "course_register" ? primaryBlueBtn : secondaryBtn}
         >
           {isAm ? "ኮርስ መዝግብ" : "Course Register"}
@@ -903,7 +545,9 @@ export default function HeadDashboard({
 
         <button
           type="button"
-          onClick={() => setActiveHeadAction((cur) => (cur === "assign_send" ? null : "assign_send"))}
+          onClick={() =>
+            setActiveHeadAction((cur) => (cur === "assign_send" ? null : "assign_send"))
+          }
           style={activeHeadAction === "assign_send" ? primaryBlueBtn : secondaryBtn}
         >
           {isAm ? "ኮርስ መድብ & ተማሪ ላክ" : "Course Assign & Student Send"}
@@ -911,425 +555,580 @@ export default function HeadDashboard({
 
         <button
           type="button"
-          onClick={() => setActiveHeadAction((cur) => (cur === "grade_send" ? null : "grade_send"))}
+          onClick={() =>
+            setActiveHeadAction((cur) => (cur === "grade_send" ? null : "grade_send"))
+          }
           style={activeHeadAction === "grade_send" ? primaryBlueBtn : secondaryBtn}
         >
           {isAm ? "ውጤት ላክ" : "Grade Send"}
         </button>
       </div>
 
-      {activeHeadAction === "teacher_register" && (
-<div style={cardStyle}>
-        <h5 style={sectionHeading}>
-          {isAm ? "የትምህርት ክፍሉን መምህራን መመዝገብ" : "Register Department Teachers"}
-        </h5>
-        <form onSubmit={handleRegisterTeacher} style={{ ...grid5, marginTop: 10 }}>
-          <input
-            type="text"
-            placeholder="Code (e.g. teach101)"
-            value={teacherCodeInput}
-            onChange={(e) => setTeacherCodeInput(e.target.value)}
-            style={inputStyle}
-            required
-          />
-          <input
-            type="text"
-            placeholder="Teacher Full Name"
-            value={teacherNameInput}
-            onChange={(e) => setTeacherNameInput(e.target.value)}
-            style={inputStyle}
-            required
-          />
-          <input
-            type="text"
-            value={headDept || teacherDeptInput}
-            readOnly={Boolean(headDept)}
-            onChange={(e) => setTeacherDeptInput(e.target.value)}
-            style={inputStyle}
-            required
-          />
-          <input
-            type="password"
-            placeholder="Password"
-            value={teacherPassInput}
-            onChange={(e) => setTeacherPassInput(e.target.value)}
-            style={inputStyle}
-            required
-          />
-          <button type="submit" disabled={registeringTeacher} style={primaryBlueBtn}>
-            {registeringTeacher ? "Saving..." : isAm ? "መምህር መዝግብ" : "Register Teacher"}
-          </button>
-        </form>
-      </div>
-
-      {/* Send Semester Students (Batch) to Each Teacher Separately */}
-      {activeHeadAction === "assign_send" && (
-<div style={cardStyle}>
-        <div style={headerRowStyle}>
-          <div>
-            <h5 style={sectionHeading}>
-              {isAm
-                ? "የእያንዳንዱን ሴሚስተር ተማሪ (Batch) ለእያንዳንዱ መምህር በተናጠል መላክ"
-                : "Send Each Semester's Students (Batch) to Each Teacher Separately"}
-            </h5>
-            <div style={mutedStyle}>
-              Teachers only see the student batch assigned to them.
-            </div>
-          </div>
-)}
-
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            <button
-              type="button"
-              onClick={() => setHeadYearFilter("ALL")}
-              style={filterBtn(headYearFilter === "ALL")}
-            >
-              All Years ({students.length})
-            </button>
-            {[1, 2, 3, 4, 5].map((yr) => (
-              <button
-                key={yr}
-                type="button"
-                onClick={() => setHeadYearFilter(String(yr))}
-                style={filterBtn(String(headYearFilter) === String(yr))}
-              >
-                Year {yr}
-              </button>
-            ))}
-            {["ALL", "1", "2"].map((sem) => (
-              <button
-                key={`sem-${sem}`}
-                type="button"
-                onClick={() => {
-                  setHeadSemFilter(sem);
-                  if (sem !== "ALL") setBatchCode(`SEM${sem}-BATCH-1`);
-                }}
-                style={filterBtn(String(headSemFilter) === sem)}
-              >
-                {sem === "ALL" ? "All Sem" : `Sem ${sem}`}
-              </button>
-            ))</div>
-        </div>
-
-        <form onSubmit={handleSendStudentsToTeacher} style={{ ...subBoxStyle, ...grid4, marginTop: 14 }}>
-          {teachers.length > 0 ? (
-            <select
-              value={teacherFullName}
-              onChange={(e) => {
-                const val = e.target.value;
-                setTeacherFullName(val);
-                const found = teachers.find((t) => t.full_name === val);
-                setTeacherCode(found?.staff_code || "");
-              }}
+      {/* 1. Student Register */}
+      {activeHeadAction === "student_register" && (
+        <div style={cardStyle}>
+          <h5 style={sectionHeading}>
+            {isAm ? "የትምህርት ክፍሉን ተማሪ መመዝገብ" : "Register Department Student"}
+          </h5>
+          <form onSubmit={handleRegisterStudent} style={{ ...grid5, marginTop: 12 }}>
+            <input
+              type="text"
+              placeholder="Student ID (e.g. INU1800101)"
+              value={studentIdInput}
+              onChange={(e) => setStudentIdInput(e.target.value)}
               style={inputStyle}
               required
+            />
+            <input
+              type="text"
+              placeholder="Student Full Name"
+              value={studentNameInput}
+              onChange={(e) => setStudentNameInput(e.target.value)}
+              style={inputStyle}
+              required
+            />
+            <select
+              value={studentYearInput}
+              onChange={(e) => setStudentYearInput(e.target.value)}
+              style={inputStyle}
             >
+              <option value="1">Year 1</option>
+              <option value="2">Year 2</option>
+              <option value="3">Year 3</option>
+              <option value="4">Year 4</option>
+              <option value="5">Year 5</option>
+            </select>
+            <select
+              value={studentSemInput}
+              onChange={(e) => setStudentSemInput(e.target.value)}
+              style={inputStyle}
+            >
+              <option value="1">Semester 1</option>
+              <option value="2">Semester 2</option>
+            </select>
+            <input
+              type="password"
+              placeholder="Password (Optional)"
+              value={studentPassInput}
+              onChange={(e) => setStudentPassInput(e.target.value)}
+              style={inputStyle}
+            />
+            <button type="submit" disabled={registeringStudent} style={primaryBlueBtn}>
+              {registeringStudent ? "Saving..." : isAm ? "ተማሪ መዝግብ" : "Register Student"}
+            </button>
+          </form>
+
+          <div style={{ overflowX: "auto", marginTop: 16 }}>
+            <table style={tableStyle}>
+              <thead>
+                <tr>
+                  <th style={thStyle}>Student ID</th>
+                  <th style={thStyle}>Full Name</th>
+                  <th style={thStyle}>Year / Sem</th>
+                </tr>
+              </thead>
+              <tbody>
+                {deptStudents.length === 0 ? (
+                  <tr>
+                    <td colSpan={3} style={{ ...tdStyle, textAlign: "center", color: "#94a3b8" }}>
+                      {isAm ? "ምንም ተማሪ አልተገኘም።" : "No students found."}
+                    </td>
+                  </tr>
+                ) : (
+                  deptStudents.map((s, i) => (
+                    <tr key={s.student_id || s.institution_student_id || i}>
+                      <td style={tdStyle}>{s.institution_student_id}</td>
+                      <td style={tdStyle}>{s.full_name}</td>
+                      <td style={tdStyle}>
+                        Y{s.year_of_study || 1} / S{s.semester || 1}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* 2. Teacher Register */}
+      {activeHeadAction === "teacher_register" && (
+        <div style={cardStyle}>
+          <h5 style={sectionHeading}>
+            {isAm ? "የትምህርት ክፍሉን መምህራን መመዝገብ" : "Register Department Teachers"}
+          </h5>
+          <form onSubmit={handleRegisterTeacher} style={{ ...grid5, marginTop: 12 }}>
+            <input
+              type="text"
+              placeholder="Code (e.g. teach101)"
+              value={teacherCodeInput}
+              onChange={(e) => setTeacherCodeInput(e.target.value)}
+              style={inputStyle}
+              required
+            />
+            <input
+              type="text"
+              placeholder="Teacher Full Name"
+              value={teacherNameInput}
+              onChange={(e) => setTeacherNameInput(e.target.value)}
+              style={inputStyle}
+              required
+            />
+            <input
+              type="text"
+              value={headDept || teacherDeptInput}
+              readOnly={Boolean(headDept)}
+              onChange={(e) => setTeacherDeptInput(e.target.value)}
+              style={inputStyle}
+              required
+            />
+            <input
+              type="password"
+              placeholder="Password"
+              value={teacherPassInput}
+              onChange={(e) => setTeacherPassInput(e.target.value)}
+              style={inputStyle}
+              required
+            />
+            <button type="submit" disabled={registeringTeacher} style={primaryBlueBtn}>
+              {registeringTeacher ? "Saving..." : isAm ? "መምህር መዝግብ" : "Register Teacher"}
+            </button>
+          </form>
+
+          <div style={{ overflowX: "auto", marginTop: 16 }}>
+            <table style={tableStyle}>
+              <thead>
+                <tr>
+                  <th style={thStyle}>Staff Code</th>
+                  <th style={thStyle}>Full Name</th>
+                  <th style={thStyle}>Department</th>
+                </tr>
+              </thead>
+              <tbody>
+                {teachers.length === 0 ? (
+                  <tr>
+                    <td colSpan={3} style={{ ...tdStyle, textAlign: "center", color: "#94a3b8" }}>
+                      {isAm ? "ምንም መምህር አልተመዘገበም።" : "No teachers registered yet."}
+                    </td>
+                  </tr>
+                ) : (
+                  teachers.map((t, i) => (
+                    <tr key={t.staff_code || i}>
+                      <td style={tdStyle}>{t.staff_code}</td>
+                      <td style={tdStyle}>{t.full_name}</td>
+                      <td style={tdStyle}>{t.department || headDept}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* 3. Course Register (1-to-1 Teacher Assignment) */}
+      {activeHeadAction === "course_register" && (
+        <div style={cardStyle}>
+          <h5 style={sectionHeading}>
+            {isAm
+              ? "ኮርስ ጨምር እና ለአንድ መምህር ብቻ (1-to-1) መድብ"
+              : "Add Course & Assign 1-to-1 to a Teacher (Non-Common)"}
+          </h5>
+          <div style={mutedStyle}>
+            {isAm
+              ? "እያንዳንዱ የትምህርት ክፍል ኮርስ ለአንድ መምህር (1-to-1) ይመደባል።"
+              : "Each department course is assigned 1-to-1 to a single teacher."}
+          </div>
+
+          <form onSubmit={handleAddCourse} style={{ ...grid6, marginTop: 14 }}>
+            <input
+              type="text"
+              placeholder="Code (e.g. IT301)"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              style={inputStyle}
+              required
+            />
+            <input
+              type="text"
+              placeholder="Course Title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              style={inputStyle}
+              required
+            />
+            <input
+              type="number"
+              min="1"
+              max="10"
+              value={creditHours}
+              onChange={(e) => setCreditHours(e.target.value)}
+              style={inputStyle}
+            />
+            <div style={{ display: "flex", gap: 6 }}>
+              <select
+                value={yearOfStudy}
+                onChange={(e) => setYearOfStudy(e.target.value)}
+                style={inputStyle}
+              >
+                <option value="1">Y1</option>
+                <option value="2">Y2</option>
+                <option value="3">Y3</option>
+                <option value="4">Y4</option>
+                <option value="5">Y5</option>
+              </select>
+              <select
+                value={courseSemester}
+                onChange={(e) => setCourseSemester(e.target.value)}
+                style={inputStyle}
+              >
+                <option value="1">S1</option>
+                <option value="2">S2</option>
+              </select>
+            </div>
+            <select
+              value={courseTeacherCode}
+              onChange={(e) => setCourseTeacherCode(e.target.value)}
+              style={inputStyle}
+            >
+              <option value="">-- Teacher (1-to-1) --</option>
               {teachers.map((t) => (
-                <option key={t.staff_code} value={t.full_name}>
+                <option key={t.staff_code} value={t.staff_code}>
                   {t.full_name} ({t.staff_code})
                 </option>
               ))}
             </select>
-          ) : (
+            <button type="submit" disabled={addingCourse} style={primaryBlueBtn}>
+              {addingCourse ? "Saving..." : isAm ? "ኮርስ መዝግብ" : "Add Course"}
+            </button>
+          </form>
+
+          <div style={{ overflowX: "auto", marginTop: 16 }}>
+            <table style={tableStyle}>
+              <thead>
+                <tr>
+                  <th style={thStyle}>Code</th>
+                  <th style={thStyle}>Title</th>
+                  <th style={thStyle}>Year / Sem</th>
+                  <th style={thStyle}>Assigned Teacher</th>
+                </tr>
+              </thead>
+              <tbody>
+                {deptCourses.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} style={{ ...tdStyle, textAlign: "center", color: "#94a3b8" }}>
+                      {isAm ? "ምንም ኮርስ አልተገኘም።" : "No department courses found."}
+                    </td>
+                  </tr>
+                ) : (
+                  deptCourses.map((c, idx) => (
+                    <tr key={c.course_id || c.code || idx}>
+                      <td style={tdStyle}>{c.code}</td>
+                      <td style={tdStyle}>{c.title}</td>
+                      <td style={tdStyle}>
+                        Y{c.year_of_study || 1} / S{c.semester || 1}
+                      </td>
+                      <td style={tdStyle}>
+                        {c.assigned_teacher_name || c.assigned_teacher_code || "Unassigned"}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* 4. Course Assign & Student Send */}
+      {activeHeadAction === "assign_send" && (
+        <div style={cardStyle}>
+          <div style={headerRowStyle}>
+            <div style={{ minWidth: 0 }}>
+              <h5 style={sectionHeading}>
+                {isAm
+                  ? "የእያንዳንዱን ሴሚስተር ተማሪ (Batch) ለእያንዳንዱ መምህር በተናጠል መላክ"
+                  : "Send Each Semester's Students (Batch) to Each Teacher Separately"}
+              </h5>
+              <div style={mutedStyle}>
+                {isAm
+                  ? "መምህራን ለእነሱ የተመደበውን የሴሚስተር ተማሪ Batch ብቻ ያያሉ።"
+                  : "Teachers only see the student batch assigned to them."}
+              </div>
+            </div>
+
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                onClick={() => setHeadYearFilter("ALL")}
+                style={filterBtn(headYearFilter === "ALL")}
+              >
+                All Years ({deptStudents.length})
+              </button>
+              {[1, 2, 3, 4, 5].map((yr) => (
+                <button
+                  key={yr}
+                  type="button"
+                  onClick={() => setHeadYearFilter(String(yr))}
+                  style={filterBtn(String(headYearFilter) === String(yr))}
+                >
+                  Year {yr}
+                </button>
+              ))}
+              {["ALL", "1", "2"].map((sem) => (
+                <button
+                  key={`sem-${sem}`}
+                  type="button"
+                  onClick={() => {
+                    setHeadSemFilter(sem);
+                    if (sem !== "ALL") setBatchCode(`SEM${sem}-BATCH-1`);
+                  }}
+                  style={filterBtn(String(headSemFilter) === sem)}
+                >
+                  {sem === "ALL" ? "All Sem" : `Sem ${sem}`}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <form onSubmit={handleSendStudentsToTeacher} style={{ ...subBoxStyle, ...grid4, marginTop: 14 }}>
+            {teachers.length > 0 ? (
+              <select
+                value={teacherFullName}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setTeacherFullName(val);
+                  const found = teachers.find((t) => t.full_name === val);
+                  setTeacherCode(found?.staff_code || "");
+                }}
+                style={inputStyle}
+                required
+              >
+                {teachers.map((t) => (
+                  <option key={t.staff_code} value={t.full_name}>
+                    {t.full_name} ({t.staff_code})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="text"
+                placeholder="Teacher Full Name"
+                value={teacherFullName}
+                onChange={(e) => setTeacherFullName(e.target.value)}
+                style={inputStyle}
+                required
+              />
+            )}
+
             <input
               type="text"
-              placeholder="Teacher Full Name"
-              value={teacherFullName}
-              onChange={(e) => setTeacherFullName(e.target.value)}
+              placeholder="Semester Batch Code"
+              value={batchCode}
+              onChange={(e) => setBatchCode(e.target.value)}
               style={inputStyle}
               required
             />
-          )}
 
-          <input
-            type="text"
-            placeholder="Semester Batch Code"
-            value={batchCode}
-            onChange={(e) => setBatchCode(e.target.value)}
-            style={inputStyle}
-            required
-          />
+            <select
+              value={assignCourseId}
+              onChange={(e) => setAssignCourseId(e.target.value)}
+              style={inputStyle}
+            >
+              <option value="">-- Select Assigned Course --</option>
+              {deptCourses.map((c) => (
+                <option key={c.course_id || c.code} value={c.course_id || c.code}>
+                  {c.code} - {c.title}
+                </option>
+              ))}
+            </select>
 
-          <select
-            value={assignCourseId}
-            onChange={(e) => setAssignCourseId(e.target.value)}
-            style={inputStyle}
-          >
-            <option value="">-- Select Assigned Course --</option>
-            {deptCourses.map((c) => (
-              <option key={c.course_id} value={c.course_id}>
-                {c.code} - {c.title}
-              </option>
-            ))}
-          </select>
+            <button type="submit" disabled={sendingBatch} style={greenBtn}>
+              {sendingBatch ? "Sending..." : isAm ? "Batch ለመምህር ላክ" : "Send Batch"}
+            </button>
+          </form>
 
-          <button type="submit" style={greenBtn}>
-            {isAm ? "Batch ለመምህር ላክ" : "Send Batch"}
-          </button>
-        </form>
-
-        <div style={{ overflowX: "auto", maxHeight: 260, overflowY: "auto", marginTop: 12 }}>
-          <table style={tableStyle}>
-            <thead>
-              <tr>
-                <th style={thStyle}>
-                  <input
-                    type="checkbox"
-                    checked={
-                      filteredHeadStudents.length > 0 &&
-                      filteredHeadStudents.every((s) => selectedStudentIds.includes(s.student_id))
-                    }
-                    onChange={toggleSelectAllVisible}
-                  />
-                </th>
-                <th style={thStyle}>Student ID</th>
-                <th style={thStyle}>Full Name</th>
-                <th style={thStyle}>Year / Sem</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredHeadStudents.length === 0 ? (
+          <div style={{ overflowX: "auto", maxHeight: 280, overflowY: "auto", marginTop: 12 }}>
+            <table style={tableStyle}>
+              <thead>
                 <tr>
-                  <td colSpan={4} style={{ ...tdStyle, textAlign: "center", color: "#94a3b8" }}>
-                    No students found for selected filter.
-                  </td>
+                  <th style={thStyle}>
+                    <input
+                      type="checkbox"
+                      checked={
+                        filteredHeadStudents.length > 0 &&
+                        filteredHeadStudents.every((s) => selectedStudentIds.includes(s.student_id))
+                      }
+                      onChange={toggleSelectAllVisible}
+                    />
+                  </th>
+                  <th style={thStyle}>Student ID</th>
+                  <th style={thStyle}>Full Name</th>
+                  <th style={thStyle}>Year / Sem</th>
                 </tr>
-              ) : (
-                filteredHeadStudents.map((s) => (
-                  <tr key={s.student_id}>
-                    <td style={tdStyle}>
-                      <input
-                        type="checkbox"
-                        checked={selectedStudentIds.includes(s.student_id)}
-                        onChange={() => toggleStudentSelection(s.student_id)}
-                      />
-                    </td>
-                    <td style={tdStyle}>{s.institution_student_id}</td>
-                    <td style={tdStyle}>{s.full_name}</td>
-                    <td style={tdStyle}>
-                      Year {s.year_of_study || 3} / Sem {s.semester || 1}
+              </thead>
+              <tbody>
+                {filteredHeadStudents.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} style={{ ...tdStyle, textAlign: "center", color: "#94a3b8" }}>
+                      No students found for selected filter.
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-        <div style={{ ...mutedStyle, marginTop: 8 }}>
-          Selected: {selectedStudentIds.length} • Sent semester batches: {assignments.length}
-        </div>
-      </div>
-)}
-
-      {/* Submit Each Student's All Course Grades at a Time to Registrar */}
-      {activeHeadAction === "grade_send" && (
-<div style={cardStyle}>
-        <div style={headerRowStyle}>
-          <div>
-            <h5 style={sectionHeading}>
-              {isAm
-                ? "የእያንዳንዱን ተማሪ ሁሉንም የኮርስ ውጤቶች በአንድ ጊዜ ወደ Registrar መላክ"
-                : "Submit Each Student's All Course Grades at a Time to Registrar"}
-            </h5>
-            <div style={mutedStyle}>
-              All course grades for each student are grouped and sent together to Registrar.
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => handleSubmitAllGradesAtOnceToRegistrar(null)}
-            style={darkBtn}
-          >
-            {isAm
-              ? "የሁሉንም ተማሪዎች ሁሉንም ኮርስ ውጤት በአንድ ጊዜ ላክ"
-              : "Submit All Students' All Courses to Registrar"}
-          </button>
-        </div>
-
-        <div style={{ overflowX: "auto", marginTop: 14 }}>
-          <table style={tableStyle}>
-            <thead>
-              <tr>
-                <th style={thStyle}>Student</th>
-                <th style={thStyle}>All Courses & Scores</th>
-                <th style={thStyle}>Registrar Status</th>
-                <th style={thStyle}>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {groupedStudentGrades.length === 0 ? (
-                <tr>
-                  <td colSpan={4} style={{ ...tdStyle, textAlign: "center", color: "#94a3b8" }}>
-                    No grades submitted by teachers yet.
-                  </td>
-                </tr>
-              ) : (
-                groupedStudentGrades.map((st) => {
-                  const allForwarded = st.courses.every(
-                    (c) => Number(c.forwarded_to_registrar) === 1
-                  );
-                  return (
-                    <tr key={st.student_id || st.full_name}>
+                ) : (
+                  filteredHeadStudents.map((s, idx) => (
+                    <tr key={s.student_id || s.institution_student_id || idx}>
                       <td style={tdStyle}>
-                        <strong>{st.full_name}</strong>
-                        <div style={{ fontSize: 12, color: "#94a3b8" }}>
-                          {st.institution_student_id}
-                        </div>
+                        <input
+                          type="checkbox"
+                          checked={selectedStudentIds.includes(s.student_id)}
+                          onChange={() => toggleStudentSelection(s.student_id)}
+                        />
                       </td>
+                      <td style={tdStyle}>{s.institution_student_id}</td>
+                      <td style={tdStyle}>{s.full_name}</td>
                       <td style={tdStyle}>
-                        {st.courses.map((c, idx) => (
-                          <div key={c.grade_id || idx}>
-                            {c.code}: <strong>{c.score}</strong> ({c.grade})
-                          </div>
-                        ))}
-                      </td>
-                      <td style={tdStyle}>{allForwarded ? "Sent to Registrar" : "Ready to Send"}</td>
-                      <td style={tdStyle}>
-                        <button
-                          type="button"
-                          onClick={() => handleSubmitAllGradesAtOnceToRegistrar(st.student_id)}
-                          style={primaryBlueBtn}
-                        >
-                          {isAm ? "ሁሉንም ውጤት ላክ" : "Send All Courses"}
-                        </button>
+                        Year {s.year_of_study || 1} / Sem {s.semester || 1}
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-)}
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
 
-      {/* Registrations & Freshman Cost Sharing */}
-      <div style={twoColGrid}>
+          <div style={{ ...mutedStyle, marginTop: 8 }}>
+            Selected: {selectedStudentIds.length} • Sent semester batches: {assignments.length}
+          </div>
+        </div>
+      )}
+
+      {/* 5. Grade Send */}
+      {activeHeadAction === "grade_send" && (
         <div style={cardStyle}>
-          <h5 style={sectionHeading}>
-            {isAm ? "የኮርስ ምዝገባ ማጽደቂያ" : "Course Registrations"}
-          </h5>
-          (<div style={{ overflowX: "auto" }}>
+          <div style={headerRowStyle}>
+            <div style={{ minWidth: 0 }}>
+              <h5 style={sectionHeading}>
+                {isAm
+                  ? "የእያንዳንዱን ተማሪ ሁሉንም የኮርስ ውጤቶች በአንድ ጊዜ ወደ Registrar መላክ"
+                  : "Submit Each Student's All Course Grades at a Time to Registrar"}
+              </h5>
+              <div style={mutedStyle}>
+                {isAm
+                  ? "የእያንዳንዱ ተማሪ የኮርስ ውጤቶች በአንድ ጊዜ ወደ Registrar ይላካሉ።"
+                  : "All course grades for each student are grouped and sent together to Registrar."}
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={submittingGrades}
+              onClick={() => handleSubmitAllGradesAtOnceToRegistrar(null)}
+              style={darkBtn}
+            >
+              {submittingGrades
+                ? "Submitting..."
+                : isAm
+                ? "የሁሉንም ተማሪዎች ሁሉንም ኮርስ ውጤት በአንድ ጊዜ ላክ"
+                : "Submit All Students' All Courses to Registrar"}
+            </button>
+          </div>
+
+          <div style={{ overflowX: "auto", marginTop: 14 }}>
             <table style={tableStyle}>
               <thead>
                 <tr>
                   <th style={thStyle}>Student</th>
-                  <th style={thStyle}>Course / Dept</th>
-                  <th style={thStyle}>Status</th>
+                  <th style={thStyle}>All Courses & Scores</th>
+                  <th style={thStyle}>Registrar Status</th>
                   <th style={thStyle}>Action</th>
                 </tr>
               </thead>
               <tbody>
-                {deptRegistrations.map((r) => (
-                  <tr key={r.registration_id}>
-                    <td style={tdStyle}>{r.student_name || r.full_name}</td>
-                    <td style={tdStyle}>{r.course_code || r.department}</td>
-                    <td style={tdStyle}>{r.status}</td>
-                    <td style={tdStyle}>
-                      <div style={{ display: "flex", gap: 6 }}>
-                        <button
-                          type="button"
-                          onClick={() => handleRegistrationStatus(r.registration_id, "approved")}
-                          style={greenBtn}
-                        >
-                          Approve
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleRegistrationStatus(r.registration_id, "rejected")}
-                          style={dangerBtn}
-                        >
-                          Reject
-                        </button>
-                      </div>
+                {groupedStudentGrades.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} style={{ ...tdStyle, textAlign: "center", color: "#94a3b8" }}>
+                      No grades submitted by teachers yet.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  groupedStudentGrades.map((st, sIdx) => {
+                    const allForwarded =
+                      Array.isArray(st.courses) &&
+                      st.courses.length > 0 &&
+                      st.courses.every((c) => Number(c.forwarded_to_registrar) === 1);
+                    return (
+                      <tr key={st.student_id || st.institution_student_id || sIdx}>
+                        <td style={tdStyle}>
+                          <strong>{st.full_name}</strong>
+                          <div style={{ fontSize: 12, color: "#94a3b8" }}>
+                            {st.institution_student_id}
+                          </div>
+                        </td>
+                        <td style={tdStyle}>
+                          {(st.courses || []).map((c, idx) => (
+                            <div key={c.grade_id || idx}>
+                              {c.code}: <strong>{c.score}</strong> ({c.grade})
+                            </div>
+                          ))}
+                        </td>
+                        <td style={tdStyle}>
+                          {allForwarded ? "Sent to Registrar" : "Ready to Send"}
+                        </td>
+                        <td style={tdStyle}>
+                          <button
+                            type="button"
+                            disabled={submittingGrades}
+                            onClick={() => handleSubmitAllGradesAtOnceToRegistrar(st.student_id)}
+                            style={primaryBlueBtn}
+                          >
+                            {isAm ? "ሁሉንም ውጤት ላክ" : "Send All Courses"}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
-          </div>)</div>
-
-        <div style={cardStyle}>
-          <h5 style={sectionHeading}>
-            {isAm ? "Freshman & Cost Sharing ምዝገባ" : "Freshman & Cost Sharing Registration"}
-          </h5>
-          <form onSubmit={handleAddFresh} style={{ display: "grid", gap: 10 }}>
-            <div style={grid2}>
-              <input
-                type="text"
-                placeholder="Student ID (e.g. INU1800101)"
-                value={freshId}
-                onChange={(e) => setFreshId(e.target.value)}
-                style={inputStyle}
-                required
-              />
-              <input
-                type="text"
-                placeholder="Full Name *"
-                value={freshName}
-                onChange={(e) => setFreshName(e.target.value)}
-                style={inputStyle}
-                required
-              />
-            </div>
-            <div style={grid3}>
-              <input
-                type="text"
-                value={headDept || freshDept}
-                readOnly={Boolean(headDept)}
-                onChange={(e) => setFreshDept(e.target.value)}
-                style={inputStyle}
-              />
-              <select
-                value={freshYear}
-                onChange={(e) => setFreshYear(e.target.value)}
-                style={inputStyle}
-              >
-                <option value="1">Year 1</option>
-                <option value="2">Year 2</option>
-                <option value="3">Year 3</option>
-              </select>
-              <select
-                value={freshSemester}
-                onChange={(e) => setFreshSemester(e.target.value)}
-                style={inputStyle}
-              >
-                <option value="1">Sem 1</option>
-                <option value="2">Sem 2</option>
-              </select>
-            </div>
-            <div style={headerRowStyle}>
-              <span style={{ fontSize: 13, fontWeight: 700, color: "#38bdf8" }}>
-                Total: {totalCostSharing} Birr
-              </span>
-              <button type="submit" style={darkBtn}>
-                Register Freshman
-              </button>
-            </div>
-          </form>
-          <div style={{ ...mutedStyle, marginTop: 10 }}>
-            Freshmen list: {allFreshmenRows.length}
           </div>
         </div>
-)}
-      </div>
+      )}
     </div>
   );
 }
+
+const baseTextSafe = {
+  wordBreak: "normal",
+  overflowWrap: "break-word",
+  minWidth: 0,
+};
 
 const pageWrapStyle = {
   maxWidth: 1160,
   margin: "0 auto",
   padding: "8px 0 40px",
   color: "#f8fafc",
+  ...baseTextSafe,
 };
 
 const cardStyle = {
   background: "#0b1f3a",
   border: "1px solid #1e3a5f",
   borderRadius: 16,
-  padding: 20,
+  padding: "18px 16px",
   marginBottom: 18,
+  ...baseTextSafe,
+};
+
+const actionBarStyle = {
+  background: "#0b1f3a",
+  border: "1px solid #1e3a5f",
+  borderRadius: 16,
+  padding: 14,
+  marginBottom: 18,
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(165px, 1fr))",
+  gap: 10,
+  ...baseTextSafe,
 };
 
 const subBoxStyle = {
@@ -1338,6 +1137,7 @@ const subBoxStyle = {
   borderRadius: 12,
   padding: 12,
   marginTop: 12,
+  ...baseTextSafe,
 };
 
 const infoBoxStyle = {
@@ -1349,6 +1149,7 @@ const infoBoxStyle = {
   fontSize: 13,
   lineHeight: 1.6,
   marginTop: 14,
+  ...baseTextSafe,
 };
 
 const roleBadgeStyle = {
@@ -1359,26 +1160,30 @@ const roleBadgeStyle = {
   borderRadius: 999,
   fontSize: 11,
   fontWeight: 800,
-  letterSpacing: 0.4,
+  letterSpacing: 0.3,
+  whiteSpace: "nowrap",
 };
 
 const titleStyle = {
   margin: "8px 0 4px",
-  fontSize: 22,
+  fontSize: "clamp(18px, 3vw, 24px)",
   fontWeight: 800,
   color: "#fff",
+  ...baseTextSafe,
 };
 
 const sectionHeading = {
   margin: "0 0 4px",
-  fontSize: 17,
+  fontSize: "clamp(15px, 2.2vw, 17px)",
   fontWeight: 700,
   color: "#facc15",
+  ...baseTextSafe,
 };
 
 const mutedStyle = {
   fontSize: 13,
   color: "#94a3b8",
+  ...baseTextSafe,
 };
 
 const labelStyle = {
@@ -1387,10 +1192,12 @@ const labelStyle = {
   fontWeight: 600,
   color: "#cbd5e1",
   marginBottom: 5,
+  ...baseTextSafe,
 };
 
 const inputStyle = {
   width: "100%",
+  minWidth: 0,
   padding: "9px 11px",
   borderRadius: 10,
   border: "1px solid #1e3a5f",
@@ -1406,50 +1213,33 @@ const headerRowStyle = {
   alignItems: "center",
   flexWrap: "wrap",
   gap: 12,
+  ...baseTextSafe,
 };
 
 const inlineFormGrid = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+  gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
   gap: 12,
   marginTop: 16,
   paddingTop: 16,
   borderTop: "1px solid #17355c",
 };
 
-const twoColGrid = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
-  gap: 18,
-};
-
-const grid2 = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-  gap: 10,
-};
-
-const grid3 = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
-  gap: 10,
-};
-
 const grid4 = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+  gridTemplateColumns: "repeat(auto-fit, minmax(165px, 1fr))",
   gap: 10,
 };
 
 const grid5 = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+  gridTemplateColumns: "repeat(auto-fit, minmax(155px, 1fr))",
   gap: 10,
 };
 
 const grid6 = {
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
+  gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))",
   gap: 10,
 };
 
@@ -1461,110 +1251,66 @@ const tableStyle = {
 
 const thStyle = {
   textAlign: "left",
-  padding: "8px 10px",
-  borderBottom: "1px solid #17355c",
-  color: "#facc15",
+  padding: "10px 12px",
+  borderBottom: "1px solid #1e3a5f",
+  color: "#93c5fd",
+  fontWeight: 700,
+  background: "#07182e",
+  whiteSpace: "nowrap",
 };
 
 const tdStyle = {
-  padding: "8px 10px",
-  borderBottom: "1px solid #122947",
+  padding: "10px 12px",
+  borderBottom: "1px solid #132946",
   color: "#e2e8f0",
+  ...baseTextSafe,
 };
 
-const successBanner = {
-  background: "#065f46",
-  color: "#ecfdf5",
-  padding: "10px 12px",
-  borderRadius: 8,
-  marginTop: 12,
-  fontSize: 13,
-};
-
-const dangerBanner = {
-  background: "#991b1b",
-  color: "#fef2f2",
-  padding: "10px 12px",
-  borderRadius: 8,
-  marginTop: 12,
-  fontSize: 13,
-};
-
-const goldBtn = {
-  background: "#eab308",
-  color: "#051324",
+const baseBtn = {
+  padding: "9px 14px",
+  borderRadius: 10,
   border: "none",
-  borderRadius: 8,
-  padding: "9px 12px",
-  fontWeight: 800,
-  fontSize: 12,
+  fontWeight: 700,
+  fontSize: 13,
   cursor: "pointer",
+  minWidth: 0,
+  ...baseTextSafe,
 };
 
 const primaryBlueBtn = {
-  background: "#0284c7",
+  ...baseBtn,
+  background: "#2563eb",
   color: "#fff",
-  border: "none",
-  borderRadius: 8,
-  padding: "8px 12px",
-  fontWeight: 700,
-  fontSize: 12,
-  cursor: "pointer",
-};
-
-const greenBtn = {
-  background: "#16a34a",
-  color: "#fff",
-  border: "none",
-  borderRadius: 8,
-  padding: "8px 12px",
-  fontWeight: 700,
-  fontSize: 12,
-  cursor: "pointer",
-};
-
-const dangerBtn = {
-  background: "#dc2626",
-  color: "#fff",
-  border: "none",
-  borderRadius: 8,
-  padding: "6px 10px",
-  fontWeight: 700,
-  fontSize: 12,
-  cursor: "pointer",
-};
-
-const darkBtn = {
-  background: "#1e293b",
-  color: "#fff",
-  border: "1px solid #334155",
-  borderRadius: 8,
-  padding: "8px 14px",
-  fontWeight: 700,
-  fontSize: 12,
-  cursor: "pointer",
 };
 
 const secondaryBtn = {
-  background: "#0c2544",
-  color: "#f8fafc",
-  border: "1px solid #2b4c7e",
-  borderRadius: 8,
-  padding: "8px 12px",
-  fontWeight: 600,
-  fontSize: 12,
-  cursor: "pointer",
+  ...baseBtn,
+  background: "#132946",
+  color: "#e2e8f0",
+  border: "1px solid #284b7a",
 };
 
-function filterBtn(active) {
-  return {
-    background: active ? "#0284c7" : "#061529",
-    color: "#fff",
-    border: active ? "none" : "1px solid #1e3a5f",
-    borderRadius: 8,
-    padding: "6px 10px",
-    fontSize: 12,
-    fontWeight: 700,
-    cursor: "pointer",
-  };
-}
+const darkBtn = {
+  ...baseBtn,
+  background: "#1e293b",
+  color: "#f8fafc",
+  border: "1px solid #334155",
+};
+
+const greenBtn = {
+  ...baseBtn,
+  background: "#16a34a",
+  color: "#fff",
+};
+
+const filterBtn = (active) => ({
+  padding: "6px 11px",
+  borderRadius: 8,
+  border: active ? "1px solid #38bdf8" : "1px solid #1e3a5f",
+  background: active ? "#0284c7" : "#061529",
+  color: "#fff",
+  fontSize: 12,
+  fontWeight: 700,
+  cursor: "pointer",
+  whiteSpace: "nowrap",
+});
