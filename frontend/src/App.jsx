@@ -295,17 +295,20 @@ function App() {
 
   async function handleCreateAccount(payload) {
     try {
-      const res = await apiFetch("/api/staff/authorities", {
+      const res = await apiFetch("/api/staff/register-authority", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
       alert(data.message || data.error || (res.ok ? "Saved" : "Failed"));
-      if (res.ok) { await refreshAllData(); return true; }
+      if (res.ok) {
+        await refreshAllData();
+        return true;
+      }
       return false;
-    } catch {
-      alert(t.netErr);
+    } catch (err) {
+      alert((err && err.message) || t.netErr);
       return false;
     }
   }
