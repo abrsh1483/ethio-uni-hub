@@ -207,6 +207,7 @@ export default function DeanDashboard({
     const cleanDept = headDept.trim();
     const cleanCollege = (headCollege || defaultCollege).trim();
     const cleanEmail = headEmail.trim();
+    const cleanPassword = headPassword.trim();
 
     if (!cleanCode || !cleanName || !cleanDept) {
       showNotice(
@@ -218,72 +219,64 @@ export default function DeanDashboard({
       return;
     }
 
+    if (!editingCode && !cleanPassword) {
+      showNotice(
+        isAm
+          ? "አዲስ የዲፓርትመንት ኃላፊ ለመመዝገብ Password ያስገቡ።"
+          : "Please enter a Password to register a new Department Head.",
+        "error"
+      );
+      return;
+    }
+
     setSavingHead(true);
     try {
       const payload = {
         staff_code: cleanCode,
-        code: cleanCode,
         full_name: cleanName,
         role: "head",
         department: cleanDept,
         college: cleanCollege,
         ...(cleanEmail ? { email: cleanEmail } : {}),
-        ...(headPassword ? { password: headPassword } : {}),
+        ...(cleanPassword ? { password: cleanPassword } : {}),
       };
 
       let succeeded = false;
       let serverMsg = "";
 
       if (editingCode) {
-        if (typeof onUpdateAccount === "function") {
-          const res = await onUpdateAccount(editingCode, payload);
-          if (res !== false) succeeded = true;
-        }
-        if (!succeeded) {
-          const data = await deanFetch(
-            `${API_BASE}/staff/authorities/${encodeURIComponent(editingCode)}`,
-            {
-              method: "PUT",
-              headers: authHeaders(),
-              body: JSON.stringify(payload),
-            }
-          );
-          serverMsg = data?.message || "";
-          succeeded = true;
-        }
-      } else {
-        if (typeof onCreateAccount === "function") {
-          try {
-            const res = await onCreateAccount(payload);
-            if (res !== false) {
-              succeeded = true;
-              if (res && typeof res === "object" && res.message) {
-                serverMsg = res.message;
-              }
-            }
-          } catch (propErr) {
-            // Try direct endpoint fallback if parent handler throws
-            try {
-              const data = await deanFetch(`${API_BASE}/staff/authorities`, {
-                method: "POST",
-                headers: authHeaders(),
-                body: JSON.stringify(payload),
-              });
-              serverMsg = data?.message || "";
-              succeeded = true;
-            } catch {
-              throw propErr;
-            }
-          }
-        } else {
-          const data = await deanFetch(`${API_BASE}/staff/authorities`, {
-            method: "POST",
+        const data = await deanFetch(
+          `${API_BASE}/staff/authorities/${encodeURIComponent(editingCode)}`,
+          {
+            method: "PUT",
             headers: authHeaders(),
             body: JSON.stringify(payload),
-          });
-          serverMsg = data?.message || "";
-          succeeded = true;
+          }
+        );
+        if (typeof onUpdateAccount === "function") {
+          try {
+            await onUpdateAccount(editingCode, payload);
+          } catch {
+            // PUT already succeeded
+          }
         }
+        serverMsg = data?.message || "";
+        succeeded = true;
+      } else {
+        const data = await deanFetch(`${API_BASE}/staff/register-authority`, {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify(payload),
+        });
+        if (typeof onCreateAccount === "function") {
+          try {
+            await onCreateAccount(payload);
+          } catch {
+            // POST already succeeded
+          }
+        }
+        serverMsg = data?.message || "";
+        succeeded = true;
       }
 
       if (succeeded) {
@@ -338,13 +331,16 @@ export default function DeanDashboard({
     const codeToRemove = acc?.staff_code || acc?.code || "";
     if (!codeToRemove) return;
     try {
+      await deanFetch(`${API_BASE}/staff/authorities/${encodeURIComponent(codeToRemove)}`, {
+        method: "DELETE",
+        headers: authHeaders(),
+      });
       if (typeof onDeleteAccount === "function") {
-        await onDeleteAccount(codeToRemove);
-      } else {
-        await deanFetch(`${API_BASE}/staff/authorities/${encodeURIComponent(codeToRemove)}`, {
-          method: "DELETE",
-          headers: authHeaders(),
-        });
+        try {
+          await onDeleteAccount(codeToRemove);
+        } catch {
+          // DELETE already succeeded
+        }
       }
       setLocalHeads((prev) =>
         prev.filter((h) => String(h.staff_code || "").toLowerCase() !== codeToRemove.toLowerCase())
@@ -529,7 +525,7 @@ export default function DeanDashboard({
               <label style={labelStyle}>Head Staff Code</label>
               <input
                 type="text"
-                placeholder="e.g. h123456"
+                placeholder="e.g. head100"
                 value={headCode}
                 onChange={(e) => setHeadCode(e.target.value)}
                 disabled={Boolean(editingCode)}
