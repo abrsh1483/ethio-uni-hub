@@ -484,6 +484,16 @@ export default function TeacherDashboard({
   const [selectedBatchFilter, setSelectedBatchFilter] = useState("ALL");
 
   const [teacherAutoExamScores, setTeacherAutoExamScores] = useState(() => {
+
+  const [midWeight, setMidWeight] = useState(20);
+  const [assignmentWeight, setAssignmentWeight] = useState(20);
+  const [finalWeight, setFinalWeight] = useState(60);
+  const [gradeAPlusMin, setGradeAPlusMin] = useState(90);
+  const [gradeAMin, setGradeAMin] = useState(85);
+  const [gradeBPlusMin, setGradeBPlusMin] = useState(75);
+  const [gradeBMin, setGradeBMin] = useState(70);
+  const [gradeCMin, setGradeCMin] = useState(50);
+  const [gradeDMin, setGradeDMin] = useState(40);
     try {
       const a = JSON.parse(localStorage.getItem("ethio_uni_hub_teacher_exam_scores_v1") || "[]");
       const b = JSON.parse(localStorage.getItem("ethio_uni_hub_exam_submissions_v1") || "[]");
@@ -1088,6 +1098,53 @@ export default function TeacherDashboard({
             ))}
           </div>
         )}
+
+        
+      {/* Configurable Weights & Grade Boundaries */}
+      <div style={{ marginTop: "12px", padding: "12px", borderRadius: "8px", background: "#1e293b", border: "1px solid #475569" }}>
+        <div style={{ fontWeight: "700", marginBottom: "8px" }}>የውጤት ክብደት (Weights) እና የ Grade ገደብ (Boundaries) ማስተካከያ</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: "8px", marginBottom: "8px" }}>
+          <label style={{ fontSize: "0.8rem" }}>
+            Mid Weight (%)
+            <input type="number" value={midWeight} onChange={(e) => setMidWeight(Number(e.target.value) || 0)} style={{ width: "100%", padding: "6px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569", marginTop: "2px" }} />
+          </label>
+          <label style={{ fontSize: "0.8rem" }}>
+            Assignment Weight (%)
+            <input type="number" value={assignmentWeight} onChange={(e) => setAssignmentWeight(Number(e.target.value) || 0)} style={{ width: "100%", padding: "6px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569", marginTop: "2px" }} />
+          </label>
+          <label style={{ fontSize: "0.8rem" }}>
+            Final Weight (%)
+            <input type="number" value={finalWeight} onChange={(e) => setFinalWeight(Number(e.target.value) || 0)} style={{ width: "100%", padding: "6px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569", marginTop: "2px" }} />
+          </label>
+          <label style={{ fontSize: "0.8rem" }}>
+            A+ Min
+            <input type="number" value={gradeAPlusMin} onChange={(e) => setGradeAPlusMin(Number(e.target.value) || 0)} style={{ width: "100%", padding: "6px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569", marginTop: "2px" }} />
+          </label>
+          <label style={{ fontSize: "0.8rem" }}>
+            A Min
+            <input type="number" value={gradeAMin} onChange={(e) => setGradeAMin(Number(e.target.value) || 0)} style={{ width: "100%", padding: "6px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569", marginTop: "2px" }} />
+          </label>
+          <label style={{ fontSize: "0.8rem" }}>
+            B+ Min
+            <input type="number" value={gradeBPlusMin} onChange={(e) => setGradeBPlusMin(Number(e.target.value) || 0)} style={{ width: "100%", padding: "6px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569", marginTop: "2px" }} />
+          </label>
+          <label style={{ fontSize: "0.8rem" }}>
+            B Min
+            <input type="number" value={gradeBMin} onChange={(e) => setGradeBMin(Number(e.target.value) || 0)} style={{ width: "100%", padding: "6px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569", marginTop: "2px" }} />
+          </label>
+          <label style={{ fontSize: "0.8rem" }}>
+            C Min
+            <input type="number" value={gradeCMin} onChange={(e) => setGradeCMin(Number(e.target.value) || 0)} style={{ width: "100%", padding: "6px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569", marginTop: "2px" }} />
+          </label>
+          <label style={{ fontSize: "0.8rem" }}>
+            D Min
+            <input type="number" value={gradeDMin} onChange={(e) => setGradeDMin(Number(e.target.value) || 0)} style={{ width: "100%", padding: "6px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569", marginTop: "2px" }} />
+          </label>
+        </div>
+        <div style={{ fontSize: "0.82rem", opacity: 0.85 }}>
+          ጠቅላላ ክብደት: <strong>{Number(midWeight) + Number(assignmentWeight) + Number(finalWeight)}%</strong> (Mid: {midWeight}% • Assignment: {assignmentWeight}% • Final: {finalWeight}%)
+        </div>
+      </div>
 
         <h4 style={{ margin: "12px 0 8px 0" }}>Mid፣ Assignment እና Final ውጤት ለየብቻ መሙላትና Grade መስጠት</h4>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "8px" }}>
