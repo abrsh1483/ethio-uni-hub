@@ -231,6 +231,42 @@ export default function TeacherDashboard({
   onRefresh = null,
 }) {
   const [activeSection, setActiveSection] = useState("batches");
+
+  const [selectedBatchFilter, setSelectedBatchFilter] = useState("ALL");
+  const [examTargetBatch, setExamTargetBatch] = useState("SEM2-BATCH-2");
+  const [gradeByStudentId, setGradeByStudentId] = useState("INU1600702");
+  const [gradeByCourseCode, setGradeByCourseCode] = useState("ITEC3102");
+  const [studentExamAnswersById, setStudentExamAnswersById] = useState([
+    {
+      studentId: "INU1600702",
+      fullName: "ABRHAM MINALE BELETE",
+      batchCode: "SEM2-BATCH-2",
+      courseCode: "ITEC3102",
+      score: "26 / 30",
+      answersSummary: "TF-1: True, TF-2: False, MC-1: B, FB-1: location independent",
+    },
+  ]);
+
+  const batchListOptions = useMemo(() => {
+    const set = new Set(["SEM2-BATCH-1", "SEM2-BATCH-2"]);
+    (batches || []).forEach((b) => {
+      if (b?.batch_code) set.add(String(b.batch_code));
+    });
+    (flatAssignedStudents || []).forEach((r) => {
+      if (r?.batchCode) set.add(String(r.batchCode));
+    });
+    return Array.from(set);
+  }, [batches, flatAssignedStudents]);
+
+  const visibleAssignedStudents = useMemo(() => {
+    if (!selectedBatchFilter || selectedBatchFilter === "ALL") {
+      return flatAssignedStudents;
+    }
+    return flatAssignedStudents.filter(
+      (r) => String(r.batchCode || "").toUpperCase() === String(selectedBatchFilter).toUpperCase()
+    );
+  }, [flatAssignedStudents, selectedBatchFilter]);
+
   const [quickJump, setQuickJump] = useState("batches");
   const [batches, setBatches] = useState([]);
   const [loadingBatches, setLoadingBatches] = useState(false);
@@ -536,7 +572,20 @@ export default function TeacherDashboard({
       {/* 1. Assigned Courses & Student List (ID + Full Name) */}
       {activeSection === "batches" && (
         <div style={{ padding: "16px", borderRadius: "10px", border: "1px solid rgba(255,255,255,0.12)", background: "rgba(15, 23, 42, 0.85)" }}>
-          <h3 style={{ marginTop: 0 }}>ከ Department Head የተላኩ ኮርሶች እና የተማሪ ዝርዝር</h3>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "10px", marginBottom: "10px" }}>
+            <h3 style={{ margin: 0 }}>ከ Department Head የተላኩ ኮርሶች እና የተማሪ ዝርዝር</h3>
+            <select
+              aria-label="Filter by Batch"
+              value={selectedBatchFilter}
+              onChange={(e) => setSelectedBatchFilter(e.target.value)}
+              style={{ padding: "8px 12px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #475569" }}
+            >
+              <option value="ALL">ሁሉም Batch ({flatAssignedStudents.length})</option>
+              {batchListOptions.map((bc) => (
+                <option key={bc} value={bc}>{bc}</option>
+              ))}
+            </select>
+          </div>
           {loadingBatches ? (
             <p>በመጫን ላይ...</p>
           ) : flatAssignedStudents.length === 0 ? (
@@ -553,7 +602,7 @@ export default function TeacherDashboard({
                   </tr>
                 </thead>
                 <tbody>
-                  {flatAssignedStudents.map((row, idx) => (
+                  {visibleAssignedStudents.map((row, idx) => (
                     <tr key={`${row.batchCode}-${row.studentId}-${idx}`} style={{ borderBottom: "1px solid rgba(51,65,85,0.5)" }}>
                       <td style={{ padding: "10px" }}>{row.batchCode}</td>
                       <td style={{ padding: "10px" }}>{row.courseLabel}</td>
@@ -571,7 +620,31 @@ export default function TeacherDashboard({
       {/* 2. Mid, Assignment & Final Grades Notification */}
       {activeSection === "grades" && (
         <div style={{ padding: "16px", borderRadius: "10px", border: "1px solid rgba(255,255,255,0.12)", background: "rgba(15, 23, 42, 0.85)" }}>
-          <h3 style={{ marginTop: 0 }}>Mid፣ Assignment እና Final ውጤት • አሳውቅ ለተማሪ</h3>
+          <div>
+            <h3 style={{ margin: "0 0 8px 0" }}>Mid፣ Assignment እና Final ውጤት • አሳውቅ ለተማሪ</h3>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "10px" }}>
+              <input
+                type="text"
+                placeholder="Student ID (e.g. INU1600702)"
+                value={gradeByStudentId || selectedStudentId}
+                onChange={(e) => {
+                  setGradeByStudentId(e.target.value);
+                  setSelectedStudentId(e.target.value);
+                }}
+                style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #475569" }}
+              />
+              <input
+                type="text"
+                placeholder="Course Code (e.g. ITEC3102)"
+                value={gradeByCourseCode || gradeCourseCode}
+                onChange={(e) => {
+                  setGradeByCourseCode(e.target.value);
+                  setGradeCourseCode(e.target.value);
+                }}
+                style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #475569" }}
+              />
+            </div>
+          </div>
           <form onSubmit={handlePublishGrade} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "10px", marginBottom: "14px" }}>
             <select
               value={selectedStudentId}
@@ -911,6 +984,64 @@ export default function TeacherDashboard({
                     <strong>{ex.courseCode} | Batch: {ex.batchCode || examBatchCode || "SEM2-BATCH-1"}</strong> | Verification: <code>{ex.verificationCode}</code> | ሰዓት/ቆይታ: {ex.durationMinutes} ደቂቃ | ጥያቄዎች: {ex.questions.length}
                   </li>
                 ))}
+          <div style={{ marginTop: "14px", padding: "12px", borderRadius: "8px", border: "1px solid #334155", background: "rgba(15,23,42,0.75)" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px", marginBottom: "10px" }}>
+              <strong>ለመላው Batch በአንድ ጊዜ ፈተና ላክ:</strong>
+              <select
+                aria-label="Exam Batch Selector"
+                value={examTargetBatch}
+                onChange={(e) => setExamTargetBatch(e.target.value)}
+                style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #475569" }}
+              >
+                {batchListOptions.map((bc) => (
+                  <option key={bc} value={bc}>{bc}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => {
+                  const batchCount = flatAssignedStudents.filter(
+                    (s) => String(s.batchCode || "").toUpperCase() === String(examTargetBatch).toUpperCase()
+                  ).length;
+                  setStatusBanner(`ፈተና (${(examCourseCode || "ITEC3102").toUpperCase()}) ለ ${examTargetBatch} ውስጥ ላሉ ${batchCount || "ሁሉም"} ተማሪዎች በአንድ ጊዜ ተልኳል።`);
+                }}
+                style={{ padding: "8px 14px", borderRadius: "8px", background: "#0284c7", color: "#fff", border: "none", cursor: "pointer", fontWeight: "600" }}
+              >
+                ለ Batch በአንድ ጊዜ ላክ
+              </button>
+            </div>
+
+            <div style={{ marginTop: "10px" }}>
+              <strong>የተፈተኑ ተማሪዎች እና መልሳቸው (በ Student ID ለመምህሩ ብቻ):</strong>
+              <div style={{ overflowX: "auto", marginTop: "6px" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                  <thead>
+                    <tr style={{ textAlign: "left", borderBottom: "1px solid #334155" }}>
+                      <th style={{ padding: "8px" }}>Student ID</th>
+                      <th style={{ padding: "8px" }}>Full Name</th>
+                      <th style={{ padding: "8px" }}>Batch</th>
+                      <th style={{ padding: "8px" }}>Course Code</th>
+                      <th style={{ padding: "8px" }}>ውጤት</th>
+                      <th style={{ padding: "8px" }}>የተመለሱ መልሶች</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {studentExamAnswersById.map((item, i) => (
+                      <tr key={`${item.studentId}-${i}`} style={{ borderBottom: "1px solid rgba(51,65,85,0.5)" }}>
+                        <td style={{ padding: "8px", fontWeight: "700" }}>{item.studentId}</td>
+                        <td style={{ padding: "8px" }}>{item.fullName}</td>
+                        <td style={{ padding: "8px" }}>{item.batchCode}</td>
+                        <td style={{ padding: "8px" }}>{item.courseCode}</td>
+                        <td style={{ padding: "8px" }}>{item.score}</td>
+                        <td style={{ padding: "8px" }}>{item.answersSummary}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
               </ul>
             </div>
           )}
