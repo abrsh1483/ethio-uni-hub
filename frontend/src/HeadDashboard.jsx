@@ -60,6 +60,11 @@ export default function HeadDashboard({
   );
   const [teacherPassInput, setTeacherPassInput] = useState("");
   const [registeringTeacher, setRegisteringTeacher] = useState(false);
+  const [openMenuSection, setOpenMenuSection] = useState("all");
+  const [showCoursesTable, setShowCoursesTable] = useState(false);
+  const [showBatchTable, setShowBatchTable] = useState(false);
+  const [showGradesTable, setShowGradesTable] = useState(false);
+  const [showRegsTable, setShowRegsTable] = useState(false);
 
   // Course creation state (1-to-1 course to teacher, excluding common courses)
   const [code, setCode] = useState("");
@@ -869,6 +874,25 @@ export default function HeadDashboard({
         </div>
       </div>
 
+      
+      <div style={{ ...cardStyle, display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", justifyContent: "space-between" }}>
+        <div style={{ fontWeight: 700, color: "#e2e8f0", fontSize: 14 }}>
+          {isAm ? "የዲፓርትመንት ክፍል ምረጥ (Menu)" : "Department Menu"}
+        </div>
+        <select
+          value={openMenuSection}
+          onChange={(e) => setOpenMenuSection(e.target.value)}
+          style={{ ...inputStyle, maxWidth: 320 }}
+        >
+          <option value="all">{isAm ? "ሁሉንም ክፍሎች አሳይ" : "All Sections"}</option>
+          <option value="courses">{isAm ? "ኮርስ (1-to-1) መመዝገብ እና መላክ" : "Courses & 1-to-1 Assignment"}</option>
+          <option value="teachers">{isAm ? "መምህር መመዝገብ" : "Register Teacher"}</option>
+          <option value="batch">{isAm ? "ተማሪ (Batch) ለመምህር መላክ" : "Send Student Batch to Teacher"}</option>
+          <option value="grades">{isAm ? "ውጤት ለRegistrar መላክ" : "Submit Grades to Registrar"}</option>
+          <option value="regs">{isAm ? "የኮርስ ምዝገባ ማጽደቂያ" : "Course Registrations"}</option>
+        </select>
+      </div>
+
       {/* Register Teachers in Own Department */}
       <div style={cardStyle}>
         <h5 style={sectionHeading}>
@@ -1156,7 +1180,14 @@ export default function HeadDashboard({
           <h5 style={sectionHeading}>
             {isAm ? "የኮርስ ምዝገባ ማጽደቂያ" : "Course Registrations"}
           </h5>
-          <div style={{ overflowX: "auto" }}>
+          <div style={{ marginTop: 10, marginBottom: 8 }}>
+  <button type="button" onClick={() => setShowRegsTable((v) => !v)} style={secondaryBtn}>
+    {showRegsTable
+      ? (isAm ? "የምዝገባ ሠንጠረዥ ደብቅ" : "Hide Registrations Table")
+      : (isAm ? "የምዝገባ ሠንጠረዥ አሳይ" : "Show Registrations Table")}
+  </button>
+</div>
+{showRegsTable && (<div style={{ overflowX: "auto" }}>
             <table style={tableStyle}>
               <thead>
                 <tr>
@@ -1194,7 +1225,7 @@ export default function HeadDashboard({
                 ))}
               </tbody>
             </table>
-          </div>
+          </div>)}
         </div>
 
         <div style={cardStyle}>
