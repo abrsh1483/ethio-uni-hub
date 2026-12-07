@@ -1938,16 +1938,24 @@ const SEED_2ND_II_STUDENTS = [
 
 async function resetAndSeed2ndIIStudents() {
   try {
+    await pool.query("SET FOREIGN_KEY_CHECKS = 0");
     await pool.query("DELETE FROM students");
     for (const s of SEED_2ND_II_STUDENTS) {
       await pool.query(
         `INSERT INTO students (student_id, full_name, year_of_study, semester, department, password)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           full_name = VALUES(full_name),
+           year_of_study = VALUES(year_of_study),
+           semester = VALUES(semester),
+           department = VALUES(department)`,
         [s.student_id, s.full_name, s.year_of_study, s.semester, s.department, s.password]
       );
     }
-    console.log(`Reset and seeded ${SEED_2ND_II_STUDENTS.length} IT students (2nd II) into students table.`);
+    await pool.query("SET FOREIGN_KEY_CHECKS = 1");
+    console.log(`Seeded ${SEED_2ND_II_STUDENTS.length} IT students (2nd II).`);
   } catch (err) {
+    try { await pool.query("SET FOREIGN_KEY_CHECKS = 1"); } catch {}
     console.error("Failed seeding 2nd II students:", err.message);
   }
 }
