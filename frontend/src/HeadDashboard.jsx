@@ -121,6 +121,24 @@ export default function HeadDashboard({
   const [notice, setNotice] = useState("");
   const [noticeType, setNoticeType] = useState("info");
 
+  const headFetch = async (url, opts = {}) => {
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 30000) : null;
+    try {
+      return await headFetch(url, {
+        ...opts,
+        ...(ctrl ? { signal: ctrl.signal } : {}),
+      });
+    } catch (err) {
+      if (err && err.name === "AbortError") {
+        throw new Error("Server did not respond in time. Please try again.");
+      }
+      throw new Error((err && err.message) || "Request failed.");
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
   const authHeaders = {
     "Content-Type": "application/json",
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -216,7 +234,7 @@ export default function HeadDashboard({
     setRegisteringTeacher(true);
     setNotice("");
     try {
-      res = await fetch(`${API_BASE}/staff/register-authority`, {
+      const res = await headFetch(`${API_BASE}/staff/register-authority`, {
         method: "POST",
         headers: authHeaders,
         body: JSON.stringify({
@@ -242,9 +260,9 @@ export default function HeadDashboard({
       setNotice(data.message || "Teacher registered!");
       await loadHeadExtras();
       if (onRefresh) await onRefresh();
-    } catch {
+    } catch (err) {
       setNoticeType("danger");
-      setNotice("Network error while registering teacher.");
+      setNotice((err && err.message) || "Failed to register teacher.");
     } finally {
       setRegisteringTeacher(false);
     }
@@ -256,7 +274,7 @@ export default function HeadDashboard({
     setSavingProfile(true);
     setNotice("");
     try {
-      const res = await fetch(`${API_BASE}/staff/profile`, {
+      const res = await headFetch(`${API_BASE}/staff/profile`, {
         method: "PUT",
         headers: authHeaders,
         body: JSON.stringify({
@@ -279,7 +297,7 @@ export default function HeadDashboard({
       setNoticeType("success");
       setNotice(data.message || "Profile updated!");
       if (onRefresh) await onRefresh();
-    } catch {
+    } catch (err) {
       setNoticeType("danger");
       setNotice("Network error while updating profile.");
     } finally {
@@ -329,7 +347,7 @@ export default function HeadDashboard({
         assigned_teacher_name: chosenTeacher?.full_name || "",
       };
 
-      const res = await fetch(`${API_BASE}/staff/courses`, {
+      const res = await headFetch(`${API_BASE}/staff/courses`, {
         method: "POST",
         headers: authHeaders,
         body: JSON.stringify(payload),
@@ -350,7 +368,7 @@ export default function HeadDashboard({
       );
       await loadHeadExtras();
       if (onRefresh) await onRefresh();
-    } catch {
+    } catch (err) {
       setNoticeType("danger");
       setNotice("Network error while adding course.");
     } finally {
@@ -382,7 +400,7 @@ export default function HeadDashboard({
       return;
     }
 
-    const res = await fetch(`${API_BASE}/staff/courses/${reassignCourseId}/assign-teacher`, {
+    const res = await headFetch(`${API_BASE}/staff/courses/${reassignCourseId}/assign-teacher`, {
       method: "PUT",
       headers: authHeaders,
       body: JSON.stringify({
@@ -437,7 +455,7 @@ export default function HeadDashboard({
 
     try {
       if (token && freshId.trim()) {
-        const res = await fetch(`${API_BASE}/head/register-freshman`, {
+        const res = await headFetch(`${API_BASE}/head/register-freshman`, {
           method: "POST",
           headers: authHeaders,
           body: JSON.stringify({
@@ -480,7 +498,7 @@ export default function HeadDashboard({
           cost_sharing: costSharingAgreement,
         });
       }
-    } catch {
+    } catch (err) {
       setNoticeType("danger");
       setNotice("Error while registering freshman.");
     }
@@ -488,7 +506,7 @@ export default function HeadDashboard({
 
   const handleForwardRegistrationsToStaffDean = async () => {
     if (!token) return;
-    const res = await fetch(`${API_BASE}/head/forward-registrations`, {
+    const res = await headFetch(`${API_BASE}/head/forward-registrations`, {
       method: "POST",
       headers: authHeaders,
       body: JSON.stringify({ department: headDept || null }),
@@ -501,7 +519,7 @@ export default function HeadDashboard({
 
   async function handleRegistrationStatus(regId, status) {
     if (!token) return;
-    const res = await fetch(`${API_BASE}/staff/registrations/${regId}/status`, {
+    const res = await headFetch(`${API_BASE}/staff/registrations/${regId}/status`, {
       method: "PUT",
       headers: authHeaders,
       body: JSON.stringify({ status }),
@@ -529,7 +547,7 @@ export default function HeadDashboard({
         ? selectedStudentIds
         : filteredHeadStudents.map((s) => s.student_id);
 
-    const res = await fetch(`${API_BASE}/head/assign-students-to-teacher`, {
+    const res = await headFetch(`${API_BASE}/head/assign-students-to-teacher`, {
       method: "POST",
       headers: authHeaders,
       body: JSON.stringify({
@@ -557,7 +575,7 @@ export default function HeadDashboard({
   const handleSubmitAllGradesAtOnceToRegistrar = async (targetStudentId = null) => {
     if (!token) return;
     setNotice("");
-    const res = await fetch(`${API_BASE}/head/forward-grades-to-registrar`, {
+    const res = await headFetch(`${API_BASE}/head/forward-grades-to-registrar`, {
       method: "POST",
       headers: authHeaders,
       body: JSON.stringify({
