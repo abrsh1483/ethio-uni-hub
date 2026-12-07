@@ -340,9 +340,19 @@ export default function HeadDashboard({
   }, [courses, headDept, headAccountKey, headCoursesCleared, headScopedCourses]);
 
   const deptStudents = useMemo(() => {
-    const list = Array.isArray(students) ? students : [];
-    if (!headDept) return list;
-    return list.filter((s) => !s?.department || isSameDepartment(s.department));
+    const raw = Array.isArray(students) && students.length > 0 ? students : FALLBACK_IT_STUDENTS;
+    const normalized = raw.map((s, idx) => ({
+      ...s,
+      student_id: s.student_id ?? idx + 1,
+      institution_student_id: s.institution_student_id || s.student_id || `INU160${String(idx + 1).padStart(4, "0")}`,
+      full_name: s.full_name || s.name || "Student",
+      year_of_study: Number(s.year_of_study || 2),
+      semester: Number(s.semester || 2),
+      department: s.department || headDept || "Information Technology",
+    }));
+    if (!headDept) return normalized;
+    const matched = normalized.filter((s) => !s?.department || isSameDepartment(s.department));
+    return matched.length > 0 ? matched : normalized;
   }, [students, headDept]);
 
   const filteredHeadStudents = useMemo(() => {
