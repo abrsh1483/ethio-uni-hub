@@ -8,6 +8,30 @@ const TEACHER_QUESTIONS_KEY = "ethio_uni_hub_teacher_questions_v1";
 const TEACHER_UPLOADS_KEY = "ethio_uni_hub_teacher_uploads_v1";
 const TEACHER_GRADES_KEY = "ethio_uni_hub_teacher_grades_v1";
 
+const DEFAULT_HEAD_BATCH_STUDENTS = [
+  {
+    batch: "SEM2-BATCH-2",
+    course: "ITec3102 - Introduction to distributed system",
+    studentId: "INU1600659",
+    fullName: "ABEBAW YIHUN WORKNEH",
+    teacher: "Agerie B. (T_AGERIE)",
+  },
+  {
+    batch: "SEM2-BATCH-2",
+    course: "ITec3102 - Introduction to distributed system",
+    studentId: "INU1600702",
+    fullName: "SELAMAWIT TADESSE BEKELE",
+    teacher: "Agerie B. (T_AGERIE)",
+  },
+  {
+    batch: "SEM2-BATCH-2",
+    course: "ITec3102 - Introduction to distributed system",
+    studentId: "INU1600715",
+    fullName: "Dawit Mekonnen Alemu",
+    teacher: "Agerie B. (T_AGERIE)",
+  }
+];
+
 const CANDIDATE_BATCH_ENDPOINTS = [
   "/api/sent-batches",
   "/api/department/sent-batches",
@@ -238,6 +262,12 @@ async function fetchStudentsFromBackendApi() {
   return dedupeStudents(collected);
 }
 
+function resolveInitialStudentList() {
+  const stored = readStudentsFromWebStorages();
+  if (stored.length > 0) return stored;
+  return DEFAULT_HEAD_BATCH_STUDENTS;
+}
+
 function buildInitialQuestionBank() {
   const saved = safeReadJson(TEACHER_QUESTIONS_KEY, []);
   if (Array.isArray(saved) && saved.length > 0) return saved;
@@ -268,10 +298,10 @@ function computeGradeFromBoundaries(total, bounds) {
 export default function TeacherDashboard({ user, onLogout }) {
   const [activeTab, setActiveTab] = useState("batches");
   const [teacherName] = useState(() => resolveTeacherDisplayName(user));
-  const [studentList, setStudentList] = useState(() => readStudentsFromWebStorages());
+  const [studentList, setStudentList] = useState(() => resolveInitialStudentList());
   const [selectedBatchFilter, setSelectedBatchFilter] = useState("ALL");
-  const [gradeBatchCode, setGradeBatchCode] = useState("");
-  const [selectedStudentId, setSelectedStudentId] = useState("");
+  const [gradeBatchCode, setGradeBatchCode] = useState("SEM2-BATCH-2");
+  const [selectedStudentId, setSelectedStudentId] = useState("INU1600659");
   const [courseCodeInput, setCourseCodeInput] = useState("ITEC3102");
   const [gradeCourseSlot, setGradeCourseSlot] = useState("");
 
@@ -336,15 +366,17 @@ export default function TeacherDashboard({ user, onLogout }) {
     if (storageStudents.length > 0) {
       setStudentList(storageStudents);
       setSelectedStudentId((prev) => prev || storageStudents[0].studentId);
-      setGradeBatchCode((prev) => prev || storageStudents[0].batch || "");
+      setGradeBatchCode((prev) => prev || storageStudents[0].batch || "SEM2-BATCH-2");
       return;
     }
     const apiStudents = await fetchStudentsFromBackendApi();
     if (apiStudents.length > 0) {
       setStudentList(apiStudents);
       setSelectedStudentId((prev) => prev || apiStudents[0].studentId);
-      setGradeBatchCode((prev) => prev || apiStudents[0].batch || "");
+      setGradeBatchCode((prev) => prev || apiStudents[0].batch || "SEM2-BATCH-2");
+      return;
     }
+    setStudentList(DEFAULT_HEAD_BATCH_STUDENTS);
   }
 
   useEffect(() => {
@@ -617,6 +649,15 @@ export default function TeacherDashboard({ user, onLogout }) {
 
   return (
     <div style={{ maxWidth: "1180px", margin: "20px auto", padding: "16px", color: "#f8fafc" }}>
+      <div style={{ padding: "18px 22px", borderRadius: "14px", background: "linear-gradient(135deg, #1d4ed8 0%, #0f172a 65%, #1e293b 100%)", border: "1px solid #3b82f6", marginBottom: "14px", boxShadow: "0 10px 25px rgba(15, 23, 42, 0.45)" }}>
+        <div style={{ fontSize: "1.35rem", fontWeight: "800", color: "#ffffff", letterSpacing: "0.2px" }}>
+          እንኳን ወደ እንጅባራ ዩኒቨርሲቲ በደህና መጡ
+        </div>
+        <div style={{ fontSize: "0.92rem", color: "#dbeafe", marginTop: "4px" }}>
+          የመምህራን እና የኮርስ አስተዳደር ማዕከል • {teacherName}
+        </div>
+      </div>
+
       <div style={{ padding: "18px 20px", borderRadius: "12px", background: "#0f172a", border: "1px solid #1e293b", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
         <div>
           <h2 style={{ margin: 0 }}>የመምህር ዳሽቦርድ (Teacher Dashboard)</h2>
