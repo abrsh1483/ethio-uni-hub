@@ -1941,15 +1941,19 @@ async function ensure2ndIIStudentsSeeded() {
   try {
     const [existing] = await pool.query("SELECT COUNT(*) AS cnt FROM students");
     const currentCount = Number(existing?.[0]?.cnt || 0);
-    if (currentCount === SEED_2ND_II_STUDENTS.length) {
+    if (currentCount >= SEED_2ND_II_STUDENTS.length) {
       return;
     }
     await pool.query("SET FOREIGN_KEY_CHECKS = 0");
-    await pool.query("DELETE FROM students");
     for (const s of SEED_2ND_II_STUDENTS) {
       await pool.query(
         `INSERT INTO students (student_id, full_name, year_of_study, semester, department, password)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           full_name = VALUES(full_name),
+           year_of_study = VALUES(year_of_study),
+           semester = VALUES(semester),
+           department = VALUES(department)`,
         [s.student_id, s.full_name, s.year_of_study, s.semester, s.department, s.password]
       );
     }
