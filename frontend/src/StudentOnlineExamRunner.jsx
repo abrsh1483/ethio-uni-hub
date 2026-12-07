@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { DISTRIBUTED_SYSTEMS_EXAM_BANK, gradeExamSubmission } from "./distributedSystemsExamBank";
 
 const EXAMS_KEY = "ethio_uni_hub_published_exams_v1";
+const AVAIL_EXAMS_KEY = "ethio_uni_hub_student_available_exams_v1";
 const SUBS_KEY = "ethio_uni_hub_exam_submissions_v1";
 const TEACHER_SCORES_KEY = "ethio_uni_hub_teacher_exam_scores_v1";
 
@@ -10,7 +11,7 @@ function hasSubmittedBefore(studentId, courseCode) {
   const cid = String(courseCode || "").trim().toUpperCase();
   if (!sid || !cid) return false;
   try {
-    const list = JSON.parse(localStorage.getItem(SUBS_KEY) || "[]");
+    const list = JSON.parse(window.localStorage.getItem(SUBS_KEY) || "[]");
     return (Array.isArray(list) ? list : []).some(
       (item) =>
         String(item.studentId || item.student_id || "").trim().toUpperCase() === sid &&
@@ -36,8 +37,8 @@ function isVerificationExpired(examObj) {
 }
 
 export default function StudentOnlineExamRunner({ student = null }) {
-  const [courseCode, setCourseCode] = useState("");
-  const [studentId, setStudentId] = useState("");
+  const [courseCode, setCourseCode] = useState("ITEC3102");
+  const [studentId, setStudentId] = useState((student && student.institution_student_id) || "");
   const [verificationCode, setVerificationCode] = useState("");
 
   const [exam, setExam] = useState(null);
@@ -54,7 +55,7 @@ export default function StudentOnlineExamRunner({ student = null }) {
   examRef.current = exam;
   ansRef.current = answers;
 
-  const finishExam = (auto = false) => {
+  function finishExam(auto = false) {
     if (!examRef.current || doneRef.current) return;
     doneRef.current = true;
     const active = examRef.current;
@@ -72,10 +73,10 @@ export default function StudentOnlineExamRunner({ student = null }) {
       submittedAt: new Date().toISOString(),
     };
     try {
-      const prev = JSON.parse(localStorage.getItem(SUBS_KEY) || "[]");
-      localStorage.setItem(SUBS_KEY, JSON.stringify([rec, ...(Array.isArray(prev) ? prev : [])]));
-      const prevTeacher = JSON.parse(localStorage.getItem(TEACHER_SCORES_KEY) || "[]");
-      localStorage.setItem(TEACHER_SCORES_KEY, JSON.stringify([rec, ...(Array.isArray(prevTeacher) ? prevTeacher : [])]));
+      const prev = JSON.parse(window.localStorage.getItem(SUBS_KEY) || "[]");
+      window.localStorage.setItem(SUBS_KEY, JSON.stringify([rec, ...(Array.isArray(prev) ? prev : [])]));
+      const prevTeacher = JSON.parse(window.localStorage.getItem(TEACHER_SCORES_KEY) || "[]");
+      window.localStorage.setItem(TEACHER_SCORES_KEY, JSON.stringify([rec, ...(Array.isArray(prevTeacher) ? prevTeacher : [])]));
     } catch {}
     if (typeof fetch === "function") {
       fetch("/api/exams/submissions", {
@@ -91,11 +92,11 @@ export default function StudentOnlineExamRunner({ student = null }) {
         ? "ከገጹ 3 ጊዜ ስለወጡ ፈተናው በራሱ Submit ተደርጓል፤ በዚህ ID እና Course Code ድጋሚ መፈተን አይቻልም።"
         : "ፈተናው በስኬት Submit ተደርጓል፤ በተመሳሳይ ID እና Course Code ድጋሚ መፈተን አይቻልም።"
     );
-  };
+  }
 
   useEffect(() => {
     if (!exam) return;
-    const onLeave = () => {
+    function onLeave() {
       if (doneRef.current || !examRef.current) return;
       warnRef.current += 1;
       setWarnings(warnRef.current);
@@ -104,10 +105,10 @@ export default function StudentOnlineExamRunner({ student = null }) {
       } else {
         setNotice("ማስጠንቀቂያ " + warnRef.current + " ከ 3: ከገጽ መውጣት በ3ኛው ጊዜ ፈተናውን በራሱ Submit ያደርጋል።");
       }
-    };
-    const onVis = () => {
+    }
+    function onVis() {
       if (document.hidden) onLeave();
-    };
+    }
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("blur", onLeave);
     return () => {
@@ -116,14 +117,14 @@ export default function StudentOnlineExamRunner({ student = null }) {
     };
   }, [exam]);
 
-  const startExam = (e) => {
+  function startExam(e) {
     e.preventDefault();
-    const cCode = String(courseCode || "").trim().toUpperCase();
+    const cCode = String(courseCode || "ITEC3102").trim().toUpperCase();
     const sId = String(studentId || "").trim().toUpperCase();
     const vCode = String(verificationCode || "").trim();
 
     if (!cCode || !sId || !vCode) {
-      setNotice("እባክዎ Course Code፣ Student ID እና Verification Code ያስገቡ።");
+      setNotice("እባክዎ Course Code፣ Student ID እና የፈተና ኮድ (Verification Code) ያስገቡ።");
       return;
     }
 
@@ -134,8 +135,8 @@ export default function StudentOnlineExamRunner({ student = null }) {
 
     let list = [];
     try {
-      const pub = JSON.parse(localStorage.getItem(EXAMS_KEY) || "[]");
-      const avail = JSON.parse(localStorage.getItem("ethio_uni_hub_student_available_exams_v1") || "[]");
+      const pub = JSON.parse(window.localStorage.getItem(EXAMS_KEY) || "[]");
+      const avail = JSON.parse(window.localStorage.getItem(AVAIL_EXAMS_KEY) || "[]");
       list = [...(Array.isArray(avail) ? avail : []), ...(Array.isArray(pub) ? pub : [])];
     } catch {}
 
@@ -150,11 +151,15 @@ export default function StudentOnlineExamRunner({ student = null }) {
       return;
     }
 
+    const baseQuestions = DISTRIBUTED_SYSTEMS_EXAM_BANK && Array.isArray(DISTRIBUTED_SYSTEMS_EXAM_BANK.questions)
+      ? DISTRIBUTED_SYSTEMS_EXAM_BANK.questions
+      : [];
+
     const qs =
       matched && Array.isArray(matched.questions) && matched.questions.length > 0
         ? matched.questions
         : vCode.toUpperCase() === "DS2026" && cCode === "ITEC3102"
-        ? DISTRIBUTED_SYSTEMS_EXAM_BANK.questions
+        ? baseQuestions
         : null;
 
     if (!qs) {
@@ -170,7 +175,7 @@ export default function StudentOnlineExamRunner({ student = null }) {
     setAnswers({});
     setIdx(0);
     setExam({ courseCode: cCode, studentId: sId, questions: qs });
-  };
+  }
 
   const q = exam && exam.questions ? exam.questions[idx] : null;
 
@@ -199,7 +204,7 @@ export default function StudentOnlineExamRunner({ student = null }) {
           <input
             value={verificationCode}
             onChange={(e) => setVerificationCode(e.target.value)}
-            placeholder="Verification Code"
+            placeholder="የፈተና ኮድ ያስገቡ (Verification Code)"
             style={{ padding: "8px", borderRadius: "6px", background: "#1e293b", color: "#fff", border: "1px solid #475569" }}
           />
           <button

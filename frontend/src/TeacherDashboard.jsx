@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { DISTRIBUTED_SYSTEMS_EXAM_BANK } from "./distributedSystemsExamBank";
 
 const SENT_STUDENTS_KEYS = [
   "ethio_uni_hub_sent_batch_students_v1",
@@ -30,6 +31,21 @@ function safeWriteJson(key, value) {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch {}
+}
+
+function buildInitialQuestionBank() {
+  const saved = safeReadJson(TEACHER_QUESTIONS_KEY, []);
+  if (Array.isArray(saved) && saved.length > 0) return saved;
+  const bankQuestions = DISTRIBUTED_SYSTEMS_EXAM_BANK && Array.isArray(DISTRIBUTED_SYSTEMS_EXAM_BANK.questions)
+    ? DISTRIBUTED_SYSTEMS_EXAM_BANK.questions
+    : [];
+  return bankQuestions.map((q, idx) => ({
+    id: q.id || (idx + 1),
+    type: q.type === "T/F" ? "True / False (T/F)" : (q.type || "True / False (T/F)"),
+    question: q.prompt || q.question || "",
+    options: Array.isArray(q.choices) ? q.choices : [],
+    answer: q.answer || "",
+  }));
 }
 
 function readDepartmentHeadSentStudents(teacherUser) {
@@ -99,7 +115,7 @@ export default function TeacherDashboard({ user, onLogout }) {
   const [selectedBatchFilter, setSelectedBatchFilter] = useState("ALL");
   const [gradeBatchCode, setGradeBatchCode] = useState("");
   const [selectedStudentId, setSelectedStudentId] = useState("");
-  const [courseCodeInput, setCourseCodeInput] = useState("");
+  const [courseCodeInput, setCourseCodeInput] = useState("ITEC3102");
   const [gradeCourseSlot, setGradeCourseSlot] = useState("");
 
   const [midScoreInput, setMidScoreInput] = useState("");
@@ -124,7 +140,7 @@ export default function TeacherDashboard({ user, onLogout }) {
   const [gradeCMin, setGradeCMin] = useState(50);
   const [gradeDMin, setGradeDMin] = useState(40);
 
-  const [examCourseCode, setExamCourseCode] = useState("");
+  const [examCourseCode, setExamCourseCode] = useState("ITEC3102");
   const [examVerificationCode, setExamVerificationCode] = useState("");
   const [examDurationMinutes, setExamDurationMinutes] = useState(60);
   const [questionType, setQuestionType] = useState("True / False (T/F)");
@@ -135,11 +151,7 @@ export default function TeacherDashboard({ user, onLogout }) {
   const [optionD, setOptionD] = useState("");
   const [correctAnswer, setCorrectAnswer] = useState("True");
 
-  const [examQuestions, setExamQuestions] = useState(() => {
-    const saved = safeReadJson(TEACHER_QUESTIONS_KEY, []);
-    return Array.isArray(saved) ? saved : [];
-  });
-
+  const [examQuestions, setExamQuestions] = useState(() => buildInitialQuestionBank());
   const [examBannerMsg, setExamBannerMsg] = useState("");
 
   const [savedExams, setSavedExams] = useState(() => {
@@ -249,7 +261,7 @@ export default function TeacherDashboard({ user, onLogout }) {
       return;
     }
     const numVal = Number(rawValue);
-    const courseVal = (gradeCourseSlot || courseCodeInput || selectedStudent.course || "Course").trim();
+    const courseVal = (gradeCourseSlot || courseCodeInput || selectedStudent.course || "ITEC3102").trim();
     const batchVal = (gradeBatchCode || selectedStudent.batch || "").trim();
 
     setGradeRows((prev) => {
@@ -313,7 +325,7 @@ export default function TeacherDashboard({ user, onLogout }) {
       c: gradeCMin,
       d: gradeDMin,
     });
-    const courseVal = (gradeCourseSlot || courseCodeInput || selectedStudent.course || "Course").trim();
+    const courseVal = (gradeCourseSlot || courseCodeInput || selectedStudent.course || "ITEC3102").trim();
     const batchVal = (gradeBatchCode || selectedStudent.batch || "").trim();
 
     setGradeRows((prev) => [
@@ -358,7 +370,7 @@ export default function TeacherDashboard({ user, onLogout }) {
   }
 
   function handleSaveAndSendExamToAllStudents() {
-    const cCode = (examCourseCode || courseCodeInput || "").trim().toUpperCase();
+    const cCode = (examCourseCode || courseCodeInput || "ITEC3102").trim().toUpperCase();
     const vCode = (examVerificationCode || "").trim().toUpperCase();
     const dur = Number(examDurationMinutes) || 60;
     const targetBatch = gradeBatchCode || selectedBatchFilter || "ALL";
@@ -366,14 +378,22 @@ export default function TeacherDashboard({ user, onLogout }) {
     const nowIso = new Date().toISOString();
     const expiresAtMs = Date.now() + dur * 60 * 1000;
 
+    const normalizedQs = questionsToSend.map((q, i) => ({
+      id: q.id || (i + 1),
+      type: q.type && q.type.includes("Choice") ? "Choice" : (q.type && q.type.includes("Blank") ? "Blankspace" : "T/F"),
+      prompt: q.question || q.prompt || "",
+      choices: Array.isArray(q.options) ? q.options : (Array.isArray(q.choices) ? q.choices : []),
+      answer: q.answer || "",
+    }));
+
     const newExam = {
       id: Date.now(),
       courseCode: cCode,
       batchCode: targetBatch,
       verificationCode: vCode,
       durationMinutes: dur,
-      questionCount: questionsToSend.length,
-      questions: questionsToSend,
+      questionCount: normalizedQs.length,
+      questions: normalizedQs,
       sentToAllStudents: true,
       createdAt: nowIso,
       expiresAt: expiresAtMs,
@@ -403,7 +423,7 @@ export default function TeacherDashboard({ user, onLogout }) {
     }
 
     const targetStudents = targetBatch === "ALL" ? studentList : studentList.filter((s) => s.batch === targetBatch);
-    setExamBannerMsg("ፈተና (" + cCode + " | Code: " + vCode + " | " + dur + " ደቂቃ | " + questionsToSend.length + " ጥያቄዎች) ለ " + targetStudents.length + " ተማሪዎች ተልኳል።");
+    setExamBannerMsg("ፈተና (" + cCode + " | Code: " + vCode + " | " + dur + " ደቂቃ | " + normalizedQs.length + " ጥያቄዎች) ለ " + targetStudents.length + " ተማሪዎች ተልኳል።");
   }
 
   function handleUploadMaterial() {
@@ -429,6 +449,8 @@ export default function TeacherDashboard({ user, onLogout }) {
     }
   }
 
+  const totalWeight = Number(midWeight || 0) + Number(assignmentWeight || 0) + Number(finalWeight || 0);
+
   return (
     <div style={{ maxWidth: "1180px", margin: "20px auto", padding: "16px", color: "#f8fafc" }}>
       <div style={{ padding: "18px 20px", borderRadius: "12px", background: "#0f172a", border: "1px solid #1e293b", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
@@ -442,7 +464,7 @@ export default function TeacherDashboard({ user, onLogout }) {
           <select
             value={activeTab}
             onChange={(e) => setActiveTab(e.target.value)}
-            style={{ padding: "9px 12px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #475569", minWidth: "280px" }}
+            style={{ padding: "9px 12px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #475569", minWidth: "260px" }}
           >
             <option value="batches">ከ Department Head የተላኩ ኮርሶች እና የተማሪ ዝርዝር</option>
             <option value="grades">Mid፣ Assignment እና Final ውጤት • አሳውቅ ለተማሪ</option>
@@ -540,7 +562,21 @@ export default function TeacherDashboard({ user, onLogout }) {
         <div style={{ marginTop: "16px", padding: "18px", borderRadius: "12px", background: "#0f172a", border: "1px solid #1e293b" }}>
           <h3 style={{ marginTop: 0 }}>Mid፣ Assignment እና Final ውጤት • አሳውቅ ለተማሪ</h3>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "10px", marginBottom: "10px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "10px", marginBottom: "12px" }}>
+            <select
+              value={(selectedStudent && selectedStudent.studentId) || ""}
+              onChange={(e) => setSelectedStudentId(e.target.value)}
+              style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}
+            >
+              <option value="">-- ተማሪ ይምረጡ --</option>
+              {studentsInSelectedGradeBatch.map((st, idx) => (
+                <option key={(st.studentId || "") + "-" + idx} value={st.studentId}>
+                  {st.studentId} — {st.fullName}
+                </option>
+              ))}
+            </select>
+            <input type="text" value={(selectedStudent && selectedStudent.studentId) || ""} readOnly placeholder="Student ID" style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
+            <input type="text" value={courseCodeInput} onChange={(e) => setCourseCodeInput(e.target.value)} placeholder="Course Code" style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
             <select
               value={gradeBatchCode}
               onChange={(e) => handleBatchSelectForGrading(e.target.value)}
@@ -551,70 +587,79 @@ export default function TeacherDashboard({ user, onLogout }) {
                 <option key={b} value={b}>{b}</option>
               ))}
             </select>
-            <select
-              value={(selectedStudent && selectedStudent.studentId) || ""}
-              onChange={(e) => setSelectedStudentId(e.target.value)}
-              style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}
-            >
-              <option value="">-- ተማሪ (ID & Name) ይምረጡ --</option>
-              {studentsInSelectedGradeBatch.map((st, idx) => (
-                <option key={(st.studentId || "") + "-" + idx} value={st.studentId}>
-                  {st.studentId} — {st.fullName}
-                </option>
-              ))}
-            </select>
-            <input type="text" value={(selectedStudent && selectedStudent.studentId) || ""} readOnly placeholder="Student ID" style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
-            <input type="text" value={(selectedStudent && selectedStudent.fullName) || ""} readOnly placeholder="Student Full Name" style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
-            <input type="text" value={courseCodeInput} onChange={(e) => setCourseCodeInput(e.target.value)} placeholder="Course Code" style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
-            <input type="text" value={gradeCourseSlot} onChange={(e) => setGradeCourseSlot(e.target.value)} placeholder="Exam / Course Slot" style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))", gap: "10px", marginBottom: "12px" }}>
-            <div style={{ display: "flex", gap: "6px" }}>
-              <input type="number" placeholder="Mid ውጤት" value={midScoreInput} onChange={(e) => setMidScoreInput(e.target.value)} style={{ flex: 1, padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
-              <button type="button" onClick={() => upsertComponentScore("mid", midScoreInput, "Mid ውጤት")} style={{ padding: "9px 10px", borderRadius: "8px", background: "#0284c7", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700", whiteSpace: "nowrap" }}>Mid ጫን</button>
+          <div style={{ padding: "12px 14px", borderRadius: "8px", background: "#1e293b", marginBottom: "14px", fontSize: "0.88rem" }}>
+            <div style={{ fontWeight: "700", marginBottom: "6px" }}>የተፈተኑ ተማሪዎች ID እና Score (ከፈተና Submit በኋላ በራሱ ወደ መምህሩ የሚመጣ)</div>
+            {teacherAutoExamScores.length > 0 ? (
+              <div style={{ color: "#93c5fd" }}>
+                {teacherAutoExamScores.map((s) => ((s.studentId || "") + " | " + (s.courseCode || "") + " | Score: " + (s.scoreText || ((s.score ?? 0) + " / " + (s.total ?? 30))))).join(" • ")}
+              </div>
+            ) : (
+              <div style={{ opacity: 0.8 }}>እስካሁን ፈተና Submit ያደረገ ተማሪ የለም። (ለምሳሌ: INU1600702 | ITEC3102 | Score: 6 / 30)</div>
+            )}
+          </div>
+
+          <div style={{ padding: "14px", borderRadius: "8px", background: "#1e293b", marginBottom: "14px" }}>
+            <div style={{ fontWeight: "700", marginBottom: "10px", fontSize: "0.92rem" }}>የውጤት ክብደት (Weights) እና የGrade ገደብ (Boundaries) ማስተካከያ</div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: "10px", marginBottom: "10px" }}>
+              <div>
+                <div style={{ fontSize: "0.78rem", color: "#cbd5e1", marginBottom: "4px" }}>Mid Weight (%)</div>
+                <input type="number" value={midWeight} onChange={(e) => setMidWeight(Number(e.target.value) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
+              </div>
+              <div>
+                <div style={{ fontSize: "0.78rem", color: "#cbd5e1", marginBottom: "4px" }}>Assignment Weight (%)</div>
+                <input type="number" value={assignmentWeight} onChange={(e) => setAssignmentWeight(Number(e.target.value) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
+              </div>
+              <div>
+                <div style={{ fontSize: "0.78rem", color: "#cbd5e1", marginBottom: "4px" }}>Final Weight (%)</div>
+                <input type="number" value={finalWeight} onChange={(e) => setFinalWeight(Number(e.target.value) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
+              </div>
+              <div>
+                <div style={{ fontSize: "0.78rem", color: "#cbd5e1", marginBottom: "4px" }}>A+ Min</div>
+                <input type="number" value={gradeAPlusMin} onChange={(e) => setGradeAPlusMin(Number(e.target.value) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
+              </div>
+              <div>
+                <div style={{ fontSize: "0.78rem", color: "#cbd5e1", marginBottom: "4px" }}>A Min</div>
+                <input type="number" value={gradeAMin} onChange={(e) => setGradeAMin(Number(e.target.value) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
+              </div>
+              <div>
+                <div style={{ fontSize: "0.78rem", color: "#cbd5e1", marginBottom: "4px" }}>B+ Min</div>
+                <input type="number" value={gradeBPlusMin} onChange={(e) => setGradeBPlusMin(Number(e.target.value) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
+              </div>
+              <div>
+                <div style={{ fontSize: "0.78rem", color: "#cbd5e1", marginBottom: "4px" }}>B Min</div>
+                <input type="number" value={gradeBMin} onChange={(e) => setGradeBMin(Number(e.target.value) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
+              </div>
+              <div>
+                <div style={{ fontSize: "0.78rem", color: "#cbd5e1", marginBottom: "4px" }}>C Min</div>
+                <input type="number" value={gradeCMin} onChange={(e) => setGradeCMin(Number(e.target.value) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
+              </div>
+              <div>
+                <div style={{ fontSize: "0.78rem", color: "#cbd5e1", marginBottom: "4px" }}>D Min</div>
+                <input type="number" value={gradeDMin} onChange={(e) => setGradeDMin(Number(e.target.value) || 0)} style={{ width: "100%", padding: "7px 8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
+              </div>
             </div>
-            <div style={{ display: "flex", gap: "6px" }}>
-              <input type="number" placeholder="Assignment ውጤት" value={assignmentScoreInput} onChange={(e) => setAssignmentScoreInput(e.target.value)} style={{ flex: 1, padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
-              <button type="button" onClick={() => upsertComponentScore("assignment", assignmentScoreInput, "Assignment ውጤት")} style={{ padding: "9px 10px", borderRadius: "8px", background: "#0284c7", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700", whiteSpace: "nowrap" }}>Assign ጫን</button>
-            </div>
-            <div style={{ display: "flex", gap: "6px" }}>
-              <input type="number" placeholder="Final ውጤት" value={finalScoreInput} onChange={(e) => setFinalScoreInput(e.target.value)} style={{ flex: 1, padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
-              <button type="button" onClick={() => upsertComponentScore("final", finalScoreInput, "Final ውጤት")} style={{ padding: "9px 10px", borderRadius: "8px", background: "#0284c7", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700", whiteSpace: "nowrap" }}>Final ጫን</button>
-            </div>
-            <div style={{ display: "flex", gap: "6px" }}>
-              <input type="number" placeholder="የፈተና ውጤት" value={examScoreInput} onChange={(e) => setExamScoreInput(e.target.value)} style={{ flex: 1, padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
-              <button type="button" onClick={() => upsertComponentScore("examScore", examScoreInput, "የፈተና ውጤት")} style={{ padding: "9px 10px", borderRadius: "8px", background: "#7c3aed", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700", whiteSpace: "nowrap" }}>ፈተና ጫን</button>
+            <div style={{ fontSize: "0.82rem", color: "#cbd5e1" }}>
+              ጠቅላላ ክብደት: {totalWeight}% (Mid: {midWeight}% • Assignment: {assignmentWeight}% • Final: {finalWeight}%)
             </div>
           </div>
 
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center", marginBottom: "14px" }}>
-            <button type="button" onClick={handleAnnounceAllAndGrade} style={{ padding: "9px 18px", borderRadius: "8px", background: "#16a34a", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700" }}>
-              ውጤት አሳውቅ ለተማሪ
-            </button>
-            <button type="button" onClick={() => upsertComponentScore("mid", midScoreInput, "Mid ውጤት")} style={{ padding: "9px 14px", borderRadius: "8px", background: "#0284c7", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700" }}>
-              Mid ብቻ አሳውቅ
-            </button>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "10px", marginBottom: "12px" }}>
+            <input type="number" placeholder="Mid ውጤት" value={midScoreInput} onChange={(e) => setMidScoreInput(e.target.value)} style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
+            <input type="number" placeholder="Assignment ውጤት" value={assignmentScoreInput} onChange={(e) => setAssignmentScoreInput(e.target.value)} style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
+            <input type="number" placeholder="Final ውጤት" value={finalScoreInput} onChange={(e) => setFinalScoreInput(e.target.value)} style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
+            <input type="number" placeholder="የፈተና ውጤት" value={examScoreInput} onChange={(e) => setExamScoreInput(e.target.value)} style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
+            <input type="text" placeholder="Exam / Course Slot" value={gradeCourseSlot} onChange={(e) => setGradeCourseSlot(e.target.value)} style={{ padding: "9px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
           </div>
 
-          <div style={{ padding: "10px 12px", borderRadius: "8px", background: "#1e293b", marginBottom: "14px", fontSize: "0.85rem", display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}>
-            <strong>Weights & Grade Boundaries:</strong>
-            <span>Mid: <input type="number" value={midWeight} onChange={(e) => setMidWeight(Number(e.target.value) || 0)} style={{ width: "52px", padding: "2px 4px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} />%</span>
-            <span>Assign: <input type="number" value={assignmentWeight} onChange={(e) => setAssignmentWeight(Number(e.target.value) || 0)} style={{ width: "52px", padding: "2px 4px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} />%</span>
-            <span>Final: <input type="number" value={finalWeight} onChange={(e) => setFinalWeight(Number(e.target.value) || 0)} style={{ width: "52px", padding: "2px 4px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} />%</span>
-            <span>A+: <input type="number" value={gradeAPlusMin} onChange={(e) => setGradeAPlusMin(Number(e.target.value) || 0)} style={{ width: "52px", padding: "2px 4px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} /></span>
-            <span>A: <input type="number" value={gradeAMin} onChange={(e) => setGradeAMin(Number(e.target.value) || 0)} style={{ width: "52px", padding: "2px 4px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} /></span>
-            <span>B+: <input type="number" value={gradeBPlusMin} onChange={(e) => setGradeBPlusMin(Number(e.target.value) || 0)} style={{ width: "52px", padding: "2px 4px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} /></span>
-            <span>B: <input type="number" value={gradeBMin} onChange={(e) => setGradeBMin(Number(e.target.value) || 0)} style={{ width: "52px", padding: "2px 4px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} /></span>
-            <span>C: <input type="number" value={gradeCMin} onChange={(e) => setGradeCMin(Number(e.target.value) || 0)} style={{ width: "52px", padding: "2px 4px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} /></span>
-            <span>D: <input type="number" value={gradeDMin} onChange={(e) => setGradeDMin(Number(e.target.value) || 0)} style={{ width: "52px", padding: "2px 4px", background: "#0f172a", color: "#fff", border: "1px solid #475569", borderRadius: "4px" }} /></span>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", marginBottom: "14px" }}>
+            <button type="button" onClick={() => upsertComponentScore("mid", midScoreInput, "Mid ውጤት")} style={{ padding: "9px 14px", borderRadius: "8px", background: "#0284c7", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700" }}>Mid ጫን</button>
+            <button type="button" onClick={() => upsertComponentScore("assignment", assignmentScoreInput, "Assignment ውጤት")} style={{ padding: "9px 14px", borderRadius: "8px", background: "#0284c7", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700" }}>Assign ጫን</button>
+            <button type="button" onClick={() => upsertComponentScore("final", finalScoreInput, "Final ውጤት")} style={{ padding: "9px 14px", borderRadius: "8px", background: "#0284c7", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700" }}>Final ጫን</button>
+            <button type="button" onClick={() => upsertComponentScore("examScore", examScoreInput, "የፈተና ውጤት")} style={{ padding: "9px 14px", borderRadius: "8px", background: "#7c3aed", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700" }}>ፈተና ጫን</button>
+            <button type="button" onClick={handleAnnounceAllAndGrade} style={{ padding: "9px 18px", borderRadius: "8px", background: "#16a34a", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700" }}>ውጤት አሳውቅ ለተማሪ</button>
           </div>
-
-          {teacherAutoExamScores.length > 0 && (
-            <div style={{ marginBottom: "12px", fontSize: "0.85rem", color: "#93c5fd" }}>
-              የተፈተኑ ተማሪዎች ውጤት: {teacherAutoExamScores.map((s) => ((s.studentName || "") + " (" + (s.studentId || "") + "): " + (s.scoreText || ((s.score ?? 0) + "/" + (s.total ?? 0))))).join(" • ")}
-            </div>
-          )}
 
           {gradeStatusMsg && (
             <div style={{ marginBottom: "12px", padding: "8px 12px", borderRadius: "8px", background: "rgba(22,163,74,0.2)", color: "#bbf7d0", fontSize: "0.88rem" }}>
@@ -622,40 +667,42 @@ export default function TeacherDashboard({ user, onLogout }) {
             </div>
           )}
 
-          <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.9rem" }}>
-              <thead>
-                <tr style={{ textAlign: "left", borderBottom: "1px solid #334155", color: "#cbd5e1" }}>
-                  <th style={{ padding: "10px 8px" }}>Student ID</th>
-                  <th style={{ padding: "10px 8px" }}>Full Name</th>
-                  <th style={{ padding: "10px 8px" }}>Batch</th>
-                  <th style={{ padding: "10px 8px" }}>Course</th>
-                  <th style={{ padding: "10px 8px" }}>Mid</th>
-                  <th style={{ padding: "10px 8px" }}>Assignment</th>
-                  <th style={{ padding: "10px 8px" }}>Final</th>
-                  <th style={{ padding: "10px 8px" }}>Exam</th>
-                  <th style={{ padding: "10px 8px" }}>Total</th>
-                  <th style={{ padding: "10px 8px" }}>Grade</th>
-                </tr>
-              </thead>
-              <tbody>
-                {gradeRows.map((row, idx) => (
-                  <tr key={(row.studentId || "") + "-" + idx} style={{ borderBottom: "1px solid #1e293b" }}>
-                    <td style={{ padding: "10px 8px" }}>{row.studentId}</td>
-                    <td style={{ padding: "10px 8px" }}>{row.fullName}</td>
-                    <td style={{ padding: "10px 8px" }}>{row.batch || ""}</td>
-                    <td style={{ padding: "10px 8px" }}>{row.course}</td>
-                    <td style={{ padding: "10px 8px" }}>{row.mid}</td>
-                    <td style={{ padding: "10px 8px" }}>{row.assignment}</td>
-                    <td style={{ padding: "10px 8px" }}>{row.final}</td>
-                    <td style={{ padding: "10px 8px" }}>{row.examScore !== "" && row.examScore !== undefined ? row.examScore : "-"}</td>
-                    <td style={{ padding: "10px 8px", fontWeight: "700" }}>{row.total}</td>
-                    <td style={{ padding: "10px 8px", fontWeight: "700" }}>{row.grade || "-"}</td>
+          {gradeRows.length > 0 && (
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.9rem" }}>
+                <thead>
+                  <tr style={{ textAlign: "left", borderBottom: "1px solid #334155", color: "#cbd5e1" }}>
+                    <th style={{ padding: "10px 8px" }}>Student ID</th>
+                    <th style={{ padding: "10px 8px" }}>Full Name</th>
+                    <th style={{ padding: "10px 8px" }}>Batch</th>
+                    <th style={{ padding: "10px 8px" }}>Course</th>
+                    <th style={{ padding: "10px 8px" }}>Mid</th>
+                    <th style={{ padding: "10px 8px" }}>Assignment</th>
+                    <th style={{ padding: "10px 8px" }}>Final</th>
+                    <th style={{ padding: "10px 8px" }}>Exam</th>
+                    <th style={{ padding: "10px 8px" }}>Total</th>
+                    <th style={{ padding: "10px 8px" }}>Grade</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {gradeRows.map((row, idx) => (
+                    <tr key={(row.studentId || "") + "-" + idx} style={{ borderBottom: "1px solid #1e293b" }}>
+                      <td style={{ padding: "10px 8px" }}>{row.studentId}</td>
+                      <td style={{ padding: "10px 8px" }}>{row.fullName}</td>
+                      <td style={{ padding: "10px 8px" }}>{row.batch || ""}</td>
+                      <td style={{ padding: "10px 8px" }}>{row.course}</td>
+                      <td style={{ padding: "10px 8px" }}>{row.mid}</td>
+                      <td style={{ padding: "10px 8px" }}>{row.assignment}</td>
+                      <td style={{ padding: "10px 8px" }}>{row.final}</td>
+                      <td style={{ padding: "10px 8px" }}>{row.examScore !== "" && row.examScore !== undefined ? row.examScore : "-"}</td>
+                      <td style={{ padding: "10px 8px", fontWeight: "700" }}>{row.total}</td>
+                      <td style={{ padding: "10px 8px", fontWeight: "700" }}>{row.grade || "-"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 
@@ -730,10 +777,10 @@ export default function TeacherDashboard({ user, onLogout }) {
 
             {examQuestions.length > 0 && (
               <div style={{ marginBottom: "12px", fontSize: "0.88rem" }}>
-                <div style={{ fontWeight: "700", marginBottom: "4px" }}>የተጨመሩ ጥያቄዎች ({examQuestions.length}):</div>
+                <div style={{ fontWeight: "700", marginBottom: "4px" }}>የቀደሙ እና የተጨመሩ ጥያቄዎች ({examQuestions.length}):</div>
                 <ol style={{ margin: 0, paddingLeft: "20px" }}>
-                  {examQuestions.map((q) => (
-                    <li key={q.id} style={{ marginBottom: "3px" }}>
+                  {examQuestions.map((q, idx) => (
+                    <li key={(q.id || idx) + "-" + idx} style={{ marginBottom: "3px" }}>
                       [{q.type}] {q.question} {q.answer ? ("— Ans: " + q.answer) : ""}
                     </li>
                   ))}
