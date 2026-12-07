@@ -1,3 +1,4 @@
+import { DISTRIBUTED_SYSTEMS_EXAM_BANK, gradeExamSubmission } from "./distributedSystemsExamBank";
 import React, { useEffect, useMemo, useState } from "react";
 
 const IT_ROSTER = [
@@ -253,9 +254,9 @@ export default function TeacherDashboard({
   const [uploadedMaterials, setUploadedMaterials] = useState([]);
 
   // Exam builder state (T/F, Choice, Blankspace + Course Code + Verification + ሰዓት)
-  const [examCourseCode, setExamCourseCode] = useState("");
-  const [examVerificationCode, setExamVerificationCode] = useState("");
-  const [examDurationMinutes, setExamDurationMinutes] = useState("60");
+  const [examCourseCode, setExamCourseCode] = useState(DISTRIBUTED_SYSTEMS_EXAM_BANK.defaultCourseCode);
+  const [examVerificationCode, setExamVerificationCode] = useState(DISTRIBUTED_SYSTEMS_EXAM_BANK.defaultVerificationCode);
+  const [examDurationMinutes, setExamDurationMinutes] = useState(String(DISTRIBUTED_SYSTEMS_EXAM_BANK.defaultDurationMinutes));
   const [questionType, setQuestionType] = useState("T/F");
   const [questionPrompt, setQuestionPrompt] = useState("");
   const [choiceA, setChoiceA] = useState("");
@@ -263,7 +264,11 @@ export default function TeacherDashboard({
   const [choiceC, setChoiceC] = useState("");
   const [choiceD, setChoiceD] = useState("");
   const [correctAnswer, setCorrectAnswer] = useState("True");
-  const [examQuestions, setExamQuestions] = useState([]);
+  const [examQuestions, setExamQuestions] = useState(DISTRIBUTED_SYSTEMS_EXAM_BANK.questions);
+  const [answersReleasedToStudents, setAnswersReleasedToStudents] = useState(false);
+  const [studentSubmissions, setStudentSubmissions] = useState([]);
+  const [simStudentId, setSimStudentId] = useState("INU1600702");
+  const [simAnswers, setSimAnswers] = useState({});
   const [savedExams, setSavedExams] = useState([]);
 
   const baseUrl = useMemo(() => {
@@ -784,6 +789,68 @@ export default function TeacherDashboard({
                     [{q.type}] {q.prompt} — <em>Answer: {q.answer}</em>
                   </li>
                 ))}
+          <div style={{ marginTop: "16px", padding: "12px", borderRadius: "8px", border: "1px solid #334155", background: "rgba(30,41,59,0.5)" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "10px" }}>
+              <div>
+                <strong>የተካተተ የDistributed Systems የ30 ጥያቄ ባንክ (መልስ ለመምህሩ ብቻ ይታያል)</strong>
+                <div style={{ fontSize: "0.85rem", opacity: 0.85 }}>
+                  ተማሪዎች ፈተና ሲወስዱ መልስ አይታያቸውም፤ ውጤት ለመምህሩ ይመዘገባል፤ መምህሩ ሲለቅ ብቻ በ Student ID & Course Code ያያሉ።
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setAnswersReleasedToStudents((prev) => !prev);
+                  setStatusBanner(!answersReleasedToStudents ? "መልሶች እና ውጤቶች ለተማሪዎች ተለቀዋል (በ Student ID እና Course Code ማየት ይችላሉ)።" : "የተማሪዎች መልስ እይታ ተዘግቷል (ለመምህሩ ብቻ ይታያል)።");
+                }}
+                style={{ padding: "8px 14px", borderRadius: "8px", background: answersReleasedToStudents ? "#dc2626" : "#16a34a", color: "#fff", border: "none", cursor: "pointer", fontWeight: "600" }}
+              >
+                {answersReleasedToStudents ? "መልስ ለተማሪ መልቀቅ አቁም" : "መልስ እና ውጤት ለተማሪ ልቀቅ"}
+              </button>
+            </div>
+
+            <div style={{ marginTop: "12px", display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
+              <input
+                type="text"
+                value={simStudentId}
+                onChange={(e) => setSimStudentId(e.target.value)}
+                placeholder="Student ID (e.g. INU1600702)"
+                style={{ padding: "7px 10px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const graded = gradeExamSubmission(examQuestions, simAnswers);
+                  const rec = {
+                    id: Date.now(),
+                    studentId: simStudentId.trim() || "INU1600702",
+                    courseCode: (examCourseCode || "ITec3102").trim().toUpperCase(),
+                    scoreText: `${graded.correctCount} / ${graded.totalQuestions} (${graded.percentage}%)`,
+                    details: graded.details,
+                  };
+                  setStudentSubmissions((prev) => [rec, ...prev]);
+                  setStatusBanner(`የተማሪ ${rec.studentId} ውጤት (${rec.scoreText}) ለመምህሩ ተመዝግቧል።`);
+                }}
+                style={{ padding: "7px 12px", borderRadius: "6px", background: "#2563eb", color: "#fff", border: "none", cursor: "pointer" }}
+              >
+                የተማሪ ሙከራ አስገባ & ውጤት ለመምህር አሳውቅ
+              </button>
+            </div>
+
+            {studentSubmissions.length > 0 && (
+              <div style={{ marginTop: "10px" }}>
+                <strong>ለመምህሩ የተመዘገቡ የተማሪ ውጤቶች:</strong>
+                <ul style={{ marginTop: "6px" }}>
+                  {studentSubmissions.map((sub) => (
+                    <li key={sub.id}>
+                      <strong>{sub.studentId}</strong> ({sub.courseCode}) — ውጤት: <strong>{sub.scoreText}</strong> | መልስ እይታ: {answersReleasedToStudents ? "ተለቋል" : "ለመምህሩ ብቻ"}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+
               </ol>
             </div>
           )}
