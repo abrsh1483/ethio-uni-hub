@@ -96,22 +96,22 @@ function getStoredToken() {
 
 
 const HEAD123_SEED_TEACHERS = [
-  { staff_code: "T_AGERIE", full_name: "Agerie B.", department: "Information Technology", role: "teacher", owner_head_code: "head123" },
-  { staff_code: "T_NIGUSU", full_name: "Nigusu Y.", department: "Information Technology", role: "teacher", owner_head_code: "head123" },
-  { staff_code: "T_BITEW", full_name: "Bitew M.", department: "Information Technology", role: "teacher", owner_head_code: "head123" },
-  { staff_code: "T_ANTENEH", full_name: "Anteneh B.", department: "Information Technology", role: "teacher", owner_head_code: "head123" },
-  { staff_code: "T_SIMACHEW", full_name: "Simachew M.", department: "Information Technology", role: "teacher", owner_head_code: "head123" },
-  { staff_code: "T_YIRGA", full_name: "Dr. Yirga", department: "Information Technology", role: "teacher", owner_head_code: "head123" },
+  
+  
+  
+  
+  
+  
 ];
 
 const HEAD123_SEED_COURSES = [
-  { code: "ITec3102", course_code: "ITec3102", title: "Introduction to distributed system", course_name: "Introduction to distributed system", credits: 3, year_of_study: 3, semester: 2, department: "Information Technology", assigned_teacher_code: "T_AGERIE", assigned_teacher_name: "Agerie B.", owner_head_code: "head123" },
-  { code: "ITec3058", course_code: "ITec3058", title: "Advanced programing", course_name: "Advanced programing", credits: 3, year_of_study: 3, semester: 2, department: "Information Technology", assigned_teacher_code: "T_NIGUSU", assigned_teacher_name: "Nigusu Y.", owner_head_code: "head123" },
-  { code: "ITec3082", course_code: "ITec3082", title: "Information Storage and retrieval", course_name: "Information Storage and retrieval", credits: 3, year_of_study: 3, semester: 2, department: "Information Technology", assigned_teacher_code: "T_NIGUSU", assigned_teacher_name: "Nigusu Y.", owner_head_code: "head123" },
-  { code: "ITec3062", course_code: "ITec3062", title: "IT project managmnt", course_name: "IT project managmnt", credits: 3, year_of_study: 3, semester: 2, department: "Information Technology", assigned_teacher_code: "T_BITEW", assigned_teacher_name: "Bitew M.", owner_head_code: "head123" },
-  { code: "ITec3056", course_code: "ITec3056", title: "Mobile application and development", course_name: "Mobile application and development", credits: 3, year_of_study: 3, semester: 2, department: "Information Technology", assigned_teacher_code: "T_ANTENEH", assigned_teacher_name: "Anteneh B.", owner_head_code: "head123" },
-  { code: "ITec3054", course_code: "ITec3054", title: "Event Driven programing", course_name: "Event Driven programing", credits: 3, year_of_study: 3, semester: 2, department: "Information Technology", assigned_teacher_code: "T_SIMACHEW", assigned_teacher_name: "Simachew M.", owner_head_code: "head123" },
-  { code: "ITec4131", course_code: "ITec4131", title: "Seminar on Current Trends in IT", course_name: "Seminar on Current Trends in IT", credits: 2, year_of_study: 3, semester: 2, department: "Information Technology", assigned_teacher_code: "T_YIRGA", assigned_teacher_name: "Dr. Yirga", owner_head_code: "head123" },
+  
+  
+  
+  
+  
+  
+  
 ];
 
 export default function HeadDashboard({

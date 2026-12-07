@@ -31,7 +31,7 @@ export const DISTRIBUTED_SYSTEMS_EXAM_BANK = {
 
     // Part III: Fill in the Blank (10 Questions)
     { id: "FB-1", part: "Part III: Fill in the Blank", type: "Blankspace", prompt: "Separating an entity's name from its address makes the name ____________.", choices: [], answer: "location independent", acceptedAnswers: ["location independent", "location-independent"] },
-    { id: "FB-2", part: "Part III: Fill in the Blank", type: "Blankspace", prompt: "In Cristian's algorithm, round trip time (RTT) is computed as (T1 - T0), and the estimated message propagation time is ____________.", choices: [], answer: "(T1 - T0)/2", acceptedAnswers: ["(T1 - T0)/2", "(t1 - t0)/2", "(T1-T0)/2", "(t1-t0)/2"] },
+    
     { id: "FB-3", part: "Part III: Fill in the Blank", type: "Blankspace", prompt: "The time difference between two computers is known as ____________, while clock drift over time is called ____________.", choices: [], answer: "drift; clock skew", acceptedAnswers: ["drift; clock skew", "clock skew and drift", "skew; drift"] },
     { id: "FB-4", part: "Part III: Fill in the Blank", type: "Blankspace", prompt: "In DNS, a non-overlapping part of the name space implemented by a separate name server is called a ____________.", choices: [], answer: "zone", acceptedAnswers: ["zone"] },
     { id: "FB-5", part: "Part III: Fill in the Blank", type: "Blankspace", prompt: "In LDAP, the collection of all directory entries in a directory service is called the ____________.", choices: [], answer: "Directory Information Base", acceptedAnswers: ["directory information base", "dib"] },
