@@ -401,7 +401,7 @@ const [moreMenuOpen, setMoreMenuOpen] = useState(false);
               {exams.length === 0 ? (
                 <p style={mutedStyle}>
                   {isAm
-                    ? "<StudentOnlineExamRunner student={typeof student !== "undefined" ? student : null} />"
+                    ? <StudentOnlineExamRunner student={typeof student !== 'undefined' ? student : null} />
                     : "No online exams available right now."}
                 </p>
               ) : (
