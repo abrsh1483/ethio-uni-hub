@@ -1889,6 +1889,9 @@ app.get("/api/assessments/lookup", async (req, res) => {
 });
 
 app.listen(PORT, "0.0.0.0", () => {
+    pool.query("SELECT 1")
+      .then(() => console.log("[db-startup-check] MySQL connected successfully"))
+      .catch((e) => console.error("[db-startup-check] MySQL failed:", e && (e.code || e.message) ? (e.code ? e.code + ": " + e.message : e.message) : e));
     console.log(`Server listening on port ${PORT}`);
     if (process.env.TELEGRAM_BOT_TOKEN && typeof startTelegramBot === "function") {
       startTelegramBot({ pool, defaultPassword: DEFAULT_STUDENT_PASSWORD, jwtSecret: JWT_SECRET });
