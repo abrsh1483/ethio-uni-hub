@@ -1,10 +1,45 @@
 import React, { useEffect, useRef, useState } from "react";
 import { DISTRIBUTED_SYSTEMS_EXAM_BANK, gradeExamSubmission } from "./distributedSystemsExamBank";
 
+const EXAMS_KEY = "ethio_uni_hub_published_exams_v1";
+const SUBS_KEY = "ethio_uni_hub_exam_submissions_v1";
+
+function hasSubmittedBefore(studentId, courseCode) {
+  const sid = String(studentId || "").trim().toUpperCase();
+  const cid = String(courseCode || "").trim().toUpperCase();
+  if (!sid || !cid) return false;
+  try {
+    const list = JSON.parse(localStorage.getItem(SUBS_KEY) || "[]");
+    return (Array.isArray(list) ? list : []).some(
+      (item) =>
+        String(item.studentId || item.student_id || "").trim().toUpperCase() === sid &&
+        String(item.courseCode || item.course_code || "").trim().toUpperCase() === cid
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isVerificationExpired(examObj) {
+  if (!examObj) return false;
+  const now = Date.now();
+  if (examObj.expiresAt && now > Number(examObj.expiresAt)) return true;
+  if (examObj.createdAt && examObj.durationMinutes) {
+    const createdMs = Date.parse(examObj.createdAt);
+    const durMs = Number(examObj.durationMinutes) * 60 * 1000;
+    if (!Number.isNaN(createdMs) && durMs > 0 && now > createdMs + durMs) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export default function StudentOnlineExamRunner({ student = null }) {
-  const [courseCode, setCourseCode] = useState("ITEC3102");
-  const [studentId, setStudentId] = useState(student?.institution_student_id || "INU1600702");
-  const [verificationCode, setVerificationCode] = useState("DS2026");
+  // Empty inputs so only the student types Course Code, Student ID, and Verification Code
+  const [courseCode, setCourseCode] = useState("");
+  const [studentId, setStudentId] = useState("");
+  const [verificationCode, setVerificationCode] = useState("");
+
   const [exam, setExam] = useState(null);
   const [idx, setIdx] = useState(0);
   const [answers, setAnswers] = useState({});
@@ -22,23 +57,29 @@ export default function StudentOnlineExamRunner({ student = null }) {
   const finishExam = (auto = false) => {
     if (!examRef.current || doneRef.current) return;
     doneRef.current = true;
-    const g = gradeExamSubmission(examRef.current.questions || [], ansRef.current || {});
+    const active = examRef.current;
+    const g = gradeExamSubmission(active.questions || [], ansRef.current || {});
     const rec = {
       id: Date.now(),
-      studentId: String(studentId || "INU1600702").toUpperCase(),
-      studentName: student?.full_name || "ABRHAM MINALE BELETE",
-      courseCode: String(courseCode || "ITEC3102").toUpperCase(),
+      studentId: String(active.studentId || "").trim().toUpperCase(),
+      studentName: student?.full_name || "Student",
+      courseCode: String(active.courseCode || "").trim().toUpperCase(),
       scoreText: g.correctCount + " / " + g.totalQuestions,
       autoSubmitted: auto,
       details: g.details,
+      submittedAt: new Date().toISOString(),
     };
     try {
-      const prev = JSON.parse(localStorage.getItem("ethio_uni_hub_exam_submissions_v1") || "[]");
-      localStorage.setItem("ethio_uni_hub_exam_submissions_v1", JSON.stringify([rec, ...prev]));
+      const prev = JSON.parse(localStorage.getItem(SUBS_KEY) || "[]");
+      localStorage.setItem(SUBS_KEY, JSON.stringify([rec, ...(Array.isArray(prev) ? prev : [])]));
     } catch {}
     setExam(null);
     setSubmitted(true);
-    setNotice(auto ? "ከገጹ 3 ጊዜ ስለወጡ ፈተናው በራሱ Submit ተደርጓል፤ ውጤቱ ለመምህሩ ተልኳል።" : "ፈተናው ተጠናቆ ውጤቱ ለመምህሩ ተልኳል።");
+    setNotice(
+      auto
+        ? "ከገጹ 3 ጊዜ ስለወጡ ፈተናው በራሱ Submit ተደርጓል፤ በዚህ ID እና Course Code ድጋሚ መፈተን አይቻልም።"
+        : "ፈተናው በስኬት Submit ተደርጓል፤ በተመሳሳይ ID እና Course Code ድጋሚ መፈተን አይቻልም።"
+    );
   };
 
   useEffect(() => {
@@ -53,7 +94,9 @@ export default function StudentOnlineExamRunner({ student = null }) {
         setNotice("ማስጠንቀቂያ " + warnRef.current + " ከ 3: ከገጽ መውጣት በ3ኛው ጊዜ ፈተናውን በራሱ Submit ያደርጋል።");
       }
     };
-    const onVis = () => { if (document.hidden) onLeave(); };
+    const onVis = () => {
+      if (document.hidden) onLeave();
+    };
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("blur", onLeave);
     return () => {
@@ -64,16 +107,48 @@ export default function StudentOnlineExamRunner({ student = null }) {
 
   const startExam = (e) => {
     e.preventDefault();
-    if (!courseCode.trim() || !studentId.trim() || !verificationCode.trim()) {
+    const cCode = String(courseCode || "").trim().toUpperCase();
+    const sId = String(studentId || "").trim().toUpperCase();
+    const vCode = String(verificationCode || "").trim();
+
+    if (!cCode || !sId || !vCode) {
       setNotice("እባክዎ Course Code፣ Student ID እና Verification Code ያስገቡ።");
       return;
     }
+
+    if (hasSubmittedBefore(sId, cCode)) {
+      setNotice("በዚህ Student ID (" + sId + ") እና Course Code (" + cCode + ") ቀድሞ ፈተና ስለተሰጠ ድጋሚ መፈተን አይቻልም።");
+      return;
+    }
+
     let list = [];
-    try { list = JSON.parse(localStorage.getItem("ethio_uni_hub_published_exams_v1") || "[]"); } catch {}
-    const found = (list || []).find((x) => String(x.verificationCode || "").toLowerCase() === verificationCode.trim().toLowerCase());
-    const qs = (found && Array.isArray(found.questions) && found.questions.length > 0)
-      ? found.questions
-      : DISTRIBUTED_SYSTEMS_EXAM_BANK.questions;
+    try {
+      list = JSON.parse(localStorage.getItem(EXAMS_KEY) || "[]");
+    } catch {}
+
+    const matched = (Array.isArray(list) ? list : []).find(
+      (x) =>
+        String(x.verificationCode || "").trim().toLowerCase() === vCode.toLowerCase() &&
+        String(x.courseCode || "ITEC3102").trim().toUpperCase() === cCode
+    );
+
+    if (matched && isVerificationExpired(matched)) {
+      setNotice("የዚህ Verification Code ጊዜ አልፏል፤ መምህሩ ያስቀመጡት ጊዜ ተጠናቋል።");
+      return;
+    }
+
+    const qs =
+      matched && Array.isArray(matched.questions) && matched.questions.length > 0
+        ? matched.questions
+        : vCode.toUpperCase() === "DS2026" && cCode === "ITEC3102"
+        ? DISTRIBUTED_SYSTEMS_EXAM_BANK.questions
+        : null;
+
+    if (!qs) {
+      setNotice("Verification Code ወይም Course Code ትክክል አይደለም ወይም ፈተና አልተዘጋጀም።");
+      return;
+    }
+
     doneRef.current = false;
     warnRef.current = 0;
     setWarnings(0);
@@ -81,62 +156,145 @@ export default function StudentOnlineExamRunner({ student = null }) {
     setNotice("");
     setAnswers({});
     setIdx(0);
-    setExam({ courseCode: courseCode.trim().toUpperCase(), studentId: studentId.trim().toUpperCase(), questions: qs });
+    setExam({ courseCode: cCode, studentId: sId, questions: qs });
   };
 
   const q = exam?.questions?.[idx];
 
   return (
     <div style={{ marginTop: "12px", padding: "14px", borderRadius: "10px", border: "1px solid #334155", background: "rgba(15,23,42,0.85)" }}>
-      {notice && <div style={{ marginBottom: "10px", padding: "10px", borderRadius: "8px", background: "rgba(234,179,8,0.18)", color: "#fef08a" }}>{notice}</div>}
+      {notice && (
+        <div style={{ marginBottom: "10px", padding: "10px", borderRadius: "8px", background: "rgba(234,179,8,0.18)", color: "#fef08a" }}>
+          {notice}
+        </div>
+      )}
+
       {!exam ? (
         <form onSubmit={startExam} style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-          <input value={courseCode} onChange={(e) => setCourseCode(e.target.value)} placeholder="Course Code" style={{ padding: "8px", borderRadius: "6px", background: "#1e293b", color: "#fff", border: "1px solid #475569" }} />
-          <input value={studentId} onChange={(e) => setStudentId(e.target.value)} placeholder="Student ID" style={{ padding: "8px", borderRadius: "6px", background: "#1e293b", color: "#fff", border: "1px solid #475569" }} />
-          <input value={verificationCode} onChange={(e) => setVerificationCode(e.target.value)} placeholder="Verification Code" style={{ padding: "8px", borderRadius: "6px", background: "#1e293b", color: "#fff", border: "1px solid #475569" }} />
-          <button type="submit" style={{ padding: "8px 14px", borderRadius: "6px", background: "#2563eb", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700" }}>ፈተና ጀምር</button>
+          <input
+            value={courseCode}
+            onChange={(e) => setCourseCode(e.target.value)}
+            placeholder="Course Code"
+            style={{ padding: "8px", borderRadius: "6px", background: "#1e293b", color: "#fff", border: "1px solid #475569" }}
+          />
+          <input
+            value={studentId}
+            onChange={(e) => setStudentId(e.target.value)}
+            placeholder="Student ID"
+            style={{ padding: "8px", borderRadius: "6px", background: "#1e293b", color: "#fff", border: "1px solid #475569" }}
+          />
+          <input
+            value={verificationCode}
+            onChange={(e) => setVerificationCode(e.target.value)}
+            placeholder="Verification Code"
+            style={{ padding: "8px", borderRadius: "6px", background: "#1e293b", color: "#fff", border: "1px solid #475569" }}
+          />
+          <button
+            type="submit"
+            style={{ padding: "8px 14px", borderRadius: "6px", background: "#2563eb", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700" }}
+          >
+            ፈተና ጀምር
+          </button>
         </form>
       ) : (
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "10px" }}>
-            <span><strong>{exam.courseCode}</strong> • ID: <strong>{exam.studentId}</strong> • ማስጠንቀቂያ: {warnings}/3</span>
-            <span>ጥያቄ {idx + 1} / {exam.questions.length}</span>
+            <span>
+              <strong>{exam.courseCode}</strong> • ID: <strong>{exam.studentId}</strong> • ማስጠንቀቂያ: {warnings}/3
+            </span>
+            <span>
+              ጥያቄ {idx + 1} / {exam.questions.length}
+            </span>
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "4px", marginBottom: "10px" }}>
             {exam.questions.map((item, i) => (
-              <button key={item.id || i} type="button" onClick={() => setIdx(i)} style={{ width: "30px", height: "30px", borderRadius: "4px", border: "none", cursor: "pointer", background: i === idx ? "#2563eb" : answers[item.id] ? "#16a34a" : "#334155", color: "#fff" }}>{i + 1}</button>
+              <button
+                key={item.id || i}
+                type="button"
+                onClick={() => setIdx(i)}
+                style={{
+                  width: "30px",
+                  height: "30px",
+                  borderRadius: "4px",
+                  border: "none",
+                  cursor: "pointer",
+                  background: i === idx ? "#2563eb" : answers[item.id] ? "#16a34a" : "#334155",
+                  color: "#fff",
+                }}
+              >
+                {i + 1}
+              </button>
             ))}
           </div>
           {q && (
             <div style={{ padding: "12px", borderRadius: "8px", background: "#1e293b" }}>
               <div style={{ fontWeight: "600", marginBottom: "8px" }}>{q.prompt}</div>
-              {q.type === "T/F" && ["True", "False"].map((opt) => (
-                <label key={opt} style={{ marginRight: "14px", cursor: "pointer" }}>
-                  <input type="radio" name={"q-" + q.id} checked={answers[q.id] === opt} onChange={() => setAnswers((p) => ({ ...p, [q.id]: opt }))} /> {opt}
-                </label>
-              ))}
-              {q.type === "Choice" && (q.choices || []).map((c, ci) => {
-                const ltr = String(c).trim().slice(0, 1).toUpperCase();
-                return (
-                  <div key={ci} style={{ marginBottom: "6px" }}>
-                    <label style={{ cursor: "pointer" }}>
-                      <input type="radio" name={"q-" + q.id} checked={answers[q.id] === ltr} onChange={() => setAnswers((p) => ({ ...p, [q.id]: ltr }))} /> {c}
-                    </label>
-                  </div>
-                );
-              })}
+              {q.type === "T/F" &&
+                ["True", "False"].map((opt) => (
+                  <label key={opt} style={{ marginRight: "14px", cursor: "pointer" }}>
+                    <input
+                      type="radio"
+                      name={"q-" + q.id}
+                      checked={answers[q.id] === opt}
+                      onChange={() => setAnswers((p) => ({ ...p, [q.id]: opt }))}
+                    />{" "}
+                    {opt}
+                  </label>
+                ))}
+              {q.type === "Choice" &&
+                (q.choices || []).map((c, ci) => {
+                  const ltr = String(c).trim().slice(0, 1).toUpperCase();
+                  return (
+                    <div key={ci} style={{ marginBottom: "6px" }}>
+                      <label style={{ cursor: "pointer" }}>
+                        <input
+                          type="radio"
+                          name={"q-" + q.id}
+                          checked={answers[q.id] === ltr}
+                          onChange={() => setAnswers((p) => ({ ...p, [q.id]: ltr }))}
+                        />{" "}
+                        {c}
+                      </label>
+                    </div>
+                  );
+                })}
               {q.type === "Blankspace" && (
-                <input type="text" value={answers[q.id] || ""} onChange={(e) => setAnswers((p) => ({ ...p, [q.id]: e.target.value }))} placeholder="መልስ ያስገቡ..." style={{ width: "100%", padding: "8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }} />
+                <input
+                  type="text"
+                  value={answers[q.id] || ""}
+                  onChange={(e) => setAnswers((p) => ({ ...p, [q.id]: e.target.value }))}
+                  placeholder="መልስ ያስገቡ..."
+                  style={{ width: "100%", padding: "8px", borderRadius: "6px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }}
+                />
               )}
             </div>
           )}
           <div style={{ display: "flex", justifyContent: "space-between", marginTop: "12px" }}>
-            <button type="button" disabled={idx === 0} onClick={() => setIdx((i) => Math.max(0, i - 1))} style={{ padding: "8px 14px", borderRadius: "6px", background: "#334155", color: "#fff", border: "none" }}>← ቀዳሚ</button>
+            <button
+              type="button"
+              disabled={idx === 0}
+              onClick={() => setIdx((i) => Math.max(0, i - 1))}
+              style={{ padding: "8px 14px", borderRadius: "6px", background: "#334155", color: "#fff", border: "none" }}
+            >
+              ← ቀዳሚ
+            </button>
             <div style={{ display: "flex", gap: "8px" }}>
               {idx < exam.questions.length - 1 && (
-                <button type="button" onClick={() => setIdx((i) => Math.min(exam.questions.length - 1, i + 1))} style={{ padding: "8px 14px", borderRadius: "6px", background: "#2563eb", color: "#fff", border: "none", fontWeight: "700" }}>ቀጣይ →</button>
+                <button
+                  type="button"
+                  onClick={() => setIdx((i) => Math.min(exam.questions.length - 1, i + 1))}
+                  style={{ padding: "8px 14px", borderRadius: "6px", background: "#2563eb", color: "#fff", border: "none", fontWeight: "700" }}
+                >
+                  ቀጣይ →
+                </button>
               )}
-              <button type="button" onClick={() => finishExam(false)} style={{ padding: "8px 14px", borderRadius: "6px", background: "#16a34a", color: "#fff", border: "none", fontWeight: "700" }}>Submit</button>
+              <button
+                type="button"
+                onClick={() => finishExam(false)}
+                style={{ padding: "8px 14px", borderRadius: "6px", background: "#16a34a", color: "#fff", border: "none", fontWeight: "700" }}
+              >
+                Submit
+              </button>
             </div>
           </div>
         </div>
