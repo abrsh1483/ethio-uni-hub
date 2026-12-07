@@ -60,11 +60,7 @@ export default function HeadDashboard({
   );
   const [teacherPassInput, setTeacherPassInput] = useState("");
   const [registeringTeacher, setRegisteringTeacher] = useState(false);
-  const [openMenuSection, setOpenMenuSection] = useState("all");
-  const [showCoursesTable, setShowCoursesTable] = useState(false);
-  const [showBatchTable, setShowBatchTable] = useState(false);
-  const [showGradesTable, setShowGradesTable] = useState(false);
-  const [showRegsTable, setShowRegsTable] = useState(false);
+  const [activeHeadAction, setActiveHeadAction] = useState(null);
 
   // Course creation state (1-to-1 course to teacher, excluding common courses)
   const [code, setCode] = useState("");
@@ -728,7 +724,8 @@ export default function HeadDashboard({
       </div>
 
       {/* Add Course (1-to-1 Teacher Assignment) */}
-      <div style={cardStyle}>
+      {activeHeadAction === "student_register" && (
+<div style={cardStyle}>
         <h5 style={sectionHeading}>
           {isAm
             ? "ኮርስ ጨምር እና ለአንድ መምህር ብቻ (1-to-1) መድብ"
@@ -875,26 +872,54 @@ export default function HeadDashboard({
       </div>
 
       
-      <div style={{ ...cardStyle, display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", justifyContent: "space-between" }}>
-        <div style={{ fontWeight: 700, color: "#e2e8f0", fontSize: 14 }}>
-          {isAm ? "የዲፓርትመንት ክፍል ምረጥ (Menu)" : "Department Menu"}
-        </div>
-        <select
-          value={openMenuSection}
-          onChange={(e) => setOpenMenuSection(e.target.value)}
-          style={{ ...inputStyle, maxWidth: 320 }}
-        >
-          <option value="all">{isAm ? "ሁሉንም ክፍሎች አሳይ" : "All Sections"}</option>
-          <option value="courses">{isAm ? "ኮርስ (1-to-1) መመዝገብ እና መላክ" : "Courses & 1-to-1 Assignment"}</option>
-          <option value="teachers">{isAm ? "መምህር መመዝገብ" : "Register Teacher"}</option>
-          <option value="batch">{isAm ? "ተማሪ (Batch) ለመምህር መላክ" : "Send Student Batch to Teacher"}</option>
-          <option value="grades">{isAm ? "ውጤት ለRegistrar መላክ" : "Submit Grades to Registrar"}</option>
-          <option value="regs">{isAm ? "የኮርስ ምዝገባ ማጽደቂያ" : "Course Registrations"}</option>
-        </select>
-      </div>
+      
 
       {/* Register Teachers in Own Department */}
-      <div style={cardStyle}>
+      
+      <div style={{ ...cardStyle, display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+        <button
+          type="button"
+          onClick={() => setActiveHeadAction((cur) => (cur === "student_register" ? null : "student_register"))}
+          style={activeHeadAction === "student_register" ? primaryBlueBtn : secondaryBtn}
+        >
+          {isAm ? "ተማሪ መዝግብ" : "Student Register"}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveHeadAction((cur) => (cur === "teacher_register" ? null : "teacher_register"))}
+          style={activeHeadAction === "teacher_register" ? primaryBlueBtn : secondaryBtn}
+        >
+          {isAm ? "መምህር መዝግብ" : "Teacher Register"}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveHeadAction((cur) => (cur === "course_register" ? null : "course_register"))}
+          style={activeHeadAction === "course_register" ? primaryBlueBtn : secondaryBtn}
+        >
+          {isAm ? "ኮርስ መዝግብ" : "Course Register"}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveHeadAction((cur) => (cur === "assign_send" ? null : "assign_send"))}
+          style={activeHeadAction === "assign_send" ? primaryBlueBtn : secondaryBtn}
+        >
+          {isAm ? "ኮርስ መድብ & ተማሪ ላክ" : "Course Assign & Student Send"}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveHeadAction((cur) => (cur === "grade_send" ? null : "grade_send"))}
+          style={activeHeadAction === "grade_send" ? primaryBlueBtn : secondaryBtn}
+        >
+          {isAm ? "ውጤት ላክ" : "Grade Send"}
+        </button>
+      </div>
+
+      {activeHeadAction === "teacher_register" && (
+<div style={cardStyle}>
         <h5 style={sectionHeading}>
           {isAm ? "የትምህርት ክፍሉን መምህራን መመዝገብ" : "Register Department Teachers"}
         </h5>
@@ -938,7 +963,8 @@ export default function HeadDashboard({
       </div>
 
       {/* Send Semester Students (Batch) to Each Teacher Separately */}
-      <div style={cardStyle}>
+      {activeHeadAction === "assign_send" && (
+<div style={cardStyle}>
         <div style={headerRowStyle}>
           <div>
             <h5 style={sectionHeading}>
@@ -950,6 +976,7 @@ export default function HeadDashboard({
               Teachers only see the student batch assigned to them.
             </div>
           </div>
+)}
 
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             <button
@@ -981,8 +1008,7 @@ export default function HeadDashboard({
               >
                 {sem === "ALL" ? "All Sem" : `Sem ${sem}`}
               </button>
-            ))}
-          </div>
+            ))</div>
         </div>
 
         <form onSubmit={handleSendStudentsToTeacher} style={{ ...subBoxStyle, ...grid4, marginTop: 14 }}>
@@ -1093,9 +1119,11 @@ export default function HeadDashboard({
           Selected: {selectedStudentIds.length} • Sent semester batches: {assignments.length}
         </div>
       </div>
+)}
 
       {/* Submit Each Student's All Course Grades at a Time to Registrar */}
-      <div style={cardStyle}>
+      {activeHeadAction === "grade_send" && (
+<div style={cardStyle}>
         <div style={headerRowStyle}>
           <div>
             <h5 style={sectionHeading}>
@@ -1173,6 +1201,7 @@ export default function HeadDashboard({
           </table>
         </div>
       </div>
+)}
 
       {/* Registrations & Freshman Cost Sharing */}
       <div style={twoColGrid}>
@@ -1180,14 +1209,7 @@ export default function HeadDashboard({
           <h5 style={sectionHeading}>
             {isAm ? "የኮርስ ምዝገባ ማጽደቂያ" : "Course Registrations"}
           </h5>
-          <div style={{ marginTop: 10, marginBottom: 8 }}>
-  <button type="button" onClick={() => setShowRegsTable((v) => !v)} style={secondaryBtn}>
-    {showRegsTable
-      ? (isAm ? "የምዝገባ ሠንጠረዥ ደብቅ" : "Hide Registrations Table")
-      : (isAm ? "የምዝገባ ሠንጠረዥ አሳይ" : "Show Registrations Table")}
-  </button>
-</div>
-{showRegsTable && (<div style={{ overflowX: "auto" }}>
+          (<div style={{ overflowX: "auto" }}>
             <table style={tableStyle}>
               <thead>
                 <tr>
@@ -1225,8 +1247,7 @@ export default function HeadDashboard({
                 ))}
               </tbody>
             </table>
-          </div>)}
-        </div>
+          </div>)</div>
 
         <div style={cardStyle}>
           <h5 style={sectionHeading}>
@@ -1290,6 +1311,7 @@ export default function HeadDashboard({
             Freshmen list: {allFreshmenRows.length}
           </div>
         </div>
+)}
       </div>
     </div>
   );
