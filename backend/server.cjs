@@ -1895,7 +1895,65 @@ app.get("/api/assessments/lookup", async (req, res) => {
   }
 });
 
+
+const SEED_2ND_II_STUDENTS = [
+  { student_id: "INU1600659", full_name: "ABEBAW YIHUN WORKNEH", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1600700", full_name: "ABRHAM BIRHAN GETAHUN", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1600702", full_name: "ABRHAM MINALE BELETE", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1600723", full_name: "ADDISU AYNIE BEYENE", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1600734", full_name: "ADDISU WOLELAW KASSAHUN", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1600775", full_name: "ALEMNEH TECHANE KEBEDE", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1600826", full_name: "ANTENEH TILAHUN ANILEY", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1600918", full_name: "BELAYNEW NEGA DEMSSIE", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1600969", full_name: "BIRHANAU WORKAYEHU TILAHUN", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601023", full_name: "DAMTIE ALEBACHEW CHERIE", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601026", full_name: "DANIEL BERIE TAREKEGN", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601071", full_name: "DEREJE GETACHEW AYALEW", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1702047", full_name: "ELIAS HIMANOT MENGIST", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601118", full_name: "EMEBET MELESE MOLLA", gender: "F", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601150", full_name: "ESUBALEW AGEDEW AGAJE", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601187", full_name: "FIKADU WASIE ABEBE", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1702046", full_name: "Getent Dessie Chekol", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601871", full_name: "GIRMAW BELAYNEH MULUALEM", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601269", full_name: "HABITAMU BELAY KEBEDE", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601305", full_name: "HANNA YENEW TSEDALU", gender: "F", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601478", full_name: "MOLLA TESSEMA KASSAHUN", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601498", full_name: "MULUSEW LAKE TEMESGEN", gender: "F", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601525", full_name: "NIGUSSIE BIRHAN ALEBEL", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601572", full_name: "SEWASEW ASSEFA WOLDE", gender: "F", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601587", full_name: "SIMR NEGA AKANAW", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601595", full_name: "SNEWERK YASAB MEKONEN", gender: "F", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601617", full_name: "TAYE YESHIWAS DAGNE", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601915", full_name: "TIRUDIL TADDESE KEBEDE", gender: "F", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601692", full_name: "TSION ABEL LULU", gender: "F", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601731", full_name: "YALEMTSEHAY ABEBE DEMEKE", gender: "F", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601921", full_name: "YESHALEM WORKNEH TEFERA", gender: "F", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601776", full_name: "YIBELTAL MELKAMU WUBALE", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601783", full_name: "YIGERMAL ALEMU MELESE", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601797", full_name: "YIRGALEM AGALU KASSIE", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601802", full_name: "YITAYAL MELAK MELESE", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601810", full_name: "YOHANNIS MELKAMU BELAY", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+  { student_id: "INU1601856", full_name: "ZEWUDU DERSOLIGN GUADIE", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
+];
+
+async function resetAndSeed2ndIIStudents() {
+  try {
+    await pool.query("DELETE FROM students");
+    for (const s of SEED_2ND_II_STUDENTS) {
+      await pool.query(
+        `INSERT INTO students (student_id, full_name, year_of_study, semester, department, password)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [s.student_id, s.full_name, s.year_of_study, s.semester, s.department, s.password]
+      );
+    }
+    console.log(`Reset and seeded ${SEED_2ND_II_STUDENTS.length} IT students (2nd II) into students table.`);
+  } catch (err) {
+    console.error("Failed seeding 2nd II students:", err.message);
+  }
+}
+
 app.listen(PORT, "0.0.0.0", () => {
+  resetAndSeed2ndIIStudents();
     pool.query("SELECT 1")
       .then(() => console.log("[db-startup-check] MySQL connected successfully"))
       .catch((e) => console.error("[db-startup-check] MySQL failed:", e && (e.code || e.message) ? (e.code ? e.code + ": " + e.message : e.message) : e));
