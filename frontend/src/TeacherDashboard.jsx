@@ -439,7 +439,20 @@ export default function TeacherDashboard({
       durationMinutes: Number(examDurationMinutes) || 60,
       questions: examQuestions,
     };
-    setSavedExams((prev) => [examObj, ...prev]);
+    setSavedExams((prev) => {
+      const next = [examObj, ...prev];
+      try {
+        const existing = JSON.parse(localStorage.getItem("ethio_uni_hub_published_exams_v1") || "[]");
+        const merged = [examObj, ...existing.filter((x) => x.verificationCode !== examObj.verificationCode)];
+        localStorage.setItem("ethio_uni_hub_published_exams_v1", JSON.stringify(merged));
+      } catch {}
+      fetch(`${baseUrl}/api/exams`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(examObj),
+      }).catch(() => {});
+      return next;
+    });
     setExamQuestions([]);
     setExamVerificationCode("");
     setStatusBanner(`ፈተና ለ ${examObj.courseCode} (${examObj.durationMinutes} ደቂቃ / ሰዓት) ተዘጋጅቷል።`);
@@ -823,7 +836,18 @@ export default function TeacherDashboard({
               <button
                 type="button"
                 onClick={() => {
-                  setAnswersReleasedToStudents((prev) => !prev);
+                  setAnswersReleasedToStudents((prev) => {
+      const nextVal = !prev;
+      try {
+        localStorage.setItem("ethio_uni_hub_answers_released_v1", JSON.stringify(nextVal));
+      } catch {}
+      fetch(`${baseUrl}/api/exams/release`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ courseCode: examCourseCode || "ITEC3102", released: nextVal }),
+      }).catch(() => {});
+      return nextVal;
+    });
                   setStatusBanner(!answersReleasedToStudents ? "መልሶች እና ውጤቶች ለተማሪዎች ተለቀዋል (በ Student ID እና Course Code ማየት ይችላሉ)።" : "የተማሪዎች መልስ እይታ ተዘግቷል (ለመምህሩ ብቻ ይታያል)።");
                 }}
                 style={{ padding: "8px 14px", borderRadius: "8px", background: answersReleasedToStudents ? "#dc2626" : "#16a34a", color: "#fff", border: "none", cursor: "pointer", fontWeight: "600" }}

@@ -1,6 +1,23 @@
+import { DISTRIBUTED_SYSTEMS_EXAM_BANK, gradeExamSubmission } from "./distributedSystemsExamBank";
 import React, { useCallback, useEffect, useState, useRef } from "react";
 import CampusAiAssistant from "./CampusAiAssistant.jsx";
 import { apiFetch } from "./api";
+
+function getAvailableExamsForStudent() {
+  let saved = [];
+  try {
+    saved = JSON.parse(localStorage.getItem("ethio_uni_hub_published_exams_v1") || "[]");
+  } catch {}
+  const defaultExam = {
+    id: "DS-3102-DEFAULT",
+    courseCode: "ITEC3102",
+    batchCode: "SEM2-BATCH-1",
+    verificationCode: "DS2026",
+    durationMinutes: 60,
+    questions: DISTRIBUTED_SYSTEMS_EXAM_BANK.questions,
+  };
+  return Array.isArray(saved) && saved.length > 0 ? saved : [defaultExam];
+}
 function countFGrades(results = []) {
   if (!Array.isArray(results)) return 0;
   return results.filter((r) => {
