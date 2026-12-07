@@ -406,6 +406,12 @@ async function seedDefaultStaffUsers() {
       college: "Injibara University",
       password: "staff123",
     },
+  { staff_code: "T_AGERIE", full_name: "Agerie B.", role: "teacher", department: "Information Technology", college: "College of Engineering and Technology", password: "teacher123", created_by_staff_code: "head123" },
+  { staff_code: "T_NIGUSU", full_name: "Nigusu Y.", role: "teacher", department: "Information Technology", college: "College of Engineering and Technology", password: "teacher123", created_by_staff_code: "head123" },
+  { staff_code: "T_BITEW", full_name: "Bitew M.", role: "teacher", department: "Information Technology", college: "College of Engineering and Technology", password: "teacher123", created_by_staff_code: "head123" },
+  { staff_code: "T_ANTENEH", full_name: "Anteneh B.", role: "teacher", department: "Information Technology", college: "College of Engineering and Technology", password: "teacher123", created_by_staff_code: "head123" },
+  { staff_code: "T_SIMACHEW", full_name: "Simachew M.", role: "teacher", department: "Information Technology", college: "College of Engineering and Technology", password: "teacher123", created_by_staff_code: "head123" },
+  { staff_code: "T_YIRGA", full_name: "Dr. Yirga", role: "teacher", department: "Information Technology", college: "College of Engineering and Technology", password: "teacher123", created_by_staff_code: "head123" },
   ];
 
   for (const acc of defaults) {
