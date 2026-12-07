@@ -254,7 +254,8 @@ export default function TeacherDashboard({
   const [uploadedMaterials, setUploadedMaterials] = useState([]);
 
   // Exam builder state (T/F, Choice, Blankspace + Course Code + Verification + ሰዓት)
-  const [examCourseCode, setExamCourseCode] = useState(DISTRIBUTED_SYSTEMS_EXAM_BANK.defaultCourseCode);
+  const [examCourseCode, setExamCourseCode] = useState(DISTRIBUTED_SYSTEMS_EXAM_BANK?.defaultCourseCode || "ITec3102");
+  const [examBatchCode, setExamBatchCode] = useState("SEM2-BATCH-1");
   const [examVerificationCode, setExamVerificationCode] = useState(DISTRIBUTED_SYSTEMS_EXAM_BANK.defaultVerificationCode);
   const [examDurationMinutes, setExamDurationMinutes] = useState(String(DISTRIBUTED_SYSTEMS_EXAM_BANK.defaultDurationMinutes));
   const [questionType, setQuestionType] = useState("T/F");
@@ -414,6 +415,10 @@ export default function TeacherDashboard({
   const handleSaveExam = (e) => {
     e.preventDefault();
     setErrorBanner("");
+    if (!examBatchCode.trim()) {
+      setErrorBanner("እባክዎ ፈተናው የሚለቀቅለትን Batch ይምረጡ።");
+      return;
+    }
     if (!examCourseCode.trim()) {
       setErrorBanner("እባክዎ Course Code ያስገቡ።");
       return;
@@ -428,6 +433,7 @@ export default function TeacherDashboard({
     }
     const examObj = {
       id: Date.now(),
+      batchCode: examBatchCode.trim(),
       courseCode: examCourseCode.trim().toUpperCase(),
       verificationCode: examVerificationCode.trim(),
       durationMinutes: Number(examDurationMinutes) || 60,
@@ -573,6 +579,23 @@ export default function TeacherDashboard({
               onChange={(e) => setGradeCourseCode(e.target.value)}
               style={{ padding: "9px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #475569" }}
             />
+
+              <select
+                aria-label="Target Batch"
+                value={examBatchCode}
+                onChange={(e) => setExamBatchCode(e.target.value)}
+                style={{ padding: "9px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #475569" }}
+              >
+                <option value="">-- Batch ይምረጡ (ግዴታ) --</option>
+                <option value="SEM2-BATCH-1">SEM2-BATCH-1</option>
+                <option value="SEM2-BATCH-2">SEM2-BATCH-2</option>
+                {(batches || []).map((b, idx) => (
+                  <option key={b.batch_id || b.batch_code || idx} value={b.batch_code || "SEM2-BATCH-1"}>
+                    {b.batch_code || "SEM2-BATCH-1"}
+                  </option>
+                ))}
+              </select>
+
             <input
               type="number"
               step="0.5"
@@ -861,7 +884,7 @@ export default function TeacherDashboard({
               <ul style={{ marginTop: "6px" }}>
                 {savedExams.map((ex) => (
                   <li key={ex.id}>
-                    <strong>{ex.courseCode}</strong> | Verification: <code>{ex.verificationCode}</code> | ሰዓት/ቆይታ: {ex.durationMinutes} ደቂቃ | ጥያቄዎች: {ex.questions.length}
+                    <strong>{ex.courseCode} | Batch: {ex.batchCode || examBatchCode || "SEM2-BATCH-1"}</strong> | Verification: <code>{ex.verificationCode}</code> | ሰዓት/ቆይታ: {ex.durationMinutes} ደቂቃ | ጥያቄዎች: {ex.questions.length}
                   </li>
                 ))}
               </ul>
