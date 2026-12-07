@@ -16,6 +16,17 @@ function getStoredToken() {
   );
 }
 
+
+function sanitizeNameInput(value) {
+  return String(value || "").replace(/[^A-Za-z\u1200-\u137F\s'-]/g, "");
+}
+
+function isLettersOnlyName(value) {
+  const v = String(value || "").trim();
+  if (!v) return false;
+  return /^[A-Za-z\u1200-\u137F\s'-]+$/.test(v) && /[A-Za-z\u1200-\u137F]/.test(v);
+}
+
 export default function DeanDashboard({
   staffUser,
   actorRole = "dean",
@@ -208,6 +219,17 @@ export default function DeanDashboard({
     const cleanCollege = (headCollege || defaultCollege).trim();
     const cleanEmail = headEmail.trim();
     const cleanPassword = headPassword.trim();
+
+
+    if (!isLettersOnlyName(cleanName)) {
+      showNotice(
+        isAm
+          ? "ስም ፊደላትን ብቻ መያዝ አለበት (ቁጥር አይፈቀድም)።"
+          : "Full Name must contain letters only (numbers are not allowed).",
+        "error"
+      );
+      return;
+    }
 
     if (!cleanCode || !cleanName || !cleanDept) {
       showNotice(
@@ -540,7 +562,7 @@ export default function DeanDashboard({
                 type="text"
                 placeholder="Full Name"
                 value={headName}
-                onChange={(e) => setHeadName(e.target.value)}
+                onChange={(e) => setHeadName(sanitizeNameInput(e.target.value))}
                 style={inputStyle}
                 required
               />
@@ -720,7 +742,7 @@ export default function DeanDashboard({
               <input
                 type="text"
                 value={myName}
-                onChange={(e) => setMyName(e.target.value)}
+                onChange={(e) => setMyName(sanitizeNameInput(e.target.value))}
                 style={inputStyle}
                 required
               />
