@@ -2091,16 +2091,21 @@ app.post("/api/head/student-batches", authenticateToken, async (req, res) => {
     await ensureStudentBatchesTable();
     const u = req.user || {};
     const body = req.body || {};
-    const teacherCode = String(body.teacher_code || body.staff_code || "").trim();
+    const teacherCode = String(body.teacher_code || body.staff_code || body.teacherId || "").trim();
     const teacherName = String(body.teacher_name || body.full_name || teacherCode).trim();
     const batchCode = String(body.batch_code || "SEM2-BATCH-1").trim();
-    const courseId = body.course_id ? Number(body.course_id) : null;
-    const courseCode = String(body.course_code || "").trim();
-    const courseTitle = String(body.course_title || "").trim();
+    const rawCourseId = body.course_id ?? body.courseId ?? null;
+    const courseId = rawCourseId !== null && rawCourseId !== "" && !Number.isNaN(Number(rawCourseId)) ? Number(rawCourseId) : null;
+    const courseCode = String(body.course_code || body.courseCode || "").trim();
+    const courseTitle = String(body.course_title || body.courseTitle || "").trim();
     const department = String(body.department || u.department || "Information Technology").trim();
-    const yearOfStudy = Number(body.year_of_study || 2);
-    const semester = Number(body.semester || 2);
-    const studentIds = Array.isArray(body.student_ids) ? body.student_ids : [];
+    const yearOfStudy = Number(body.year_of_study || 2) || 2;
+    const semester = Number(body.semester || 2) || 2;
+    const studentIds = Array.isArray(body.student_ids)
+      ? body.student_ids
+      : Array.isArray(body.studentIds)
+      ? body.studentIds
+      : [];
 
     if (!teacherCode && !teacherName) {
       return res.status(400).json({ error: "Please select a teacher first." });
@@ -2128,36 +2133,94 @@ app.post("/api/head/student-batches", authenticateToken, async (req, res) => {
       ]
     );
 
-    // Also link students in teacher_assignments if table exists
     try {
-      const [taCols] = await pool.query("SHOW COLUMNS FROM teacher_assignments");
-      const colSet = new Set((taCols || []).map((c) => String(c.Field || "").toLowerCase()));
-      for (const sid of studentIds) {
-        const fields = [];
-        const ph = [];
-        const vals = [];
-        if (colSet.has("student_id")) { fields.push("student_id"); ph.push("?"); vals.push(sid); }
-        if (colSet.has("teacher_code")) { fields.push("teacher_code"); ph.push("?"); vals.push(teacherCode || null); }
-        if (colSet.has("teacher_full_name")) { fields.push("teacher_full_name"); ph.push("?"); vals.push(teacherName || null); }
-        if (colSet.has("course_code") && courseCode) { fields.push("course_code"); ph.push("?"); vals.push(courseCode); }
-        if (colSet.has("batch_code") && batchCode) { fields.push("batch_code"); ph.push("?"); vals.push(batchCode); }
-        if (fields.length > 0) {
-          await pool.query(`INSERT INTO teacher_assignments (${fields.join(", ")}) VALUES (${ph.join(", ")})`, vals);
+      const [taTables] = await pool.query("SHOW TABLES LIKE 'teacher_assignments'");
+      if (Array.isArray(taTables) && taTables.length > 0) {
+        const [taCols] = await pool.query("SHOW COLUMNS FROM teacher_assignments");
+        const colMap = new Map((taCols || []).map((c) => [String(c.Field || "").toLowerCase(), c]));
+        for (const sid of studentIds) {
+          const fields = [];
+          const ph = [];
+          const vals = [];
+
+          if (colMap.has("student_id")) {
+            const c = colMap.get("student_id");
+            const isInt = /int/i.test(String(c?.Type || ""));
+            const val = isInt ? (Number.isNaN(Number(sid)) ? null : Number(sid)) : String(sid);
+            if (val !== null) {
+              fields.push("student_id");
+              ph.push("?");
+              vals.push(val);
+            }
+          }
+          if (colMap.has("institution_student_id")) {
+            fields.push("institution_student_id");
+            ph.push("?");
+            vals.push(String(sid));
+          }
+          if (colMap.has("teacher_code")) {
+            fields.push("teacher_code");
+            ph.push("?");
+            vals.push(teacherCode || null);
+          }
+          if (colMap.has("teacher_full_name")) {
+            fields.push("teacher_full_name");
+            ph.push("?");
+            vals.push(teacherName || null);
+          }
+          if (colMap.has("course_id") && courseId !== null) {
+            fields.push("course_id");
+            ph.push("?");
+            vals.push(courseId);
+          }
+          if (colMap.has("course_code") && courseCode) {
+            fields.push("course_code");
+            ph.push("?");
+            vals.push(courseCode);
+          }
+          if (colMap.has("batch_code") && batchCode) {
+            fields.push("batch_code");
+            ph.push("?");
+            vals.push(batchCode);
+          }
+          if (colMap.has("department") && department) {
+            fields.push("department");
+            ph.push("?");
+            vals.push(department);
+          }
+
+          if (fields.length > 0) {
+            await pool.query(`INSERT INTO teacher_assignments (${fields.join(", ")}) VALUES (${ph.join(", ")})`, vals);
+          }
         }
       }
-    } catch {}
+    } catch (taErr) {
+      console.error("Optional teacher_assignments sync warning:", taErr.message);
+    }
 
     return res.status(201).json({
       ok: true,
       batch_id: ins.insertId,
+      batch: {
+        batch_id: ins.insertId,
+        teacher_code: teacherCode,
+        teacher_name: teacherName,
+        batch_code: batchCode,
+        course_id: courseId,
+        course_code: courseCode,
+        course_title: courseTitle,
+        department,
+        year_of_study: yearOfStudy,
+        semester,
+        student_ids: studentIds,
+      },
       message: "Student batch sent to teacher successfully.",
     });
   } catch (err) {
     console.error("POST /api/head/student-batches error:", err);
-    return res.status(500).json({ error: "Failed to send student batch to teacher." });
+    return res.status(500).json({ error: err.message || "Failed to send student batch to teacher." });
   }
 });
-
 app.listen(PORT, "0.0.0.0", () => {
   syncITStudentsInDB();
     pool.query("SELECT 1")
