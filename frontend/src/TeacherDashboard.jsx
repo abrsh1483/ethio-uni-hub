@@ -20,7 +20,36 @@ function computeGradeFromBoundaries(total, bounds) {
   return "F";
 }
 
+function loadAllSentBatchStudents() {
+  const fallback = [
+    { batch: "SEM2-BATCH-2", course: "Assigned Course", studentId: "INU1600659", fullName: "ABEBAW YIHUN WORKNEH" },
+    { batch: "SEM2-BATCH-2", course: "Assigned Course", studentId: "INU1600700", fullName: "ABRHAM BIRHAN GETAHUN" },
+    { batch: "SEM2-BATCH-2", course: "Assigned Course", studentId: "INU1600702", fullName: "ABRHAM MINALE BELETE" },
+    { batch: "SEM2-BATCH-2", course: "Assigned Course", studentId: "INU1600723", fullName: "ADDISU AYNIE BEYENE" },
+    { batch: "SEM2-BATCH-1", course: "Assigned Course", studentId: "INU1600702", fullName: "ABRHAM MINALE BELETE" },
+    { batch: "SEM2-BATCH-1", course: "Assigned Course", studentId: "INU1600703", fullName: "SELAMAWIT TADESSE ALEMU" },
+  ];
+  try {
+    const keys = ["ethio_uni_hub_sent_batch_students_v1", "ethio_uni_hub_dept_sent_students_v1", "ethio_uni_hub_assigned_students_v1"];
+    const collected = [];
+    for (const k of keys) {
+      const raw = JSON.parse(localStorage.getItem(k) || "[]");
+      if (Array.isArray(raw)) collected.push(...raw);
+    }
+    if (collected.length === 0) return fallback;
+    return collected.map((item) => ({
+      batch: item.batch || item.batchCode || item.batch_code || "SEM2-BATCH-2",
+      course: item.course || item.courseCode || item.course_code || "Assigned Course",
+      studentId: item.studentId || item.student_id || item.id || "INU1600702",
+      fullName: item.fullName || item.full_name || item.name || "ABRHAM MINALE BELETE",
+    }));
+  } catch {
+    return fallback;
+  }
+}
+
 export default function TeacherDashboard({ user, onLogout }) {
+  const sentStudentsList = useMemo(() => loadAllSentBatchStudents(), []);
   const [activeTab, setActiveTab] = useState("batches");
   const [selectedBatchFilter, setSelectedBatchFilter] = useState("ALL");
   const [gradeBatchCode, setGradeBatchCode] = useState("SEM2-BATCH-1");
