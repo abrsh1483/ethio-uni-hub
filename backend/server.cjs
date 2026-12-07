@@ -1980,20 +1980,42 @@ const IT_2ND_II_STUDENTS = [
 
 async function syncITStudentsInDB() {
   try {
+    const [cols] = await pool.query("SHOW COLUMNS FROM students");
+    const colNames = new Set((cols || []).map((c) => String(c.Field || "").toLowerCase()));
+    if (colNames.size === 0) {
+      console.error("students table has no columns or does not exist.");
+      return;
+    }
+
     await pool.query("SET FOREIGN_KEY_CHECKS = 0");
     await pool.query("DELETE FROM students");
+
     for (const st of IT_2ND_II_STUDENTS) {
-      await pool.query(
-        `INSERT INTO students (student_id, full_name, year_of_study, semester, department, password)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [st.student_id, st.full_name, st.year_of_study, st.semester, st.department, st.password]
-      );
+      const fields = [];
+      const placeholders = [];
+      const vals = [];
+
+      if (colNames.has("student_id")) { fields.push("student_id"); placeholders.push("?"); vals.push(st.student_id); }
+      if (colNames.has("full_name")) { fields.push("full_name"); placeholders.push("?"); vals.push(st.full_name); }
+      if (colNames.has("gender")) { fields.push("gender"); placeholders.push("?"); vals.push(st.gender); }
+      if (colNames.has("year_of_study")) { fields.push("year_of_study"); placeholders.push("?"); vals.push(st.year_of_study); }
+      if (colNames.has("semester")) { fields.push("semester"); placeholders.push("?"); vals.push(st.semester); }
+      if (colNames.has("department")) { fields.push("department"); placeholders.push("?"); vals.push(st.department); }
+      if (colNames.has("password")) { fields.push("password"); placeholders.push("?"); vals.push(st.password); }
+
+      if (fields.length > 0) {
+        await pool.query(
+          `INSERT INTO students (${fields.join(", ")}) VALUES (${placeholders.join(", ")})`,
+          vals
+        );
+      }
     }
+
     await pool.query("SET FOREIGN_KEY_CHECKS = 1");
-    console.log(`Synced ${IT_2ND_II_STUDENTS.length} IT students under head123 / Information Technology.`);
+    console.log(`Synced ${IT_2ND_II_STUDENTS.length} IT students safely.`);
   } catch (err) {
     try { await pool.query("SET FOREIGN_KEY_CHECKS = 1"); } catch {}
-    console.error("syncITStudentsInDB failed:", err.message);
+    console.error("syncITStudentsInDB error:", err.message);
   }
 }
 
