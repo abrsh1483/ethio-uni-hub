@@ -226,7 +226,7 @@ export default function HeadDashboard({
   const loadHeadData = async () => {
     try {
       const [stuRes, authRes, assignRes, gradesRes] = await Promise.allSettled([
-        headFetch(`${API_BASE}/students`, { headers: authHeaders }),
+        headFetch(`${API_BASE}/staff/students`, { headers: authHeaders }).catch(() => headFetch(`${API_BASE}/students`, { headers: authHeaders })),
         headFetch(`${API_BASE}/staff/authorities`, { headers: authHeaders }),
         headFetch(`${API_BASE}/head/student-batches`, { headers: authHeaders }),
         headFetch(`${API_BASE}/head/grades`, { headers: authHeaders }),
@@ -342,8 +342,7 @@ export default function HeadDashboard({
   const deptStudents = useMemo(() => {
     const list = Array.isArray(students) ? students : [];
     if (!headDept) return list;
-    const matched = list.filter((s) => isSameDepartment(s?.department));
-    return matched.length > 0 ? matched : list;
+    return list.filter((s) => !s?.department || isSameDepartment(s.department));
   }, [students, headDept]);
 
   const filteredHeadStudents = useMemo(() => {
