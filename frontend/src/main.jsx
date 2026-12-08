@@ -310,7 +310,7 @@ if (typeof window !== "undefined" && !window.__STUDENT_MENU_AND_BG_V38__) {
   setTimeout(syncStudentBgAndNavDrawer, 150);
 }
 
-// STUDENT_LAYOUT_ORDER_V39
+
 if (typeof window !== "undefined" && !window.__STUDENT_LAYOUT_ORDER_V39__) {
   window.__STUDENT_LAYOUT_ORDER_V39__ = true;
 
@@ -525,5 +525,172 @@ if (typeof window !== "undefined" && !window.__STUDENT_LAYOUT_ORDER_V39__) {
   window.addEventListener("resize", organizeStudentPortalLayout);
   window.addEventListener("click", () => setTimeout(organizeStudentPortalLayout, 80), true);
   setTimeout(organizeStudentPortalLayout, 200);
+}
+
+// CLEAN_STUDENT_PORTAL_V40
+if (typeof window !== "undefined" && !window.__CLEAN_STUDENT_PORTAL_V40__) {
+  window.__CLEAN_STUDENT_PORTAL_V40__ = true;
+
+  const cleanStudentPortal = () => {
+    try {
+      const bodyText = (document.body && document.body.innerText) || "";
+      const isStudentPage =
+        /ROLE:\s*STUDENT/i.test(bodyText) ||
+        /Student Dashboard/i.test(bodyText) ||
+        /የተማሪ ዳሽቦርድ/i.test(bodyText) ||
+        /STUDENT PORTAL/i.test(bodyText);
+
+      // Remove duplicate generated blocks so there is no repeated content
+      ["#inu-student-services-group", "#inu-student-welcome-chatbot-banner"].forEach((sel) => {
+        const nodes = Array.from(document.querySelectorAll(sel));
+        nodes.slice(1).forEach((n) => n.remove());
+      });
+
+      // Remove stray/duplicate hamburger buttons; keep at most one on header
+      const allHamburgers = Array.from(
+        document.querySelectorAll("#inu-nav-hamburger-btn, #inu-top-3line-btn, #inu-three-line-btn")
+      );
+      allHamburgers.slice(1).forEach((b) => b.remove());
+
+      // Remove unwanted table on student portal view
+      if (isStudentPage) {
+        document.querySelectorAll("main table, section table").forEach((tbl) => tbl.remove());
+      }
+
+      let styleEl = document.getElementById("inu-v40-style");
+      if (!styleEl) {
+        styleEl = document.createElement("style");
+        styleEl.id = "inu-v40-style";
+        document.head.appendChild(styleEl);
+      }
+
+      const bgCss = isStudentPage
+        ? `
+          html, body, #root {
+            background-color: #05111b !important;
+            background-image: url("/student-bg.jpg"), url("/student-bg.png"), url("/student-bg.svg") !important;
+            background-size: cover !important;
+            background-position: center center !important;
+            background-repeat: no-repeat !important;
+            background-attachment: fixed !important;
+            min-height: 100vh !important;
+          }
+          body > div, #root > div, main, section {
+            background-color: transparent !important;
+          }
+        `
+        : "";
+
+      styleEl.textContent = `
+        ${bgCss}
+        html, body, #root {
+          max-width: 100vw !important;
+          overflow-x: hidden !important;
+          box-sizing: border-box !important;
+        }
+        *, *::before, *::after {
+          box-sizing: border-box !important;
+        }
+
+        /* Hide any duplicate hamburger inside main content */
+        main button[aria-label*="Menu"],
+        main button[aria-label*="menu"] {
+          display: none !important;
+        }
+
+        #inu-single-3line-menu {
+          display: none;
+          align-items: center;
+          justify-content: center;
+          width: 40px;
+          height: 40px;
+          border-radius: 8px;
+          border: 1px solid rgba(56, 189, 248, 0.55);
+          background: rgba(15, 23, 42, 0.94);
+          color: #f8fafc;
+          font-size: 20px;
+          cursor: pointer;
+          flex-shrink: 0;
+        }
+
+        @media (max-width: 768px) {
+          #inu-single-3line-menu {
+            display: inline-flex !important;
+          }
+
+          header nav:not(.inu-3line-open),
+          header .nav-links:not(.inu-3line-open),
+          header > div:last-child:not(.inu-3line-open) {
+            display: none !important;
+          }
+
+          .inu-3line-open {
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 8px !important;
+            width: 100% !important;
+            padding: 10px 0 !important;
+          }
+        }
+
+        #inu-student-welcome-chatbot-banner {
+          margin: 10px 0 12px;
+          padding: 10px 14px;
+          border-radius: 10px;
+          background: rgba(14, 165, 233, 0.14);
+          border: 1px solid rgba(56, 189, 248, 0.35);
+          color: #e0f2fe;
+          font-weight: 700;
+          font-size: 14px;
+        }
+      `;
+
+      const header = document.querySelector("header") || document.querySelector("nav")?.parentElement;
+      if (header && !document.getElementById("inu-single-3line-menu")) {
+        const btn = document.createElement("button");
+        btn.id = "inu-single-3line-menu";
+        btn.type = "button";
+        btn.setAttribute("aria-label", "3-Line Menu");
+        btn.innerHTML = "&#9776;";
+
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const targets = header.querySelectorAll("nav, .nav-links, > div:last-child");
+          targets.forEach((t) => {
+            if (t !== btn && !t.contains(btn)) {
+              t.classList.toggle("inu-3line-open");
+            }
+          });
+        });
+
+        header.appendChild(btn);
+      }
+
+      if (!isStudentPage) return;
+
+      if (!document.getElementById("inu-student-welcome-chatbot-banner")) {
+        const banner = document.createElement("div");
+        banner.id = "inu-student-welcome-chatbot-banner";
+        banner.textContent = "እንኳን ደህና መጡ ወደ INU CHAT BOT";
+
+        const allNodes = Array.from(document.querySelectorAll("h1, h2, h3, p, div"));
+        const studentNameEl = allNodes.find(
+          (el) => /ABRHAM MINALE|INU1600702/i.test(el.textContent || "") && el.children.length === 0
+        );
+
+        if (studentNameEl && studentNameEl.parentElement) {
+          studentNameEl.parentElement.insertAdjacentElement("afterend", banner);
+        } else {
+          const mainEl = document.querySelector("main") || document.body;
+          mainEl.insertBefore(banner, mainEl.firstChild);
+        }
+      }
+    } catch (_) {}
+  };
+
+  window.addEventListener("load", cleanStudentPortal);
+  window.addEventListener("resize", cleanStudentPortal);
+  window.addEventListener("click", () => setTimeout(cleanStudentPortal, 80), true);
+  setTimeout(cleanStudentPortal, 200);
 }
 
