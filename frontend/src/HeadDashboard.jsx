@@ -118,16 +118,6 @@ export default function HeadDashboard({ user, onLogout }) {
     }
   }, [courses, selectedCourseCode]);
 
-  const courseOwnerMap = useMemo(() => {
-    const map = {};
-    for (const b of sentBatches) {
-      if (b && b.courseCode && b.teacherCode) {
-        map[String(b.courseCode).toUpperCase()] = String(b.teacherCode).toUpperCase();
-      }
-    }
-    return map;
-  }, [sentBatches]);
-
   const batches = useMemo(() => {
     const s = new Set();
     students.forEach((st) => { if (st && st.batch) s.add(st.batch); });
@@ -151,16 +141,23 @@ export default function HeadDashboard({ user, onLogout }) {
     const fullName = tName.trim();
     const password = tPassword.trim();
     const username = code.toLowerCase();
+    const hasDigit = new RegExp("[0-9]");
     if (!code || !fullName || !password) {
       setStatusMsg("Enter Teacher Code, Full Name, and Password.");
       return;
     }
-    const rec = { code, fullName, username, password };
+if (hasDigit.test(fullName)) {
+      setStatusMsg("Numbers are not allowed in Full Name.");
+      return;
+    }
+    const rec = { code, fullName, username, password, role: "Teacher", staffCode: code };
     setTeachers((prev) => {
       const updated = prev.some((x) => x.code === code)
         ? prev.map((x) => (x.code === code ? rec : x))
         : [...prev, rec];
       writeJson(KEYS.TEACHERS, updated);
+      writeJson("ethio_uni_hub_teachers_v1", updated);
+      writeJson("ethio_uni_hub_staff_users_v1", updated);
       return updated;
     });
     setSelectedTeacherCode(code);
@@ -178,6 +175,11 @@ export default function HeadDashboard({ user, onLogout }) {
     const batch = (sBatch.trim() || "SEM2-BATCH-2").toUpperCase();
     if (!studentId || !fullName) {
       setStatusMsg("Enter Student ID and Full Name.");
+      return;
+    }
+const hasDigit = new RegExp("[0-9]");
+    if (hasDigit.test(fullName)) {
+      setStatusMsg("Numbers are not allowed in Full Name.");
       return;
     }
     const rec = { studentId, fullName, year: sYear, sem: sSem, batch };
@@ -263,11 +265,6 @@ export default function HeadDashboard({ user, onLogout }) {
       setStatusMsg("Register and select a course first.");
       return;
     }
-    const existingOwner = courseOwnerMap[course.code.toUpperCase()];
-    if (existingOwner && existingOwner !== teacher.code.toUpperCase()) {
-      setStatusMsg("Course " + course.code + " is already assigned to " + existingOwner + ". One course can only belong to one teacher.");
-      return;
-    }
     const chosenStudents = selectedStudentIds.length > 0
       ? filteredStudents.filter((s) => selectedStudentIds.includes(s.studentId))
       : filteredStudents;
@@ -346,7 +343,7 @@ export default function HeadDashboard({ user, onLogout }) {
           <h3 style={{ marginTop: 0 }}>Register Teacher</h3>
           <form onSubmit={handleAddTeacher} style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "14px" }}>
             <input value={tCode} onChange={(e) => setTCode(e.target.value)} placeholder="Teacher Code (T_AGERIE)" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
-            <input value={tName} onChange={(e) => setTName(e.target.value)} placeholder="Full Name" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
+            <input value={tName} onChange={(e) => setTName(e.target.value.replace(new RegExp("[0-9]", "g"), ""))} placeholder="Full Name" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
             <input type="password" value={tPassword} onChange={(e) => setTPassword(e.target.value)} placeholder="Password" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
             <button type="submit" style={{ padding: "8px 16px", borderRadius: "8px", background: "#16a34a", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700" }}>Save Teacher</button>
           </form>
@@ -358,7 +355,7 @@ export default function HeadDashboard({ user, onLogout }) {
           <h3 style={{ marginTop: 0 }}>Register Student</h3>
           <form onSubmit={handleAddStudent} style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "14px" }}>
             <input value={sId} onChange={(e) => setSId(e.target.value)} placeholder="Student ID" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
-            <input value={sName} onChange={(e) => setSName(e.target.value)} placeholder="Full Name" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
+            <input value={sName} onChange={(e) => setSName(e.target.value.replace(new RegExp("[0-9]", "g"), ""))} placeholder="Full Name" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
             <select value={sYear} onChange={(e) => setSYear(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option>Year 1</option><option>Year 2</option><option>Year 3</option><option>Year 4</option><option>Year 5</option></select>
             <select value={sSem} onChange={(e) => setSSem(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option>Sem 1</option><option>Sem 2</option></select>
             <input value={sBatch} onChange={(e) => setSBatch(e.target.value)} placeholder="Batch (SEM2-BATCH-2)" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
@@ -386,7 +383,7 @@ export default function HeadDashboard({ user, onLogout }) {
           <h3 style={{ marginTop: 0 }}>Assign Course & Send Batch</h3>
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "12px" }}>
             <select value={selectedTeacherCode} onChange={(e) => setSelectedTeacherCode(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option value="">-- Select Teacher --</option>{teachers.map((t) => <option key={t.code} value={t.code}>{t.fullName} ({t.code})</option>)}</select>
-            <select value={selectedCourseCode} onChange={(e) => setSelectedCourseCode(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option value="">-- Select Course --</option>{courses.map((c) => { const owner = courseOwnerMap[String(c.code).toUpperCase()]; const locked = owner && owner !== String(selectedTeacherCode).toUpperCase(); return <option key={c.code} value={c.code} disabled={locked}>{c.code} - {c.title}{owner ? " [" + owner + "]" : ""}</option>; })}</select>
+            <select value={selectedCourseCode} onChange={(e) => setSelectedCourseCode(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option value="">-- Select Course --</option>{courses.map((c) => <option key={c.code} value={c.code}>{c.code} - {c.title}</option>)}</select>
             <select value={batchFilter} onChange={(e) => setBatchFilter(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option value="ALL">All Batches</option>{batches.map((b) => <option key={b} value={b}>{b}</option>)}</select>
             <select value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option value="ALL">All Years</option><option>Year 1</option><option>Year 2</option><option>Year 3</option><option>Year 4</option><option>Year 5</option></select>
             <select value={semFilter} onChange={(e) => setSemFilter(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option value="ALL">All Sem</option><option>Sem 1</option><option>Sem 2</option></select>
