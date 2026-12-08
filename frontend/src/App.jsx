@@ -1289,3 +1289,9 @@ __v4RenderBadgeInto(el);
   window.addEventListener("DOMContentLoaded", replaceWelcomeCircle);
   setInterval(replaceWelcomeCircle, 350);
 }
+
+// STAFF_AUTH_ROUTING_V16
+if (typeof window !== "undefined") {
+  window.__STAFF_PROFILES_V16__ = {"STF01":{"id":"STF01","pass":"pass01","name":"MS Agerie","course":"Distributed Systems","courseCode":"INU3201","batch":"3RD-YR-SEM-2"},"STF02":{"id":"STF02","pass":"pass02","name":"Teacher STF02","course":"Internet Programming","courseCode":"INU3202","batch":"3RD-YR-SEM-2"},"STF03":{"id":"STF03","pass":"pass03","name":"Teacher STF03","course":"Mobile Software Engineering","courseCode":"INU3203","batch":"3RD-YR-SEM-2"},"STF04":{"id":"STF04","pass":"pass04","name":"Teacher STF04","course":"Advanced Database","courseCode":"INU3204","batch":"3RD-YR-SEM-2"},"STF05":{"id":"STF05","pass":"pass05","name":"Teacher STF05","course":"System Analysis and Design","courseCode":"INU3205","batch":"3RD-YR-SEM-2"},"STF06":{"id":"STF06","pass":"pass06","name":"Teacher STF06","course":"Computer Maintenance","courseCode":"INU3206","batch":"3RD-YR-SEM-2"},"STF07":{"id":"STF07","pass":"pass07","name":"Teacher STF07","course":"Multimedia Systems","courseCode":"INU3207","batch":"3RD-YR-SEM-2"}};
+}
+
