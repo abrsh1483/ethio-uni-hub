@@ -174,209 +174,35 @@ __v4RenderBadgeInto(el);
   setInterval(replaceWelcomeCircle, 350);
 }
 
-// CLEAN_FINAL_STABLE_V9
-if (typeof window !== "undefined" && !window.__CLEAN_FINAL_STABLE_V9__) {
-  window.__CLEAN_FINAL_STABLE_V9__ = true;
+// STABLE_AUTH_AND_GRADES_V10
+if (typeof window !== "undefined" && !window.__STABLE_AUTH_V10__) {
+  window.__STABLE_AUTH_V10__ = true;
 
-  function hasV9(v) {
-    return v !== undefined && v !== null && String(v).trim() !== "" && String(v).trim() !== "-";
-  }
-
-  function gradeV9(mid, assign, finalScore, totalScore, explicitGrade) {
-    if (hasV9(explicitGrade)) return String(explicitGrade).trim();
-    if (!hasV9(mid) && !hasV9(assign) && !hasV9(finalScore) && !hasV9(totalScore)) {
-      return "-";
-    }
-    const m = hasV9(mid) ? Number(mid) : 0;
-    const a = hasV9(assign) ? Number(assign) : 0;
-    const f = hasV9(finalScore) ? Number(finalScore) : 0;
-    const t = hasV9(totalScore) ? Number(totalScore) : (m + a + f);
-    if (Number.isNaN(t)) return "-";
-    if (t >= 90) return "A+";
-    if (t >= 85) return "A";
-    if (t >= 75) return "B+";
-    if (t >= 70) return "B";
-    if (t >= 50) return "C";
-    if (t >= 40) return "D";
-    return "F";
-  }
-
-  function getTeacherScoresV9() {
-    const out = [];
+  window.__clearAuthSession = function () {
     try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (!k || !/score|grade|result|mark|assessment|mid|final|assign/i.test(k)) continue;
-        const raw = localStorage.getItem(k);
-        if (!raw) continue;
-        const parsed = JSON.parse(raw);
-        const list = Array.isArray(parsed)
-          ? parsed
-          : (parsed && typeof parsed === "object" ? Object.values(parsed).flat() : []);
-        for (const item of list) {
-          if (item && typeof item === "object") {
-            const hasAny =
-              hasV9(item.mid) ||
-              hasV9(item.midScore) ||
-              hasV9(item.assignment) ||
-              hasV9(item.assignmentScore) ||
-              hasV9(item.assign) ||
-              hasV9(item.final) ||
-              hasV9(item.finalScore) ||
-              hasV9(item.examScore) ||
-              hasV9(item.score);
-            if (hasAny) out.push(item);
-          }
-        }
-      }
-    } catch (_) {}
-    return out;
-  }
-
-  function renderGradesV9() {
-    try {
-      const root = document.getElementById("root");
-      if (!root || !root.children.length) return;
-
-      const blocks = Array.from(root.querySelectorAll("div, section"));
-      const gradesBox = blocks.find((el) => {
-        const t = el.textContent || "";
-        return (t.includes("የሴሚስተር ውጤቶች") || t.includes("ውጤት ይመልከቱ")) && el.offsetHeight > 30;
+      ["ethio_uni_hub_current_user", "user", "currentUser", "token", "authToken", "role"].forEach((k) => {
+        window.localStorage.removeItem(k);
+        window.sessionStorage.removeItem(k);
       });
-      if (!gradesBox) return;
-
-      let wrap = gradesBox.querySelector("[data-v9-grades='1']");
-      if (!wrap) {
-        wrap = document.createElement("div");
-        wrap.dataset.v9Grades = "1";
-        wrap.style.marginTop = "12px";
-        wrap.style.padding = "12px";
-        wrap.style.borderRadius = "10px";
-        wrap.style.background = "rgba(2,6,23,0.75)";
-        wrap.style.border = "1px solid rgba(56,189,248,0.25)";
-        wrap.innerHTML =
-          '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">' +
-          '<input id="v9CourseCodeInput" type="text" placeholder="Course Code ያስገቡ (ለምሳሌ: ITEC3102)" style="flex:1;min-width:190px;padding:8px 10px;border-radius:8px;background:#0f172a;color:#fff;border:1px solid #475569;font-size:13px;" />' +
-          '<button id="v9OneBtn" type="button" style="padding:8px 12px;border-radius:8px;border:none;background:#0284c7;color:#fff;font-weight:700;cursor:pointer;font-size:13px;">በCourse Code እይ</button>' +
-          '<button id="v9AllBtn" type="button" style="padding:8px 12px;border-radius:8px;border:1px solid #38bdf8;background:transparent;color:#38bdf8;font-weight:700;cursor:pointer;font-size:13px;">ሁሉንም እይ</button>' +
-          '</div>' +
-          '<div id="v9TableArea" style="overflow-x:auto;"></div>';
-        gradesBox.appendChild(wrap);
-      }
-
-      const inp = wrap.querySelector("#v9CourseCodeInput");
-      const oneBtn = wrap.querySelector("#v9OneBtn");
-      const allBtn = wrap.querySelector("#v9AllBtn");
-      const area = wrap.querySelector("#v9TableArea");
-
-      const pageTxt = root.textContent || "";
-      const idMatch = pageTxt.match(/INUd+/i);
-      const sid = idMatch ? idMatch[0].toUpperCase() : "";
-
-      const entries = getTeacherScoresV9().filter((r) => {
-        const rowSid = String(r.studentId || r.student_id || r.sid || r.id || "").trim().toUpperCase();
-        return !sid || !rowSid || rowSid === sid;
-      });
-
-      const drawRows = (codeFilter) => {
-        const q = String(codeFilter || "").trim().toUpperCase();
-        const rows = q
-          ? entries.filter((r) => {
-              const c = String(r.courseCode || r.course_code || r.code || r.course || r.subject || "")
-                .trim()
-                .toUpperCase();
-              return c.includes(q);
-            })
-          : entries;
-
-        if (!rows.length) {
-          area.innerHTML =
-            '<div style="padding:10px;border-radius:8px;background:rgba(15,23,42,0.8);color:#cbd5e1;font-size:13px;">' +
-            (q
-              ? 'ለ "' + q + '" Course Code መምህሩ የሞላው ውጤት አልተገኘም።'
-              : 'መምህሩ እስካሁን የሞላው ውጤት የለም። (Mid, Assignment, Final, Grade መምህሩ ሲሞላ እዚህ ይታያል)') +
-            '</div>';
-          return;
-        }
-
-        const body = rows
-          .map((r) => {
-            const cVal = r.courseCode || r.course_code || r.code || r.course || r.subject || "-";
-            const mVal = hasV9(r.mid) ? r.mid : hasV9(r.midScore) ? r.midScore : "-";
-            const aVal = hasV9(r.assignment)
-              ? r.assignment
-              : hasV9(r.assignmentScore)
-                ? r.assignmentScore
-                : hasV9(r.assign)
-                  ? r.assign
-                  : "-";
-            const fVal = hasV9(r.final) ? r.final : hasV9(r.finalScore) ? r.finalScore : "-";
-            const tVal = hasV9(r.total) ? r.total : hasV9(r.score) ? r.score : "";
-            const gVal = gradeV9(mVal, aVal, fVal, tVal, r.grade);
-
-            return (
-              '<tr style="border-bottom:1px solid rgba(148,163,184,0.2);">' +
-              '<td style="padding:8px 10px;color:#f8fafc;font-weight:700;">' + cVal + '</td>' +
-              '<td style="padding:8px 10px;color:#e2e8f0;text-align:center;">' + mVal + '</td>' +
-              '<td style="padding:8px 10px;color:#e2e8f0;text-align:center;">' + aVal + '</td>' +
-              '<td style="padding:8px 10px;color:#e2e8f0;text-align:center;">' + fVal + '</td>' +
-              '<td style="padding:8px 10px;color:#34d399;font-weight:700;text-align:center;">' + gVal + '</td>' +
-              '</tr>'
-            );
-          })
-          .join("");
-
-        area.innerHTML =
-          '<table style="width:100%;border-collapse:collapse;font-size:13px;background:rgba(15,23,42,0.9);border-radius:8px;overflow:hidden;">' +
-          '<thead><tr style="background:rgba(30,41,59,0.95);color:#38bdf8;">' +
-          '<th style="padding:9px 10px;text-align:left;">Course Code</th>' +
-          '<th style="padding:9px 10px;text-align:center;">Mid</th>' +
-          '<th style="padding:9px 10px;text-align:center;">Assignment</th>' +
-          '<th style="padding:9px 10px;text-align:center;">Final</th>' +
-          '<th style="padding:9px 10px;text-align:center;">Grade</th>' +
-          '</tr></thead><tbody>' + body + '</tbody></table>';
-      };
-
-      if (!wrap.dataset.v9Bound) {
-        wrap.dataset.v9Bound = "1";
-        oneBtn.addEventListener("click", function () { drawRows(inp.value); });
-        allBtn.addEventListener("click", function () {
-          inp.value = "";
-          drawRows("");
-        });
-        inp.addEventListener("input", function () { drawRows(inp.value); });
-      }
-
-      drawRows(inp.value);
     } catch (_) {}
-  }
+  };
 
   document.addEventListener(
     "click",
     function (e) {
       const btn = e.target && e.target.closest ? e.target.closest("button, a, [role='button']") : null;
       if (!btn) return;
-      const label = String(btn.textContent || "").trim().toLowerCase();
+      const txt = String(btn.textContent || "").trim().toLowerCase();
       const aria = String(btn.getAttribute("aria-label") || "").trim().toLowerCase();
-      if (label === "ውጣ" || label === "logout" || label === "log out" || aria.includes("logout")) {
-        if (typeof e.preventDefault === "function") e.preventDefault();
-        if (typeof e.stopPropagation === "function") e.stopPropagation();
-        if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
-        try {
-          ["ethio_uni_hub_current_user", "user", "currentUser", "token", "authToken"].forEach((k) => {
-            window.localStorage.removeItem(k);
-            window.sessionStorage.removeItem(k);
-          });
-        } catch (_) {}
-        window.location.reload();
+      if (txt === "ውጣ" || txt === "logout" || txt === "log out" || aria.includes("logout")) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        window.__clearAuthSession();
+        window.location.href = window.location.origin + "/";
       }
     },
     true
   );
-
-  if (document.documentElement) {
-    new MutationObserver(renderGradesV9).observe(document.documentElement, { childList: true, subtree: true });
-  }
-  window.addEventListener("load", renderGradesV9);
 }
 
