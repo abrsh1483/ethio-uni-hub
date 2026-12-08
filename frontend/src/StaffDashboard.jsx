@@ -1,188 +1,5 @@
-
-// SEEDED_AUTH_USERS_PATCH
-const __PATCH_SEED_TEACHERS = [{"staffCode":"STF01","code":"STF01","fullName":"Agerie B.","password":"pass01","headOwner":""},{"staffCode":"STF02","code":"STF02","fullName":"Anteneh B.","password":"pass02","headOwner":""},{"staffCode":"STF03","code":"STF03","fullName":"Bitew M.","password":"pass03","headOwner":""},{"staffCode":"STF04","code":"STF04","fullName":"Dr. Yirga","password":"pass04","headOwner":""},{"staffCode":"STF05","code":"STF05","fullName":"Haymanot M.","password":"pass05","headOwner":""},{"staffCode":"STF06","code":"STF06","fullName":"Nigusu Y.","password":"pass06","headOwner":""},{"staffCode":"STF07","code":"STF07","fullName":"Simachew M.","password":"pass07","headOwner":""}];
-const __PATCH_SEED_STUDENTS = [{"studentId":"INU1600659","fullName":"ABEBAW YIHUN WORKNEH","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1600700","fullName":"ABRHAM BIRHAN GETAHUN","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1600702","fullName":"ABRHAM MINALE BELETE","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1600723","fullName":"ADDISU AYNIE BEYENE","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1600734","fullName":"ADDISU WOLELAW KASSAHUN","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1600775","fullName":"ALEMNEH TECHANE KEBEDE","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1600826","fullName":"ANTENEH TILAHUN ANILEY","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1600918","fullName":"BELAYNEW NEGA DEMSSIE","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1600969","fullName":"BIRHANAU WORKAYEHU TILAHUN","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601023","fullName":"DAMTIE ALEBACHEW CHERIE","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601026","fullName":"DANIEL BERIE TAREKEGN","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601071","fullName":"DEREJE GETACHEW AYALEW","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1702047","fullName":"ELIAS HIMANOT MENGIST","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601118","fullName":"EMEBET MELESE MOLLA","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601150","fullName":"ESUBALEW AGEDEW AGAJE","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601187","fullName":"FIKADU WASIE ABEBE","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1702046","fullName":"Getent Dessie Chekol","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601871","fullName":"GIRMAW BELAYNEH MULUALEM","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601269","fullName":"HABITAMU BELAY KEBEDE","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601305","fullName":"HANNA YENEW TSEDALU","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601478","fullName":"MOLLA TESSEMA KASSAHUN","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601498","fullName":"MULUSEW LAKE TEMESGEN","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601525","fullName":"NIGUSSIE BIRHAN ALEBEL","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601572","fullName":"SEWASEW ASSEFA WOLDE","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601587","fullName":"SIMR NEGA AKANAW","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601595","fullName":"SNEWERK YASAB MEKONEN","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601617","fullName":"TAYE YESHIWAS DAGNE","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601915","fullName":"TIRUDIL TADDESE KEBEDE","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601692","fullName":"TSION ABEL LULU","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601731","fullName":"YALEMTSEHAY ABEBE DEMEKE","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601921","fullName":"YESHALEM WORKNEH TEFERA","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601776","fullName":"YIBELTAL MELKAMU WUBALE","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601783","fullName":"YIGERMAL ALEMU MELESE","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601797","fullName":"YIRGALEM AGALU KASSIE","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601802","fullName":"YITAYAL MELAK MELESE","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601810","fullName":"YOHANNIS MELKAMU BELAY","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""},{"studentId":"INU1601856","fullName":"ZEWUDU DERSOLIGN GUADIE","year":"Year 3","sem":"Sem 2","batch":"3RD-YR-SEM-2","password":"stud123","headOwner":""}];
-
-function __patchGetTeachers() {
-  const m = new Map();
-  for (const t of __PATCH_SEED_TEACHERS) {
-    const k = String(t.staffCode || t.code || "").trim().toUpperCase();
-    if (k) m.set(k, { staffCode: k, code: k, fullName: t.fullName || k, password: String(t.password || "") });
-  }
-  for (const key of ["ethio_uni_hub_head_teachers_v1", "ethio_uni_hub_teachers_v1", "ethio_uni_hub_staff_users_v1"]) {
-    try {
-      const arr = JSON.parse(window.localStorage.getItem(key) || "[]");
-      if (Array.isArray(arr)) {
-        for (const t of arr) {
-          const k = String(t.staffCode || t.code || t.username || "").trim().toUpperCase();
-          if (!k) continue;
-          const prev = m.get(k) || {};
-          m.set(k, {
-            staffCode: k,
-            code: k,
-            fullName: String(t.fullName || t.name || prev.fullName || k).trim(),
-            password: String(t.password !== undefined && t.password !== "" ? t.password : (prev.password || ""))
-          });
-        }
-      }
-    } catch {}
-  }
-  return Array.from(m.values());
-}
-
-function __patchGetStudents() {
-  const m = new Map();
-  for (const s of __PATCH_SEED_STUDENTS) {
-    const k = String(s.studentId || s.id || "").trim().toUpperCase();
-    if (k) m.set(k, {
-      studentId: k,
-      fullName: String(s.fullName || k).trim(),
-      batch: String(s.batch || "3RD-YR-SEM-2"),
-      year: String(s.year || "Year 3"),
-      sem: String(s.sem || "Sem 2"),
-      password: String(s.password || "stud123")
-    });
-  }
-  for (const key of ["ethio_uni_hub_head_students_v1", "ethio_uni_hub_students_v1"]) {
-    try {
-      const arr = JSON.parse(window.localStorage.getItem(key) || "[]");
-      if (Array.isArray(arr)) {
-        for (const s of arr) {
-          const k = String(s.studentId || s.id || "").trim().toUpperCase();
-          if (!k) continue;
-          const prev = m.get(k) || {};
-          m.set(k, {
-            studentId: k,
-            fullName: String(s.fullName || s.name || prev.fullName || k).trim(),
-            batch: String(s.batch || prev.batch || "3RD-YR-SEM-2"),
-            year: String(s.year || prev.year || "Year 3"),
-            sem: String(s.sem || prev.sem || "Sem 2"),
-            password: String(s.password || prev.password || "stud123")
-          });
-        }
-      }
-    } catch {}
-  }
-  return Array.from(m.values());
-}
-
-function __patchTryDirectLogin(idCandidate, passCandidate, roleHint) {
-  const idNorm = String(idCandidate || "").trim().toUpperCase();
-  const pwNorm = String(passCandidate || "").trim();
-  if (!idNorm || !pwNorm) return null;
-
-  const rHint = String(roleHint || "").toLowerCase();
-  if (!rHint.includes("student")) {
-    const t = __patchGetTeachers().find((x) => x.staffCode === idNorm && String(x.password).trim() === pwNorm);
-    if (t) {
-      return {
-        username: t.staffCode,
-        staffCode: t.staffCode,
-        fullName: t.fullName,
-        full_name: t.fullName,
-        role: "Teacher"
-      };
-    }
-  }
-  if (!rHint.includes("teacher") && !rHint.includes("staff") && !rHint.includes("head") && !rHint.includes("admin")) {
-    const s = __patchGetStudents().find((x) => x.studentId === idNorm && String(x.password).trim() === pwNorm);
-    if (s) {
-      return {
-        username: s.studentId,
-        studentId: s.studentId,
-        fullName: s.fullName,
-        full_name: s.fullName,
-        batch: s.batch,
-        year: s.year,
-        sem: s.sem,
-        role: "Student"
-      };
-    }
-  }
-  return null;
-}
-
-import React from "react";
 import { useEffect, useState } from "react";
 import RegistrarFormModal from "./RegistrarFormModal";
-
-const ROSTER_BY_KEY = new Map();
-[
-  { student_id: 1, institution_student_id: "INU1600659", full_name: "ABEBAW YIHUN WORKNEH" },
-  { student_id: 2, institution_student_id: "INU1600700", full_name: "ABRHAM BIRHAN GETAHUN" },
-  { student_id: 3, institution_student_id: "INU1600702", full_name: "ABRHAM MINALE BELETE" },
-  { student_id: 4, institution_student_id: "INU1600723", full_name: "ADDISU AYNIE BEYENE" },
-  { student_id: 5, institution_student_id: "INU1600734", full_name: "ADDISU WOLELAW KASSAHUN" },
-  { student_id: 6, institution_student_id: "INU1600775", full_name: "ALEMNEH TECHANE KEBEDE" },
-  { student_id: 7, institution_student_id: "INU1600826", full_name: "ANTENEH TILAHUN ANILEY" },
-  { student_id: 8, institution_student_id: "INU1600918", full_name: "BELAYNEW NEGA DEMSSIE" },
-  { student_id: 9, institution_student_id: "INU1600969", full_name: "BIRHANAU WORKAYEHU TILAHUN" },
-  { student_id: 10, institution_student_id: "INU1601023", full_name: "DAMTIE ALEBACHEW CHERIE" },
-  { student_id: 11, institution_student_id: "INU1601026", full_name: "DANIEL BERIE TAREKEGN" },
-  { student_id: 12, institution_student_id: "INU1601071", full_name: "DEREJE GETACHEW AYALEW" },
-  { student_id: 13, institution_student_id: "INU1702047", full_name: "ELIAS HIMANOT MENGIST" },
-  { student_id: 14, institution_student_id: "INU1601118", full_name: "EMEBET MELESE MOLLA" },
-  { student_id: 15, institution_student_id: "INU1601150", full_name: "ESUBALEW AGEDEW AGAJE" },
-  { student_id: 16, institution_student_id: "INU1601187", full_name: "FIKADU WASIE ABEBE" },
-  { student_id: 17, institution_student_id: "INU1702046", full_name: "Getent Dessie Chekol" },
-  { student_id: 18, institution_student_id: "INU1601871", full_name: "GIRMAW BELAYNEH MULUALEM" },
-  { student_id: 19, institution_student_id: "INU1601269", full_name: "HABITAMU BELAY KEBEDE" },
-  { student_id: 20, institution_student_id: "INU1601305", full_name: "HANNA YENEW TSEDALU" },
-  { student_id: 21, institution_student_id: "INU1601478", full_name: "MOLLA TESSEMA KASSAHUN" },
-  { student_id: 22, institution_student_id: "INU1601498", full_name: "MULUSEW LAKE TEMESGEN" },
-  { student_id: 23, institution_student_id: "INU1601525", full_name: "NIGUSSIE BIRHAN ALEBEL" },
-  { student_id: 24, institution_student_id: "INU1601572", full_name: "SEWASEW ASSEFA WOLDE" },
-  { student_id: 25, institution_student_id: "INU1601587", full_name: "SIMR NEGA AKANAW" },
-  { student_id: 26, institution_student_id: "INU1601595", full_name: "SNEWERK YASAB MEKONEN" },
-  { student_id: 27, institution_student_id: "INU1601617", full_name: "TAYE YESHIWAS DAGNE" },
-  { student_id: 28, institution_student_id: "INU1601915", full_name: "TIRUDIL TADDESE KEBEDE" },
-  { student_id: 29, institution_student_id: "INU1601692", full_name: "TSION ABEL LULU" },
-  { student_id: 30, institution_student_id: "INU1601731", full_name: "YALEMTSEHAY ABEBE DEMEKE" },
-  { student_id: 31, institution_student_id: "INU1601921", full_name: "YESHALEM WORKNEH TEFERA" },
-  { student_id: 32, institution_student_id: "INU1601776", full_name: "YIBELTAL MELKAMU WUBALE" },
-  { student_id: 33, institution_student_id: "INU1601783", full_name: "YIGERMAL ALEMU MELESE" },
-  { student_id: 34, institution_student_id: "INU1601797", full_name: "YIRGALEM AGALU KASSIE" },
-  { student_id: 35, institution_student_id: "INU1601802", full_name: "YITAYAL MELAK MELESE" },
-  { student_id: 36, institution_student_id: "INU1601810", full_name: "YOHANNIS MELKAMU BELAY" },
-  { student_id: 37, institution_student_id: "INU1601856", full_name: "ZEWUDU DERSOLIGN GUADIE" },
-].forEach((item) => {
-  ROSTER_BY_KEY.set(String(item.student_id), item);
-  ROSTER_BY_KEY.set(String(item.institution_student_id).toUpperCase(), item);
-});
-
-function resolveStudentIdentity(entry, allStudents = []) {
-  if (entry && typeof entry === "object") {
-    const rawId = String(entry.institution_student_id || entry.student_code || entry.student_id || entry.id || "").trim();
-    const matchedProp = allStudents.find(
-      (st) => String(st.student_id) === String(entry.student_id) ||
-              String(st.institution_student_id || "").toUpperCase() === rawId.toUpperCase()
-    );
-    const matchedRoster = ROSTER_BY_KEY.get(String(entry.student_id)) || ROSTER_BY_KEY.get(rawId.toUpperCase());
-    const idText =
-      matchedProp?.institution_student_id ||
-      matchedRoster?.institution_student_id ||
-      entry.institution_student_id ||
-      rawId ||
-      "N/A";
-    const nameText =
-      entry.full_name ||
-      entry.student_name ||
-      entry.name ||
-      matchedProp?.full_name ||
-      matchedRoster?.full_name ||
-      "Student";
-    return { idText, nameText, label: `${idText} — ${nameText}` };
-  }
-  const keyStr = String(entry ?? "").trim();
-  const matchedProp = allStudents.find(
-    (st) => String(st.student_id) === keyStr || String(st.institution_student_id || "").toUpperCase() === keyStr.toUpperCase()
-  );
-  const matchedRoster = ROSTER_BY_KEY.get(keyStr) || ROSTER_BY_KEY.get(keyStr.toUpperCase());
-  const idText = matchedProp?.institution_student_id || matchedRoster?.institution_student_id || keyStr || "N/A";
-  const nameText = matchedProp?.full_name || matchedRoster?.full_name || "Student";
-  return { idText, nameText, label: `${idText} — ${nameText}` };
-}
-
 
 const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 const API_BASE = ENV_ORIGIN
@@ -210,7 +27,6 @@ export default function StaffDashboard({
   onUpdateRegistration,
   onRefresh,
 }) {
-  const [showPassword, setShowPassword] = React.useState(false);
   const isAm = lang === "am";
   const role = String(staffUser?.role || "staff").trim().toLowerCase();
   const isAdmin = role === "admin";
@@ -697,7 +513,6 @@ export default function StaffDashboard({
     ? "የሬጅስትራር ሚና፦ የጋራ (Common) ኮርሶችን ያለ 1-to-1 ገደብ ይመድባል፣ የተማሪ ባቾችን ለ Department Head ይልካል፣ የምዝገባ ጥያቄዎችን ያጸድቃል፣ ውጤት ይለቃል፣ እና PDF ይጭናል።"
     : "Registrar Scope: Assigns common courses without 1-to-1 limits, sends student batches to Head, approves registrations, releases grades, and uploads PDFs.";
 
-  const [__pwVisible, set__pwVisible] = React.useState(false);
   return (
     <div style={pageWrapStyle}>
       {/* Header & Profile Card */}
@@ -1083,7 +898,7 @@ export default function StaffDashboard({
                 </tr>
               ) : (
                 filteredStudents.map((s) => (
-                  <tr key={resolveStudentIdentity(s.student_id, typeof students !== "undefined" ? students : []).label}>
+                  <tr key={s.student_id}>
                     <td style={tdStyle}>
                       <input
                         type="checkbox"
@@ -1481,4 +1296,3 @@ function filterBtn(active) {
     cursor: "pointer",
   };
 }
-

@@ -1,23 +1,4 @@
-// STUDENT_SAFE_RENDER_GUARD
-import StudentOnlineExamRunner from "./StudentOnlineExamRunner";
-import { DISTRIBUTED_SYSTEMS_EXAM_BANK, gradeExamSubmission } from "./distributedSystemsExamBank";
 import { useEffect, useRef, useState } from "react";
-
-function getAvailableExamsForStudent() {
-  let saved = [];
-  try {
-    saved = JSON.parse(localStorage.getItem("ethio_uni_hub_published_exams_v1") || "[]");
-  } catch {}
-  const defaultExam = {
-    id: "DS-3102-DEFAULT",
-    courseCode: "ITEC3102",
-    batchCode: "SEM2-BATCH-1",
-    verificationCode: "DS2026",
-    durationMinutes: 60,
-    questions: DISTRIBUTED_SYSTEMS_EXAM_BANK.questions,
-  };
-  return Array.isArray(saved) && saved.length > 0 ? saved : [defaultExam];
-}
 
 const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 const API_BASE = ENV_ORIGIN
@@ -555,7 +536,7 @@ export default function StudentExamPortal({
 
               {totalQ > 1 && (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 14 }}>
-                  {(Array.isArray(activeExam.questions) ? activeExam.questions : []).map((_, idx) => {
+                  {activeExam.questions.map((_, idx) => {
                     const answered = String(answers[idx] || "").trim() !== "";
                     return (
                       <button
