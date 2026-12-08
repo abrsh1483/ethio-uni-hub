@@ -1,3 +1,4 @@
+import React from "react";
 import { useEffect, useState } from "react";
 import RegistrarFormModal from "./RegistrarFormModal";
 
@@ -105,6 +106,7 @@ export default function StaffDashboard({
   onUpdateRegistration,
   onRefresh,
 }) {
+  const [showPassword, setShowPassword] = React.useState(false);
   const isAm = lang === "am";
   const role = String(staffUser?.role || "staff").trim().toLowerCase();
   const isAdmin = role === "admin";

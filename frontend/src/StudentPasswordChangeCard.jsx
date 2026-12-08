@@ -1,3 +1,4 @@
+import React from "react";
 import { useState } from "react";
 
 const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
@@ -17,6 +18,7 @@ function getStoredToken() {
 }
 
 export default function StudentPasswordChangeCard({ student, isAm = false }) {
+  const [showPassword, setShowPassword] = React.useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");

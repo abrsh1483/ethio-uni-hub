@@ -1,3 +1,4 @@
+import React from "react";
 import { useEffect, useState } from "react";
 
 const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
@@ -23,6 +24,7 @@ export default function AdminDashboard({
   onToggleGradePermission,
   onRefresh,
 }) {
+  const [showPassword, setShowPassword] = React.useState(false);
   const isAm = lang === "am";
   const resolvedRole = String(actorRole || staffUser?.role || "admin").toLowerCase();
   const [section, setSection] = useState("control");

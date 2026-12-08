@@ -1,3 +1,4 @@
+import React from "react";
 import { useEffect, useState } from "react";
 
 const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
@@ -31,6 +32,7 @@ export default function StudentCourseRegistrationFormModal({
   onSubmitRegistrationForm,
   onDirectToHead,
 }) {
+  const [showPassword, setShowPassword] = React.useState(false);
   const [studentId, setStudentId] = useState(student?.institution_student_id || "");
   const [fullName, setFullName] = useState(student?.full_name || "");
   const [department, setDepartment] = useState(

@@ -34,6 +34,7 @@ export default function StudentDashboard({
   onOpenRegistrarForm,
   lang = "am",
 }) {
+  const [showPassword, setShowPassword] = React.useState(false);
 const isAm = lang === "am";
 
   const [tab, setTab] = useState("results");

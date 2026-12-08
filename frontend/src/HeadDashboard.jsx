@@ -54,6 +54,7 @@ async function getApi(url) {
 }
 
 export default function HeadDashboard({ user, onLogout }) {
+  const [showPassword, setShowPassword] = React.useState(false);
   const headUsername = "head123";
   const headDisplayName = (user && (user.full_name || user.fullName || user.name)) || "Department Head";
 
