@@ -1104,7 +1104,7 @@ if (typeof window !== "undefined" && !window.__CLEAN_WORKING_3LINE_NO_BOX_V42__)
   setTimeout(runCleanStudentLayout, 200);
 }
 
-// UNBOX_STUDENT_ACTIONS_V43
+
 if (typeof window !== "undefined" && !window.__UNBOX_STUDENT_ACTIONS_V43__) {
   window.__UNBOX_STUDENT_ACTIONS_V43__ = true;
 
@@ -1327,5 +1327,247 @@ if (typeof window !== "undefined" && !window.__UNBOX_STUDENT_ACTIONS_V43__) {
   window.addEventListener("resize", stripBoxesAroundStudentItems);
   window.addEventListener("click", () => setTimeout(stripBoxesAroundStudentItems, 80), true);
   setTimeout(stripBoxesAroundStudentItems, 200);
+}
+
+// DEDUP_AND_UNBOX_EXAM_RESULT_V44
+if (typeof window !== "undefined" && !window.__DEDUP_AND_UNBOX_EXAM_RESULT_V44__) {
+  window.__DEDUP_AND_UNBOX_EXAM_RESULT_V44__ = true;
+
+  const dedupAndUnboxStudentItems = () => {
+    try {
+      const bodyText = (document.body && document.body.innerText) || "";
+      const isStudentPage =
+        /ROLE:\s*STUDENT/i.test(bodyText) ||
+        /Student Dashboard/i.test(bodyText) ||
+        /የተማሪ ዳሽቦርድ/i.test(bodyText) ||
+        /STUDENT PORTAL/i.test(bodyText) ||
+        /የተማሪ አካዳሚክ ፖርታል/i.test(bodyText) ||
+        /INU CHAT BOT/i.test(bodyText);
+
+      // Remove unwanted tables
+      if (isStudentPage) {
+        document.querySelectorAll("table").forEach((tbl) => tbl.remove());
+      }
+
+      // Remove duplicate generated blocks or extra hamburger buttons
+      ["#inu-student-services-group", "#inu-student-welcome-chatbot-banner"].forEach((sel) => {
+        const els = Array.from(document.querySelectorAll(sel));
+        els.slice(1).forEach((el) => el.remove());
+      });
+
+      const allHbs = Array.from(
+        document.querySelectorAll(
+          "#inu-nav-hamburger-btn, #inu-top-3line-btn, #inu-three-line-btn, #inu-single-3line-menu, #inu-working-3line-btn"
+        )
+      );
+      allHbs.slice(1).forEach((b) => b.remove());
+
+      if (isStudentPage) {
+        // Deduplicate "ውጤት ይመልከቱ" and "ኦንላይን ፈተና" so each appears only once
+        const seenActionKeys = new Set();
+        const actionNodes = Array.from(document.querySelectorAll("a, button, [role='button']"));
+        actionNodes.forEach((el) => {
+          if (el.id === "inu-working-3line-btn") return;
+          const raw = (el.textContent || "").trim();
+          const norm = raw.replace(/\s+/g, " ");
+          let key = "";
+          if (/ውጤት\s*ይመልከቱ|view\s*result/i.test(norm)) key = "RESULT_ACTION";
+          else if (/ኦንላይን\s*ፈተና|online\s*exam/i.test(norm)) key = "EXAM_ACTION";
+          else if (/telegram|1483_bot/i.test(norm)) key = "TELEGRAM_ACTION";
+
+          if (key) {
+            if (seenActionKeys.has(key)) {
+              const parentBox = el.closest("div, li, article");
+              if (parentBox && parentBox.children.length === 1 && (parentBox.textContent || "").trim() === raw) {
+                parentBox.remove();
+              } else {
+                el.remove();
+              }
+            } else {
+              seenActionKeys.add(key);
+            }
+          }
+        });
+
+        // Strip boxes/cards below or around "ውጤት ይመልከቱ" and "ኦንላይን ፈተና"
+        const allBoxes = Array.from(document.querySelectorAll("main div, main section, main article, section div"));
+        allBoxes.forEach((box) => {
+          const t = (box.textContent || "").trim();
+          if (/ውጤት\s*ይመልከቱ|ኦንላይን\s*ፈተና|INU CHAT BOT/i.test(t) && t.length < 400) {
+            box.style.setProperty("background", "transparent", "important");
+            box.style.setProperty("background-color", "transparent", "important");
+            box.style.setProperty("border", "none", "important");
+            box.style.setProperty("border-radius", "0", "important");
+            box.style.setProperty("box-shadow", "none", "important");
+          }
+        });
+
+        // Hide "የተማሪ አካዳሚክ ፖርታል (Student Dashboard)"
+        Array.from(document.querySelectorAll("h1, h2, h3, h4, p, div, span")).forEach((el) => {
+          const t = (el.textContent || "").trim();
+          if (
+            (t === "የተማሪ አካዳሚክ ፖርታል (Student Dashboard)" ||
+              /^የተማሪ አካዳሚክ ፖርታል\s*\(Student Dashboard\)$/i.test(t)) &&
+            el.children.length <= 1
+          ) {
+            el.style.setProperty("display", "none", "important");
+          }
+        });
+      }
+
+      let styleEl = document.getElementById("inu-v44-style");
+      if (!styleEl) {
+        styleEl = document.createElement("style");
+        styleEl.id = "inu-v44-style";
+        document.head.appendChild(styleEl);
+      }
+
+      const studentCss = isStudentPage
+        ? `
+          html, body, #root {
+            background-color: #05111b !important;
+            background-image: url("/student-bg.jpg"), url("/student-bg.png"), url("/student-bg.svg") !important;
+            background-size: cover !important;
+            background-position: center center !important;
+            background-repeat: no-repeat !important;
+            background-attachment: fixed !important;
+            min-height: 100vh !important;
+          }
+
+          body > div,
+          #root > div,
+          main,
+          section,
+          article,
+          main div,
+          section div,
+          main button,
+          main a,
+          section button,
+          section a {
+            background: transparent !important;
+            background-color: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+          }
+
+          table, thead, tbody, tr, th, td {
+            display: none !important;
+          }
+        `
+        : "";
+
+      styleEl.textContent = `
+        ${studentCss}
+        html, body, #root {
+          max-width: 100vw !important;
+          overflow-x: hidden !important;
+          box-sizing: border-box !important;
+        }
+        *, *::before, *::after {
+          box-sizing: border-box !important;
+        }
+
+        #inu-nav-hamburger-btn,
+        #inu-top-3line-btn,
+        #inu-three-line-btn,
+        #inu-single-3line-menu,
+        main button[aria-label*="Menu"],
+        main button[aria-label*="menu"] {
+          display: none !important;
+        }
+
+        #inu-working-3line-btn {
+          display: none;
+          align-items: center;
+          justify-content: center;
+          width: 40px;
+          height: 40px;
+          border-radius: 6px;
+          border: 1px solid rgba(125, 211, 252, 0.55);
+          background: transparent !important;
+          color: #f8fafc;
+          font-size: 21px;
+          cursor: pointer;
+          flex-shrink: 0;
+          z-index: 999;
+        }
+
+        @media (max-width: 768px) {
+          #inu-working-3line-btn {
+            display: inline-flex !important;
+          }
+
+          header nav:not(.inu-3line-active),
+          header .nav-links:not(.inu-3line-active),
+          header > div:last-child:not(.inu-3line-active) {
+            display: none !important;
+          }
+
+          .inu-3line-active {
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 8px !important;
+            width: 100% !important;
+            padding: 8px 0 !important;
+          }
+        }
+
+        #inu-student-welcome-chatbot-banner {
+          margin: 10px 0 12px;
+          color: #e0f2fe;
+          font-weight: 700;
+          font-size: 14px;
+        }
+      `;
+
+      const header = document.querySelector("header") || document.querySelector("nav")?.parentElement;
+      if (header && !document.getElementById("inu-working-3line-btn")) {
+        const btn = document.createElement("button");
+        btn.id = "inu-working-3line-btn";
+        btn.type = "button";
+        btn.setAttribute("aria-label", "Toggle Navigation Menu");
+        btn.innerHTML = "&#9776;";
+
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const navGroups = header.querySelectorAll("nav, .nav-links, > div:last-child");
+          navGroups.forEach((grp) => {
+            if (grp !== btn && !grp.contains(btn)) {
+              grp.classList.toggle("inu-3line-active");
+            }
+          });
+        });
+
+        header.appendChild(btn);
+      }
+
+      if (!isStudentPage) return;
+
+      if (!document.getElementById("inu-student-welcome-chatbot-banner")) {
+        const banner = document.createElement("div");
+        banner.id = "inu-student-welcome-chatbot-banner";
+        banner.textContent = "እንኳን ደህና መጡ ወደ INU CHAT BOT";
+
+        const allNodes = Array.from(document.querySelectorAll("h1, h2, h3, p, div"));
+        const studentNameEl = allNodes.find(
+          (el) => /ABRHAM MINALE|INU1600702/i.test(el.textContent || "") && el.children.length === 0
+        );
+
+        if (studentNameEl && studentNameEl.parentElement) {
+          studentNameEl.parentElement.insertAdjacentElement("afterend", banner);
+        } else {
+          const mainEl = document.querySelector("main") || document.body;
+          mainEl.insertBefore(banner, mainEl.firstChild);
+        }
+      }
+    } catch (_) {}
+  };
+
+  window.addEventListener("load", dedupAndUnboxStudentItems);
+  window.addEventListener("resize", dedupAndUnboxStudentItems);
+  window.addEventListener("click", () => setTimeout(dedupAndUnboxStudentItems, 80), true);
+  setTimeout(dedupAndUnboxStudentItems, 200);
 }
 
