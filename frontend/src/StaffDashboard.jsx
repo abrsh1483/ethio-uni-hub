@@ -9,76 +9,57 @@ function safeParse(raw, fallback) {
   }
 }
 
-function buildStudentDirectoryFromStorage() {
-  const byId = new Map();
-  const byIndex = new Map();
+function isPureNumberToken(val) {
+  return /^\d+$/.test(String(val || "").trim());
+}
 
-  const registerCandidate = (obj, fallbackBatch = "") => {
-    if (!obj || typeof obj !== "object") return;
-    const id = String(
-      obj.student_id || obj.studentId || obj.stuId || obj.sid || obj.id || obj.code || obj.rollNo || ""
-    ).trim();
-    const name = String(
-      obj.full_name || obj.fullName || obj.studentName || obj.student_name || obj.name || obj.username || ""
-    ).trim();
-    const batch = String(obj.batch || obj.batchName || obj.batch_code || fallbackBatch || "").trim();
+function extractStudentRecord(obj, fallbackBatch = "", fallbackCourse = "") {
+  if (!obj || typeof obj !== "object") return null;
 
-    if (id && name) {
-      byId.set(id.toLowerCase(), { id, name, batch });
-    } else if (id) {
-      const existing = byId.get(id.toLowerCase());
-      if (!existing) byId.set(id.toLowerCase(), { id, name: id, batch });
-    }
+  const candidateIds = [
+    obj.student_id,
+    obj.studentId,
+    obj.stuId,
+    obj.sid,
+    obj.id,
+    obj.code,
+    obj.studentCode,
+    obj.roll_no,
+    obj.rollNo
+  ]
+    .map((v) => String(v || "").trim())
+    .filter((v) => v && v.toLowerCase() !== "assigned" && v.toLowerCase() !== "n/a");
 
-    const numKey = String(obj.index || obj.no || obj.number || obj.serial || "").trim();
-    if (numKey && (id || name)) {
-      byIndex.set((batch ? batch + "::" : "") + numKey, {
-        id: id || numKey,
-        name: name || id || ("Student #" + numKey),
-        batch
-      });
-    }
+  const candidateNames = [
+    obj.full_name,
+    obj.fullName,
+    obj.student_name,
+    obj.studentName,
+    obj.name
+  ]
+    .map((v) => String(v || "").trim())
+    .filter((v) => v && v.toLowerCase() !== "assigned" && v.toLowerCase() !== "student");
+
+  const id = candidateIds.find((v) => !isPureNumberToken(v)) || "";
+  const name = candidateNames.find((v) => !isPureNumberToken(v)) || "";
+
+  // Must have a real student ID or real full name (not just "Assigned" or a row number like "1".."37")
+  if (!id && !name) return null;
+
+  const batch = String(
+    obj.batch || obj.batchName || obj.batch_name || obj.batch_code || fallbackBatch || ""
+  ).trim();
+
+  const course = String(
+    obj.course || obj.courseName || obj.course_name || obj.course_title || obj.title || fallbackCourse || ""
+  ).trim();
+
+  return {
+    id: id || name,
+    name: name || id,
+    batch: batch || "Assigned Batch",
+    course: course || "Assigned Course"
   };
-
-  try {
-    for (let i = 0; i < window.localStorage.length; i++) {
-      const key = window.localStorage.key(i);
-      if (!key) continue;
-      if (/grade|exam|material|notification|wipe|clean/i.test(key)) continue;
-      const parsed = safeParse(window.localStorage.getItem(key), null);
-      if (!parsed) continue;
-
-      const scan = (node, batchCtx = "") => {
-        if (!node) return;
-        if (Array.isArray(node)) {
-          node.forEach((item, idx) => {
-            if (item && typeof item === "object") {
-              const b = String(item.batch || item.batchName || item.batch_code || batchCtx || "").trim();
-              if (item.student_id || item.studentId || item.fullName || item.full_name || item.studentName || item.name) {
-                registerCandidate({ ...item, _idx: idx + 1 }, b);
-              }
-              if (Array.isArray(item.students)) {
-                item.students.forEach((s, sIdx) => {
-                  if (typeof s === "object" && s) registerCandidate({ ...s, _idx: sIdx + 1 }, b);
-                });
-              }
-            }
-          });
-        } else if (typeof node === "object") {
-          for (const k of Object.keys(node)) {
-            const val = node[k];
-            if (Array.isArray(val) || (val && typeof val === "object")) {
-              scan(val, batchCtx);
-            }
-          }
-        }
-      };
-
-      scan(parsed);
-    }
-  } catch (_) {}
-
-  return { byId, byIndex };
 }
 
 function readAssignedDataForTeacher(staffUser) {
@@ -89,14 +70,13 @@ function readAssignedDataForTeacher(staffUser) {
     .trim()
     .toLowerCase();
 
-  const { byId, byIndex } = buildStudentDirectoryFromStorage();
-
   const coursesMap = new Map();
   const studentsMap = new Map();
   const batchesSet = new Set();
+  const matchedKeys = [];
 
   const matchesTeacher = (item) => {
-    if (!item || typeof item !== "object") return true;
+    if (!item || typeof item !== "object") return false;
     const tCode = String(
       item.teacherCode ||
         item.teacher_code ||
@@ -105,10 +85,13 @@ function readAssignedDataForTeacher(staffUser) {
         item.instructorCode ||
         item.assignedToCode ||
         item.assigned_teacher_code ||
+        item.targetTeacher ||
+        item.target_teacher ||
         ""
     )
       .trim()
       .toUpperCase();
+
     const tName = String(
       item.teacherName ||
         item.teacher_name ||
@@ -120,85 +103,17 @@ function readAssignedDataForTeacher(staffUser) {
       .trim()
       .toLowerCase();
 
-    if (!tCode && !tName) return true;
+    if (!tCode && !tName) return false;
     if (code && tCode && (tCode === code || tCode.includes(code) || code.includes(tCode))) return true;
     if (fullName && tName && (tName.includes(fullName) || fullName.includes(tName))) return true;
     return false;
   };
 
-  const resolveStudentIdentity = (rawStudent, fallbackBatch) => {
-    if (typeof rawStudent === "string" || typeof rawStudent === "number") {
-      const token = String(rawStudent).trim();
-      if (!token) return null;
-      const fromId = byId.get(token.toLowerCase());
-      if (fromId) {
-        return {
-          id: fromId.id,
-          name: fromId.name,
-          batch: String(fallbackBatch || fromId.batch || "Assigned Batch").trim()
-        };
-      }
-      const fromIdx = byIndex.get((fallbackBatch ? fallbackBatch + "::" : "") + token) || byIndex.get(token);
-      if (fromIdx) {
-        return {
-          id: fromIdx.id,
-          name: fromIdx.name,
-          batch: String(fallbackBatch || fromIdx.batch || "Assigned Batch").trim()
-        };
-      }
-      return {
-        id: token,
-        name: token,
-        batch: String(fallbackBatch || "Assigned Batch").trim()
-      };
-    }
-
-    if (rawStudent && typeof rawStudent === "object") {
-      const rawId = String(
-        rawStudent.student_id ||
-          rawStudent.studentId ||
-          rawStudent.stuId ||
-          rawStudent.sid ||
-          rawStudent.id ||
-          rawStudent.code ||
-          ""
-      ).trim();
-      const rawName = String(
-        rawStudent.full_name ||
-          rawStudent.fullName ||
-          rawStudent.studentName ||
-          rawStudent.student_name ||
-          rawStudent.name ||
-          ""
-      ).trim();
-      const b = String(rawStudent.batch || rawStudent.batchName || rawStudent.batch_code || fallbackBatch || "Assigned Batch").trim();
-
-      const lookupId = rawId ? byId.get(rawId.toLowerCase()) : null;
-      const lookupName = !rawId && rawName ? byId.get(rawName.toLowerCase()) : null;
-
-      const finalId = rawId || lookupId?.id || lookupName?.id || "N/A";
-      const finalName =
-        (rawName && rawName.toLowerCase() !== "assigned" ? rawName : "") ||
-        lookupId?.name ||
-        lookupName?.name ||
-        finalId;
-
-      if (!finalId && !finalName) return null;
-      return {
-        id: finalId,
-        name: finalName,
-        batch: b
-      };
-    }
-
-    return null;
-  };
-
-  const ingestCourse = (c, fallbackBatch) => {
+  const addCourse = (c, fallbackBatch) => {
     if (!c) return;
     if (typeof c === "string") {
       const title = c.trim();
-      if (!title || title.toLowerCase() === "assigned") return;
+      if (!title || title.toLowerCase() === "assigned" || isPureNumberToken(title)) return;
       const b = String(fallbackBatch || "Assigned Batch").trim();
       batchesSet.add(b);
       coursesMap.set(title.toLowerCase() + "::" + b.toLowerCase(), { code: title, title, batch: b });
@@ -208,7 +123,7 @@ function readAssignedDataForTeacher(staffUser) {
       const title = String(
         c.course_title || c.courseName || c.course_name || c.title || c.course || c.name || c.course_code || c.code || ""
       ).trim();
-      if (!title || title.toLowerCase() === "assigned") return;
+      if (!title || title.toLowerCase() === "assigned" || isPureNumberToken(title)) return;
       const b = String(c.batch || c.batchName || c.batch_code || fallbackBatch || "Assigned Batch").trim();
       batchesSet.add(b);
       coursesMap.set(title.toLowerCase() + "::" + b.toLowerCase(), {
@@ -219,102 +134,90 @@ function readAssignedDataForTeacher(staffUser) {
     }
   };
 
-  const ingestStudent = (st, fallbackBatch, fallbackCourse) => {
-    const resolved = resolveStudentIdentity(st, fallbackBatch);
-    if (!resolved) return;
-    const course = String(
-      (st && typeof st === "object" && (st.course || st.courseName || st.course_title || st.title)) ||
-        fallbackCourse ||
-        "Assigned Course"
-    ).trim();
-    batchesSet.add(resolved.batch);
-    const uniqueKey = resolved.id.toLowerCase() + "::" + resolved.name.toLowerCase() + "::" + resolved.batch.toLowerCase();
-    if (!studentsMap.has(uniqueKey)) {
-      studentsMap.set(uniqueKey, {
-        id: resolved.id,
-        name: resolved.name,
-        batch: resolved.batch,
-        course
-      });
+  const addStudent = (st, fallbackBatch, fallbackCourse) => {
+    const rec = extractStudentRecord(st, fallbackBatch, fallbackCourse);
+    if (!rec) return;
+    batchesSet.add(rec.batch);
+    const k = rec.id.toLowerCase() + "::" + rec.name.toLowerCase() + "::" + rec.batch.toLowerCase();
+    if (!studentsMap.has(k)) {
+      studentsMap.set(k, rec);
     }
   };
 
   for (let i = 0; i < window.localStorage.length; i++) {
     const key = window.localStorage.key(i);
     if (!key) continue;
-    if (/grade|exam|material|notification|wipe|clean/i.test(key)) continue;
-    const parsed = safeParse(window.localStorage.getItem(key), null);
+    if (/grade|exam|material|notification|wipe|clean|theme|lang/i.test(key)) continue;
+
+    const rawVal = window.localStorage.getItem(key);
+    const parsed = safeParse(rawVal, null);
     if (!parsed) continue;
 
-    const inspectNode = (node, batchCtx = "", courseCtx = "") => {
+    let keyHit = false;
+
+    const walk = (node, batchCtx = "", courseCtx = "") => {
       if (!node) return;
       if (Array.isArray(node)) {
         node.forEach((entry) => {
-          if (!entry) return;
-          if (typeof entry === "object") {
-            const b = String(entry.batch || entry.batchName || entry.batch_code || batchCtx || "").trim();
-            const cTitle = String(
-              entry.course || entry.courseName || entry.course_title || entry.title || courseCtx || ""
-            ).trim();
+          if (!entry || typeof entry !== "object") return;
+          const b = String(entry.batch || entry.batchName || entry.batch_code || batchCtx || "").trim();
+          const c = String(
+            entry.course || entry.courseName || entry.course_name || entry.course_title || entry.title || courseCtx || ""
+          ).trim();
+
+          if (matchesTeacher(entry)) {
+            keyHit = true;
             if (b) batchesSet.add(b);
+            if (c) addCourse(entry, b);
+            if (Array.isArray(entry.courses)) entry.courses.forEach((crs) => addCourse(crs, b));
+            if (Array.isArray(entry.assignedCourses)) entry.assignedCourses.forEach((crs) => addCourse(crs, b));
+            if (Array.isArray(entry.students)) entry.students.forEach((s) => addStudent(s, b, c));
+            if (Array.isArray(entry.assignedStudents)) entry.assignedStudents.forEach((s) => addStudent(s, b, c));
+            addStudent(entry, b, c);
+          }
 
-            if (matchesTeacher(entry)) {
-              if (cTitle && cTitle.toLowerCase() !== "assigned") {
-                ingestCourse(entry, b);
+          if (entry.students && Array.isArray(entry.students)) {
+            entry.students.forEach((s) => {
+              if (matchesTeacher(s)) {
+                keyHit = true;
+                addStudent(s, b, c);
               }
-              if (Array.isArray(entry.courses)) {
-                entry.courses.forEach((crs) => ingestCourse(crs, b));
-              }
-              if (Array.isArray(entry.assignedCourses)) {
-                entry.assignedCourses.forEach((crs) => ingestCourse(crs, b));
-              }
-              if (Array.isArray(entry.students)) {
-                entry.students.forEach((s) => ingestStudent(s, b, cTitle));
-              }
-              if (Array.isArray(entry.assignedStudents)) {
-                entry.assignedStudents.forEach((s) => ingestStudent(s, b, cTitle));
-              }
-              if (entry.student_id || entry.studentId || entry.fullName || entry.full_name || entry.studentName || entry.name) {
-                ingestStudent(entry, b, cTitle);
-              }
-            }
+            });
+          }
 
-            if (entry.batches && typeof entry.batches === "object") {
-              inspectNode(entry.batches, b, cTitle);
-            }
+          if (entry.batches && typeof entry.batches === "object") {
+            walk(entry.batches, b, c);
           }
         });
       } else if (typeof node === "object") {
         for (const prop of Object.keys(node)) {
           const val = node[prop];
           if (!val || typeof val !== "object") continue;
-
           const propUpper = prop.toUpperCase();
           if (code && (propUpper === code || propUpper.includes(code))) {
-            if (Array.isArray(val)) {
-              inspectNode(val, batchCtx, courseCtx);
-            } else {
-              const b = String(val.batch || val.batchName || batchCtx || "").trim();
-              const c = String(val.course || val.courseName || val.course_title || courseCtx || "").trim();
-              if (Array.isArray(val.batches)) val.batches.forEach((bt) => bt && batchesSet.add(String(bt)));
-              if (Array.isArray(val.courses)) val.courses.forEach((crs) => ingestCourse(crs, b));
-              if (Array.isArray(val.students)) val.students.forEach((st) => ingestStudent(st, b, c));
-              inspectNode(val, b, c);
-            }
-          } else if (/head|assign|batch|course|student|teacher|staff|roster|send/i.test(key + " " + prop)) {
-            inspectNode(val, batchCtx, courseCtx);
+            keyHit = true;
+            const b = String(val.batch || val.batchName || batchCtx || "").trim();
+            const c = String(val.course || val.courseName || val.course_title || courseCtx || "").trim();
+            if (Array.isArray(val.batches)) val.batches.forEach((bt) => bt && batchesSet.add(String(bt)));
+            if (Array.isArray(val.courses)) val.courses.forEach((crs) => addCourse(crs, b));
+            if (Array.isArray(val.students)) val.students.forEach((st) => addStudent(st, b, c));
+            walk(val, b, c);
+          } else {
+            walk(val, batchCtx, courseCtx);
           }
         }
       }
     };
 
-    inspectNode(parsed);
+    walk(parsed);
+    if (keyHit) matchedKeys.push(key);
   }
 
   return {
     batches: Array.from(batchesSet),
     courses: Array.from(coursesMap.values()),
-    students: Array.from(studentsMap.values())
+    students: Array.from(studentsMap.values()),
+    matchedKeys
   };
 }
 
@@ -375,19 +278,19 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
     setAssigned(fresh);
     setStatusMsg(
       isAm
-        ? `ከ Department Head የተላኩ ${fresh.students.length} ተማሪዎች እና ${fresh.courses.length} ኮርሶች ታድሰዋል።`
-        : `Refreshed ${fresh.students.length} assigned students and ${fresh.courses.length} courses from Head.`
+        ? `የተላኩ ኮርሶች: ${fresh.courses.length} • ስም እና ID ያላቸው ተማሪዎች: ${fresh.students.length}`
+        : `Assigned Courses: ${fresh.courses.length} • Students with Name & ID: ${fresh.students.length}`
     );
   };
 
   useEffect(() => {
     setAssigned(readAssignedDataForTeacher(staffUser));
-    const onStorage = () => setAssigned(readAssignedDataForTeacher(staffUser));
-    window.addEventListener("storage", onStorage);
-    window.addEventListener("focus", onStorage);
+    const onSync = () => setAssigned(readAssignedDataForTeacher(staffUser));
+    window.addEventListener("storage", onSync);
+    window.addEventListener("focus", onSync);
     return () => {
-      window.removeEventListener("storage", onStorage);
-      window.removeEventListener("focus", onStorage);
+      window.removeEventListener("storage", onSync);
+      window.removeEventListener("focus", onSync);
     };
   }, [staffUser]);
 
@@ -431,7 +334,7 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
     const st = filteredStudents.find((s) => `${s.id}__${s.batch}` === gradeStudentKey) || filteredStudents[0];
     const crs = filteredCourses.find((c) => `${c.title}__${c.batch}` === gradeCourseKey)?.title || st?.course || "Course";
     if (!st) {
-      setStatusMsg(isAm ? "መጀመሪያ የተላከ ተማሪ መኖሩን ያረጋግጡ።" : "No assigned student available.");
+      setStatusMsg(isAm ? "መጀመሪያ ስም እና ID ያለው የተላከ ተማሪ መኖሩን ያረጋግጡ።" : "No assigned student with Name & ID found.");
       return;
     }
 
@@ -585,20 +488,20 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
             </h2>
             <div style={{ fontSize: 13, color: "#94a3b8" }}>
               {teacherName} ({teacherCode}) • {isAm ? "የተላኩ ኮርሶች" : "Assigned Courses"}: {assigned.courses.length} •{" "}
-              {isAm ? "የተላኩ ተማሪዎች" : "Assigned Students"}: {assigned.students.length}
+              {isAm ? "የተላኩ ተማሪዎች (ስም & ID)" : "Assigned Students (Name & ID)"}: {assigned.students.length}
             </div>
           </div>
 
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
             <label style={{ fontSize: 12, color: "#cbd5e1" }}>
-              {isAm ? "ክፍል ምረጥ (Dropdown):" : "Section Menu:"}
+              {isAm ? "ክፍል ምረጥ:" : "Section:"}
               <select
                 value={selectedSection}
                 onChange={(e) => setSelectedSection(e.target.value)}
                 style={{ marginLeft: 6, padding: "7px 10px", borderRadius: 8, background: "#1e293b", color: "#f8fafc", border: "1px solid #334155" }}
               >
                 <option value="overview">
-                  {isAm ? "1. ከ Department Head የተላኩ ኮርሶች እና ተማሪዎች" : "1. Assigned Courses & Students from Head"}
+                  {isAm ? "1. ከ Department Head የተላኩ ኮርሶች እና ተማሪዎች" : "1. Courses & Students Sent by Head"}
                 </option>
                 <option value="grades">
                   {isAm ? "2. Mid፣ Assignment እና Final ውጤት • አሳውቅ & ላክ" : "2. Mid, Assignment & Final • Notify & Send"}
@@ -613,7 +516,7 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
             </label>
 
             <label style={{ fontSize: 12, color: "#cbd5e1" }}>
-              {isAm ? "ባች (Batch):" : "Batch:"}
+              {isAm ? "ባች:" : "Batch:"}
               <select
                 value={selectedBatch}
                 onChange={(e) => setSelectedBatch(e.target.value)}
@@ -640,8 +543,8 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
 
         <p style={{ margin: "10px 0 0", fontSize: 12, color: "#94a3b8" }}>
           {isAm
-            ? "የተላከላቸውን ተማሪ እና ኮርስ ብቻ ያያሉ/ያስተምራሉ። ፈተና የፈተና ሰዓት ሲደርስ እና ለተመረጠው ባች ብቻ ይታያል።"
-            : "You only view and teach students and courses sent to you. Exams appear once the scheduled exam time arrives."}
+            ? "የተላከላቸውን ተማሪ (በሙሉ ስም እና ID) እና ኮርስ ብቻ ያያሉ/ያስተምራሉ። ፈተና የፈተና ሰዓት ሲደርስ እና ለተመረጠው ባች ብቻ ይታያል።"
+            : "You only view and teach students (by Full Name & ID) and courses sent to you. Exams appear once scheduled time arrives."}
         </p>
 
         {statusMsg && (
@@ -651,11 +554,10 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
         )}
       </div>
 
-      {/* SECTION 1: Assigned Courses & Students with Full Name and ID */}
       {(selectedSection === "overview" || selectedSection === "grades") && (
         <div style={{ background: "#0f172a", border: "1px solid #1e293b", borderRadius: 12, padding: 16, marginBottom: 14 }}>
           <h3 style={{ margin: "0 0 10px", fontSize: 16, color: "#f8fafc" }}>
-            {isAm ? "ከ Department Head የተላኩ ኮርሶች እና የተማሪ ዝርዝር (ሙሉ ስም እና ID)" : "Courses & Students Sent by Department Head (Full Name & ID)"}
+            {isAm ? "ከ Department Head የተላኩ ኮርሶች እና የተማሪ ዝርዝር (ሙሉ ስም እና Student ID)" : "Courses & Students Sent by Department Head (Full Name & Student ID)"}
           </h3>
 
           <div style={{ marginBottom: 10, fontSize: 13, color: "#cbd5e1" }}>
@@ -664,7 +566,7 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
               ? filteredCourses.map((c) => `${c.title} (${c.batch})`).join(" • ")
               : isAm
               ? "እስካሁን የተላከ ኮርስ የለም።"
-              : "No assigned courses yet."}
+              : "No assigned courses sent yet."}
           </div>
 
           <div style={{ overflowX: "auto" }}>
@@ -673,7 +575,7 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
                 <tr style={{ background: "#1e293b", color: "#f8fafc", textAlign: "left" }}>
                   <th style={{ padding: "8px 10px", borderBottom: "1px solid #334155" }}>#</th>
                   <th style={{ padding: "8px 10px", borderBottom: "1px solid #334155" }}>{isAm ? "ሙሉ ስም (Full Name)" : "Full Name"}</th>
-                  <th style={{ padding: "8px 10px", borderBottom: "1px solid #334155" }}>{isAm ? "ተማሪ ID" : "Student ID"}</th>
+                  <th style={{ padding: "8px 10px", borderBottom: "1px solid #334155" }}>{isAm ? "ተማሪ ID (Student ID)" : "Student ID"}</th>
                   <th style={{ padding: "8px 10px", borderBottom: "1px solid #334155" }}>Batch</th>
                   <th style={{ padding: "8px 10px", borderBottom: "1px solid #334155" }}>Course</th>
                 </tr>
@@ -683,8 +585,8 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
                   <tr>
                     <td colSpan={5} style={{ padding: 12, color: "#94a3b8" }}>
                       {isAm
-                        ? "እስካሁን ከ Department Head የተላኩ ተማሪዎች አልደረሱም። Department Head ከላከ በኋላ 'አድስ' (Refresh) ይጫኑ።"
-                        : "No students sent by Department Head have arrived yet. Click Refresh after Head assigns/sends students."}
+                        ? "እስካሁን ሙሉ ስም እና ID ያላቸው የተላኩ ተማሪዎች አልደረሱም። Department Head ተማሪዎችን ሲልክ ስም እና ID ተያይዘው መላካቸውን አረጋግጠው 'አድስ' ይጫኑ።"
+                        : "No assigned students with Full Name and Student ID have arrived yet. Ensure Head sends students with Full Name and ID, then click Refresh."}
                     </td>
                   </tr>
                 ) : (
@@ -704,7 +606,6 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
         </div>
       )}
 
-      {/* SECTION 2: Separate Mid, Assignment, Final Notification & Send to Head */}
       {selectedSection === "grades" && (
         <div style={{ background: "#0f172a", border: "1px solid #1e293b", borderRadius: 12, padding: 16, marginBottom: 14 }}>
           <h3 style={{ margin: "0 0 10px", fontSize: 16, color: "#f8fafc" }}>
@@ -844,7 +745,6 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
         </div>
       )}
 
-      {/* SECTION 3: Materials Upload */}
       {selectedSection === "materials" && (
         <form onSubmit={handleUploadMaterial} style={{ background: "#0f172a", border: "1px solid #1e293b", borderRadius: 12, padding: 16, marginBottom: 14 }}>
           <h3 style={{ margin: "0 0 10px", fontSize: 16, color: "#f8fafc" }}>
@@ -894,7 +794,6 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
         </form>
       )}
 
-      {/* SECTION 4: Exam / Questions Targeted Strictly to Selected Batch */}
       {selectedSection === "exam" && (
         <form onSubmit={handleSaveTargetedExam} style={{ background: "#0f172a", border: "1px solid #1e293b", borderRadius: 12, padding: 16, marginBottom: 14 }}>
           <h3 style={{ margin: "0 0 10px", fontSize: 16, color: "#f8fafc" }}>
