@@ -641,3 +641,38 @@ if (typeof window !== "undefined" && !window.__STRICT_PER_DEAN_ISOLATION_V23__) 
   window.addEventListener("load", renderIsolatedDeanWorkspace);
 }
 
+// WIPE_HEAD_TEACHER_STUDENT_V24
+if (typeof window !== "undefined" && !window.__WIPE_HEAD_TEACHER_STUDENT_V24__) {
+  window.__WIPE_HEAD_TEACHER_STUDENT_V24__ = true;
+
+  try {
+    if (!window.localStorage.getItem("__WIPED_OLD_HEAD_TEACHER_STUDENT_V24__")) {
+      const toDelete = [];
+      for (let i = 0; i < window.localStorage.length; i++) {
+        const key = window.localStorage.key(i);
+        if (!key) continue;
+        if (/head|teacher|staff|student|grade|exam|roster|attendance/i.test(key)) {
+          toDelete.push(key);
+        }
+      }
+      for (const k of toDelete) {
+        window.localStorage.removeItem(k);
+      }
+
+      const sessionDelete = [];
+      for (let j = 0; j < window.sessionStorage.length; j++) {
+        const sk = window.sessionStorage.key(j);
+        if (!sk) continue;
+        if (/head|teacher|staff|student|grade|exam|roster|attendance/i.test(sk)) {
+          sessionDelete.push(sk);
+        }
+      }
+      for (const sk of sessionDelete) {
+        window.sessionStorage.removeItem(sk);
+      }
+
+      window.localStorage.setItem("__WIPED_OLD_HEAD_TEACHER_STUDENT_V24__", "1");
+    }
+  } catch (_) {}
+}
+
