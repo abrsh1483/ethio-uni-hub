@@ -1,3 +1,4 @@
+// STUDENT_SAFE_RENDER_GUARD
 import StudentOnlineExamRunner from "./StudentOnlineExamRunner";
 import { DISTRIBUTED_SYSTEMS_EXAM_BANK, gradeExamSubmission } from "./distributedSystemsExamBank";
 import { useEffect, useRef, useState } from "react";
@@ -554,7 +555,7 @@ export default function StudentExamPortal({
 
               {totalQ > 1 && (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 14 }}>
-                  {activeExam.questions.map((_, idx) => {
+                  {(Array.isArray(activeExam.questions) ? activeExam.questions : []).map((_, idx) => {
                     const answered = String(answers[idx] || "").trim() !== "";
                     return (
                       <button

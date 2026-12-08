@@ -1,3 +1,4 @@
+// STUDENT_SAFE_RENDER_GUARD
 
 // SEEDED_AUTH_USERS_PATCH
 const __PATCH_SEED_TEACHERS = [{"staffCode":"STF01","code":"STF01","fullName":"Agerie B.","password":"pass01","headOwner":"head123"},{"staffCode":"STF02","code":"STF02","fullName":"Anteneh B.","password":"pass02","headOwner":"head123"},{"staffCode":"STF03","code":"STF03","fullName":"Bitew M.","password":"pass03","headOwner":"head123"},{"staffCode":"STF04","code":"STF04","fullName":"Dr. Yirga","password":"pass04","headOwner":"head123"},{"staffCode":"STF05","code":"STF05","fullName":"Haymanot M.","password":"pass05","headOwner":"head123"},{"staffCode":"STF06","code":"STF06","fullName":"Nigusu Y.","password":"pass06","headOwner":"head123"},{"staffCode":"STF07","code":"STF07","fullName":"Simachew M.","password":"pass07","headOwner":"head123"}];
