@@ -171,9 +171,11 @@ export default function HeadDashboard({ user, onLogout }) {
     return map;
   }, [sentBatches]);
 
+  const ALL_BATCH_OPTIONS = ["1ST-YR-SEM-2","2ND-YR-SEM-1","2ND-YR-SEM-2","3RD-YR-SEM-1","3RD-YR-SEM-2","4TH-YR-SEM-1","4TH-YR-SEM-2","5TH-YR-SEM-1","5TH-YR-SEM-2","6TH-YR-SEM-1","6TH-YR-SEM-2","7TH-YR-SEM-1","7TH-YR-SEM-2"];
+
   const batches = useMemo(() => {
-    const s = new Set();
-    students.forEach((st) => { if (st && st.batch) s.add(st.batch); });
+    const s = new Set(ALL_BATCH_OPTIONS);
+    students.forEach((st) => { if (st && st.batch) s.add(String(st.batch).trim().toUpperCase()); });
     return Array.from(s);
   }, [students]);
 
@@ -315,7 +317,11 @@ export default function HeadDashboard({ user, onLogout }) {
       setStatusMsg("No students available to send.");
       return;
     }
-    const targetBatchName = batchFilter !== "ALL" ? batchFilter : (chosenStudents[0].batch || "3RD-YR-SEM-2");
+    if (batchFilter === "ALL") {
+      setStatusMsg("Please select a specific batch (1ST-YR-SEM-2 up to 7TH-YR-SEM-2) before sending.");
+      return;
+    }
+    const targetBatchName = batchFilter;
     const pairKey = course.code.toUpperCase() + "::" + String(targetBatchName).toUpperCase();
     const existingBatchOwner = batchCourseOwnerMap[pairKey];
     if (existingBatchOwner && existingBatchOwner !== teacher.staffCode.toUpperCase()) {
@@ -402,7 +408,7 @@ export default function HeadDashboard({ user, onLogout }) {
             <input value={sName} onChange={(e) => setSName(e.target.value.replace(new RegExp("[0-9]", "g"), ""))} placeholder="Full Name (No Numbers)" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
             <select value={sYear} onChange={(e) => setSYear(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option>Year 3</option></select>
             <select value={sSem} onChange={(e) => setSSem(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option>Sem 2</option></select>
-            <input value={sBatch} onChange={(e) => setSBatch(e.target.value)} placeholder="Batch (3RD-YR-SEM-2)" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
+            <select value={sBatch} onChange={(e) => setSBatch(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}>{batches.map((b) => <option key={b} value={b}>{b}</option>)}</select>
             <button type="submit" style={{ padding: "8px 16px", borderRadius: "8px", background: "#16a34a", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700" }}>Save Student</button>
           </form>
           <form onSubmit={handleBulkStudents}>
