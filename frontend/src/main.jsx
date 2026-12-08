@@ -254,3 +254,143 @@ if (typeof window !== "undefined" && !window.__FIX_SECOND_LOGIN_FORM_V13__) {
   }
 }
 
+// PER_TEACHER_ISOLATED_DASHBOARD_V14
+if (typeof window !== "undefined" && !window.__PER_TEACHER_ISOLATED_V14__) {
+  window.__PER_TEACHER_ISOLATED_V14__ = true;
+
+  const TEACHERS_BY_ID = {
+    STF01: { id: "STF01", pass: "pass01", name: "Agerie", role: "teacher", course: "Distributed Systems" },
+    STF02: { id: "STF02", pass: "pass02", name: "Teacher STF02", role: "teacher", course: "IT Course 02" },
+    STF03: { id: "STF03", pass: "pass03", name: "Teacher STF03", role: "teacher", course: "IT Course 03" },
+    STF04: { id: "STF04", pass: "pass04", name: "Teacher STF04", role: "teacher", course: "IT Course 04" },
+    STF05: { id: "STF05", pass: "pass05", name: "Teacher STF05", role: "teacher", course: "IT Course 05" },
+    STF06: { id: "STF06", pass: "pass06", name: "Teacher STF06", role: "teacher", course: "IT Course 06" },
+    STF07: { id: "STF07", pass: "pass07", name: "Teacher STF07", role: "teacher", course: "IT Course 07" }
+  };
+
+  function getActiveTeacherId() {
+    try {
+      const raw =
+        window.localStorage.getItem("ethio_uni_hub_current_user") ||
+        window.localStorage.getItem("user") ||
+        window.localStorage.getItem("currentUser") ||
+        window.sessionStorage.getItem("ethio_uni_hub_current_user") ||
+        window.sessionStorage.getItem("user") ||
+        "";
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const cand = String(parsed.id || parsed.staffId || parsed.userId || parsed.username || "").trim().toUpperCase();
+        if (TEACHERS_BY_ID[cand]) return cand;
+      }
+    } catch (_) {}
+
+    const rootText = (document.getElementById("root") && document.getElementById("root").textContent) || "";
+    const match = rootText.match(/STF0[1-7]/i);
+    return match ? match[0].toUpperCase() : "";
+  }
+
+  function syncTeacherSessionOnSubmit(formOrBtn) {
+    try {
+      const scope = (formOrBtn && formOrBtn.closest && formOrBtn.closest("form")) || document.getElementById("root") || document;
+      const inputs = Array.from(scope.querySelectorAll("input"));
+      let rawId = "";
+      let rawPass = "";
+
+      for (const inp of inputs) {
+        const val = String(inp.value || "").trim();
+        if (!val) continue;
+        if (inp.type === "password" || /pass/i.test(inp.name || inp.placeholder || inp.id || "")) {
+          rawPass = val;
+        } else if (!rawId) {
+          rawId = val.toUpperCase();
+        }
+      }
+
+      if (TEACHERS_BY_ID[rawId]) {
+        const t = TEACHERS_BY_ID[rawId];
+        if (!rawPass || rawPass.toLowerCase() === t.pass.toLowerCase()) {
+          const sessionObj = {
+            id: t.id,
+            staffId: t.id,
+            username: t.id,
+            name: t.name,
+            fullName: t.name,
+            role: "teacher",
+            accountType: "staff",
+            course: t.course,
+            isolatedDashboard: true
+          };
+          const serialized = JSON.stringify(sessionObj);
+          window.localStorage.setItem("ethio_uni_hub_current_user", serialized);
+          window.localStorage.setItem("user", serialized);
+          window.localStorage.setItem("currentUser", serialized);
+          window.sessionStorage.setItem("ethio_uni_hub_current_user", serialized);
+          window.sessionStorage.setItem("user", serialized);
+        }
+      }
+    } catch (_) {}
+  }
+
+  function isolateTeacherDashboardView() {
+    try {
+      const activeId = getActiveTeacherId();
+      if (!activeId || !TEACHERS_BY_ID[activeId]) return;
+
+      const root = document.getElementById("root");
+      if (!root) return;
+
+      // Prevent showing Agerie's profile/dashboard when logged in as STF02..STF07
+      if (activeId !== "STF01") {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        let node;
+        while ((node = walker.nextNode())) {
+          if (node.nodeValue && /Agerie/i.test(node.nodeValue)) {
+            node.nodeValue = node.nodeValue.replace(/Agerie/gi, TEACHERS_BY_ID[activeId].name);
+          }
+        }
+      }
+
+      // Filter any rows/cards that explicitly belong to another STF01-STF07 ID
+      const allIds = Object.keys(TEACHERS_BY_ID);
+      const cards = Array.from(root.querySelectorAll("tr, [data-teacher-id], .teacher-card, .card, li"));
+      for (const el of cards) {
+        if (el.querySelector("tr, [data-teacher-id], .card, li")) continue;
+        const txt = String(el.textContent || "").toUpperCase();
+        const foundOther = allIds.find((tid) => tid !== activeId && new RegExp("\b" + tid + "\b").test(txt));
+        if (foundOther) {
+          el.style.display = "none";
+        }
+      }
+    } catch (_) {}
+  }
+
+  document.addEventListener(
+    "click",
+    function (e) {
+      const btn = e.target && e.target.closest ? e.target.closest("button, [role='button'], input[type='submit']") : null;
+      if (!btn) return;
+      const lbl = String(btn.textContent || btn.value || "").trim().toLowerCase();
+      if (lbl.includes("login") || lbl.includes("መግቢያ") || lbl.includes("sign in")) {
+        syncTeacherSessionOnSubmit(btn);
+      }
+    },
+    true
+  );
+
+  document.addEventListener(
+    "submit",
+    function (e) {
+      syncTeacherSessionOnSubmit(e.target);
+    },
+    true
+  );
+
+  if (document.documentElement) {
+    new MutationObserver(isolateTeacherDashboardView).observe(document.documentElement, {
+      childList: true,
+      subtree: true
+    });
+  }
+  window.addEventListener("load", isolateTeacherDashboardView);
+}
+
