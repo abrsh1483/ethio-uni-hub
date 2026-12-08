@@ -1,16 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1600" viewBox="0 0 1200 1600">
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1800" viewBox="0 0 1400 1800" preserveAspectRatio="xMidYMid slice">
   <defs>
-    <radialGradient id="bgGlow" cx="50%" cy="46%" r="62%">
-      <stop offset="0%" stop-color="#0b283b"/>
-      <stop offset="55%" stop-color="#071622"/>
-      <stop offset="100%" stop-color="#040b12"/>
+    <radialGradient id="deepSpace" cx="50%" cy="46%" r="65%">
+      <stop offset="0%" stop-color="#0b2a3e"/>
+      <stop offset="52%" stop-color="#061521"/>
+      <stop offset="100%" stop-color="#030910"/>
     </radialGradient>
-    <radialGradient id="coreHalo" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.32"/>
-      <stop offset="65%" stop-color="#0284c7" stop-opacity="0.08"/>
+    <radialGradient id="hubGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.34"/>
+      <stop offset="60%" stop-color="#0284c7" stop-opacity="0.1"/>
       <stop offset="100%" stop-color="#0284c7" stop-opacity="0"/>
     </radialGradient>
-    <filter id="neonGlow" x="-30%" y="-30%" width="160%" height="160%">
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
       <feGaussianBlur stdDeviation="4" result="blur"/>
       <feMerge>
         <feMergeNode in="blur"/>
@@ -19,100 +19,96 @@
     </filter>
   </defs>
 
-  <rect width="1200" height="1600" fill="url(#bgGlow)"/>
-  <circle cx="600" cy="740" r="360" fill="url(#coreHalo)"/>
+  <rect width="1400" height="1800" fill="url(#deepSpace)"/>
+  <circle cx="700" cy="820" r="420" fill="url(#hubGlow)"/>
 
-  <!-- Flowing wave lines -->
-  <g fill="none" stroke="#38bdf8" stroke-opacity="0.14" stroke-width="1.2">
-    <path d="M-50,520 C240,420 420,660 720,540 C940,450 1080,220 1250,120"/>
-    <path d="M-50,560 C260,460 440,700 740,580 C960,490 1100,260 1250,160"/>
-    <path d="M-50,1180 C250,1040 480,1280 780,1120 C980,1010 1110,820 1250,700"/>
-    <path d="M-50,1220 C270,1080 500,1320 800,1160 C1000,1050 1130,860 1250,740"/>
+  <!-- Flowing wave contours -->
+  <g fill="none" stroke="#38bdf8" stroke-opacity="0.16" stroke-width="1.3">
+    <path d="M-60,580 C280,460 500,740 840,600 C1100,490 1260,240 1460,130"/>
+    <path d="M-60,625 C300,505 520,785 860,645 C1120,535 1280,285 1460,175"/>
+    <path d="M-60,1320 C290,1160 560,1440 900,1260 C1140,1130 1290,920 1460,780"/>
+    <path d="M-60,1365 C310,1205 580,1485 920,1305 C1160,1175 1310,965 1460,825"/>
   </g>
 
-  <!-- Circuit traces radiating outward -->
-  <g fill="none" stroke="#22d3ee" stroke-opacity="0.45" stroke-width="2" filter="url(#neonGlow)">
-    <polyline points="600,480 600,330 530,260 530,180"/>
-    <polyline points="640,490 675,360 675,210"/>
-    <polyline points="560,490 500,390 430,390"/>
-    <polyline points="830,740 970,740 1040,670 1130,670"/>
-    <polyline points="820,790 940,850 1060,850"/>
-    <polyline points="370,740 220,740 150,810 70,810"/>
-    <polyline points="380,690 260,620 140,620"/>
-    <polyline points="600,1000 600,1170 670,1240 670,1340"/>
-    <polyline points="555,990 510,1130 430,1210"/>
+  <!-- Cyan circuit traces -->
+  <g fill="none" stroke="#22d3ee" stroke-opacity="0.52" stroke-width="2.1" filter="url(#glow)">
+    <polyline points="700,530 700,360 620,280 620,190"/>
+    <polyline points="745,545 785,395 785,225"/>
+    <polyline points="655,545 585,430 500,430"/>
+    <polyline points="965,820 1125,820 1205,740 1310,740"/>
+    <polyline points="955,875 1090,945 1230,945"/>
+    <polyline points="435,820 265,820 185,900 90,900"/>
+    <polyline points="445,765 305,685 165,685"/>
+    <polyline points="700,1110 700,1300 780,1380 780,1490"/>
+    <polyline points="650,1100 595,1255 505,1345"/>
   </g>
 
-  <!-- Warm accent circuit traces -->
-  <g fill="none" stroke="#fbbf24" stroke-opacity="0.65" stroke-width="1.8">
-    <polyline points="620,485 620,350 655,315 655,250"/>
-    <polyline points="825,765 955,765 1015,825 1090,825"/>
-    <polyline points="375,765 240,765 180,705 110,705"/>
-    <polyline points="580,995 580,1140 535,1185 535,1270"/>
+  <!-- Warm gold accent traces -->
+  <g fill="none" stroke="#fbbf24" stroke-opacity="0.7" stroke-width="1.9">
+    <polyline points="722,538 722,382 762,342 762,270"/>
+    <polyline points="960,848 1108,848 1178,918 1265,918"/>
+    <polyline points="440,848 285,848 215,778 130,778"/>
+    <polyline points="676,1105 676,1268 625,1319 625,1415"/>
   </g>
 
-  <!-- Central geometric node hub -->
-  <g stroke="#38bdf8" stroke-width="1.6" stroke-opacity="0.7" fill="none" filter="url(#neonGlow)">
-    <polygon points="600,520 795,630 795,850 600,960 405,850 405,630"/>
-    <polygon points="600,590 735,665 735,815 600,890 465,815 465,665"/>
-    <line x1="600" y1="520" x2="600" y2="960"/>
-    <line x1="405" y1="630" x2="795" y2="850"/>
-    <line x1="795" y1="630" x2="405" y2="850"/>
-    <line x1="600" y1="520" x2="735" y2="815"/>
-    <line x1="600" y1="520" x2="465" y2="815"/>
-    <line x1="600" y1="960" x2="735" y2="665"/>
-    <line x1="600" y1="960" x2="465" y2="665"/>
+  <!-- Central polyhedral neural hub -->
+  <g stroke="#38bdf8" stroke-width="1.7" stroke-opacity="0.75" fill="none" filter="url(#glow)">
+    <polygon points="700,575 925,700 925,945 700,1070 475,945 475,700"/>
+    <polygon points="700,655 855,740 855,905 700,990 545,905 545,740"/>
+    <line x1="700" y1="575" x2="700" y2="1070"/>
+    <line x1="475" y1="700" x2="925" y2="945"/>
+    <line x1="925" y1="700" x2="475" y2="945"/>
+    <line x1="700" y1="575" x2="855" y2="905"/>
+    <line x1="700" y1="575" x2="545" y2="905"/>
+    <line x1="700" y1="1070" x2="855" y2="740"/>
+    <line x1="700" y1="1070" x2="545" y2="740"/>
   </g>
 
-  <!-- Outer polyhedral network clusters -->
-  <g stroke="#38bdf8" stroke-width="1.4" stroke-opacity="0.55" fill="none">
-    <!-- Top-right cluster -->
-    <polygon points="880,220 1050,140 1120,310 960,410 830,340"/>
-    <line x1="880" y1="220" x2="960" y2="410"/>
-    <line x1="1050" y1="140" x2="960" y2="410"/>
-    <line x1="745" y1="610" x2="880" y2="340"/>
+  <!-- Outer connected clusters -->
+  <g stroke="#38bdf8" stroke-width="1.5" stroke-opacity="0.58" fill="none">
+    <polygon points="1025,240 1220,150 1300,345 1115,460 965,380"/>
+    <line x1="1025" y1="240" x2="1115" y2="460"/>
+    <line x1="1220" y1="150" x2="1115" y2="460"/>
+    <line x1="868" y1="678" x2="1025" y2="380"/>
 
-    <!-- Top-left cluster -->
-    <polygon points="220,360 360,290 430,420 290,500 180,440"/>
-    <line x1="220" y1="360" x2="430" y2="420"/>
-    <line x1="360" y1="290" x2="290" y2="500"/>
-    <line x1="430" y1="420" x2="465" y2="665"/>
+    <polygon points="255,400 415,320 495,470 335,560 210,490"/>
+    <line x1="255" y1="400" x2="495" y2="470"/>
+    <line x1="415" y1="320" x2="335" y2="560"/>
+    <line x1="495" y1="470" x2="545" y2="740"/>
 
-    <!-- Bottom-left cluster -->
-    <polygon points="150,1120 310,1030 420,1180 280,1320 120,1250"/>
-    <line x1="150" y1="1120" x2="420" y2="1180"/>
-    <line x1="310" y1="1030" x2="280" y2="1320"/>
-    <line x1="420" y1="1180" x2="465" y2="815"/>
+    <polygon points="175,1250 360,1145 485,1320 325,1480 140,1400"/>
+    <line x1="175" y1="1250" x2="485" y2="1320"/>
+    <line x1="360" y1="1145" x2="325" y2="1480"/>
+    <line x1="485" y1="1320" x2="545" y2="905"/>
 
-    <!-- Bottom-right cluster -->
-    <polygon points="840,1040 990,970 1070,1110 920,1200 800,1130"/>
-    <line x1="840" y1="1040" x2="1070" y2="1110"/>
-    <line x1="990" y1="970" x2="920" y2="1200"/>
-    <line x1="735" y1="815" x2="840" y2="1040"/>
+    <polygon points="975,1160 1150,1080 1245,1240 1070,1345 930,1265"/>
+    <line x1="975" y1="1160" x2="1245" y2="1240"/>
+    <line x1="1150" y1="1080" x2="1070" y2="1345"/>
+    <line x1="855" y1="905" x2="975" y2="1160"/>
   </g>
 
   <!-- Glowing nodes -->
-  <g fill="#7dd3fc" filter="url(#neonGlow)">
-    <circle cx="600" cy="740" r="7" fill="#e0f2fe"/>
-    <circle cx="600" cy="520" r="5"/>
-    <circle cx="795" cy="630" r="5"/>
-    <circle cx="795" cy="850" r="5"/>
-    <circle cx="600" cy="960" r="5"/>
-    <circle cx="405" cy="850" r="5"/>
-    <circle cx="405" cy="630" r="5"/>
-    <circle cx="880" cy="220" r="4.5"/>
-    <circle cx="1050" cy="140" r="5"/>
-    <circle cx="960" cy="410" r="4.5"/>
-    <circle cx="290" cy="500" r="4.5"/>
-    <circle cx="310" cy="1030" r="5"/>
-    <circle cx="280" cy="1320" r="5"/>
-    <circle cx="990" cy="970" r="4.5"/>
+  <g fill="#7dd3fc" filter="url(#glow)">
+    <circle cx="700" cy="820" r="8" fill="#e0f2fe"/>
+    <circle cx="700" cy="575" r="5.5"/>
+    <circle cx="925" cy="700" r="5.5"/>
+    <circle cx="925" cy="945" r="5.5"/>
+    <circle cx="700" cy="1070" r="5.5"/>
+    <circle cx="475" cy="945" r="5.5"/>
+    <circle cx="475" cy="700" r="5.5"/>
+    <circle cx="1025" cy="240" r="5"/>
+    <circle cx="1220" cy="150" r="5.5"/>
+    <circle cx="1115" cy="460" r="5"/>
+    <circle cx="335" cy="560" r="5"/>
+    <circle cx="360" cy="1145" r="5.5"/>
+    <circle cx="325" cy="1480" r="5.5"/>
+    <circle cx="1150" cy="1080" r="5"/>
   </g>
 
   <g fill="#fde68a">
-    <circle cx="655" cy="250" r="3.5"/>
-    <circle cx="1090" cy="825" r="3.5"/>
-    <circle cx="110" cy="705" r="3.5"/>
-    <circle cx="535" cy="1270" r="3.5"/>
+    <circle cx="762" cy="270" r="4"/>
+    <circle cx="1265" cy="918" r="4"/>
+    <circle cx="130" cy="778" r="4"/>
+    <circle cx="625" cy="1415" r="4"/>
   </g>
 </svg>
