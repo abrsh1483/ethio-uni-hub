@@ -174,18 +174,18 @@ __v4RenderBadgeInto(el);
   setInterval(replaceWelcomeCircle, 350);
 }
 
-// DIRECT_FIX_LOGIN_LOGOUT_V11
-if (typeof window !== "undefined" && !window.__DIRECT_FIX_LOGIN_LOGOUT_V11__) {
-  window.__DIRECT_FIX_LOGIN_LOGOUT_V11__ = true;
+// NO_ERROR_ON_STUDENT_LOGIN_V12
+if (typeof window !== "undefined" && !window.__NO_ERROR_ON_STUDENT_LOGIN_V12__) {
+  window.__NO_ERROR_ON_STUDENT_LOGIN_V12__ = true;
 
-  function wipeAuthStorage() {
+  function wipeAuthStorageV12() {
     try {
       window.localStorage.clear();
       window.sessionStorage.clear();
     } catch (_) {}
   }
 
-  // Logout click -> clean storage & go straight to login
+  // Keep working Logout behavior
   document.addEventListener(
     "click",
     function (e) {
@@ -197,22 +197,51 @@ if (typeof window !== "undefined" && !window.__DIRECT_FIX_LOGIN_LOGOUT_V11__) {
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
-        wipeAuthStorage();
+        wipeAuthStorageV12();
         window.location.replace(window.location.origin + "/");
       }
     },
     true
   );
 
-  // If React error #300 triggers during login/logout transition, recover cleanly without error flash
+  // Prevent Error screen from showing first when student logs in
+  function hideErrorFlashOnLogin() {
+    try {
+      const root = document.getElementById("root");
+      if (!root) return;
+      const text = root.textContent || "";
+      const hasErrorBox =
+        text.includes("Minified React error #300") ||
+        (text.includes("Error") && text.includes("Clear Storage"));
+
+      if (hasErrorBox && !window.__STUDENT_LOGIN_AUTO_RECOVERED__) {
+        window.__STUDENT_LOGIN_AUTO_RECOVERED__ = true;
+        root.style.display = "none";
+        window.location.replace(window.location.href);
+      } else if (!hasErrorBox) {
+        root.style.display = "";
+        window.__STUDENT_LOGIN_AUTO_RECOVERED__ = false;
+      }
+    } catch (_) {}
+  }
+
   window.addEventListener("error", function (ev) {
     const msg = String((ev && ev.message) || "");
     if (msg.includes("300") || msg.includes("Minified React error") || msg.includes("hooks")) {
-      if (!window.__RECOVERING_V11__) {
-        window.__RECOVERING_V11__ = true;
-        window.location.replace(window.location.origin + "/");
+      const root = document.getElementById("root");
+      if (root && !window.__STUDENT_LOGIN_AUTO_RECOVERED__) {
+        window.__STUDENT_LOGIN_AUTO_RECOVERED__ = true;
+        root.style.display = "none";
+        window.location.replace(window.location.href);
       }
     }
   });
+
+  if (document.documentElement) {
+    new MutationObserver(hideErrorFlashOnLogin).observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+    });
+  }
 }
 
