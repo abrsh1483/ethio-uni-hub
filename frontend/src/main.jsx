@@ -254,176 +254,169 @@ if (typeof window !== "undefined" && !window.__FIX_SECOND_LOGIN_FORM_V13__) {
   }
 }
 
-// BILINGUAL_STAFF_ISOLATION_V16
-if (typeof window !== "undefined" && !window.__BILINGUAL_STAFF_ISOLATION_V16__) {
-  window.__BILINGUAL_STAFF_ISOLATION_V16__ = true;
+// TEACHER_DASHBOARD_REAL_FIX_V17
+if (typeof window !== "undefined" && !window.__TEACHER_DASHBOARD_REAL_FIX_V17__) {
+  window.__TEACHER_DASHBOARD_REAL_FIX_V17__ = true;
 
-  const STAFF_MAP_V16 = {
+  const STAFF_ACCOUNTS = {
   "STF01": {
     "id": "STF01",
     "pass": "pass01",
     "name": "MS Agerie",
     "course": "Distributed Systems",
-    "courseCode": "INU3201",
-    "batch": "3RD-YR-SEM-2"
+    "code": "INU3201"
   },
   "STF02": {
     "id": "STF02",
     "pass": "pass02",
-    "name": "Teacher STF02",
+    "name": "Instructor STF02",
     "course": "Internet Programming",
-    "courseCode": "INU3202",
-    "batch": "3RD-YR-SEM-2"
+    "code": "INU3202"
   },
   "STF03": {
     "id": "STF03",
     "pass": "pass03",
-    "name": "Teacher STF03",
+    "name": "Instructor STF03",
     "course": "Mobile Software Engineering",
-    "courseCode": "INU3203",
-    "batch": "3RD-YR-SEM-2"
+    "code": "INU3203"
   },
   "STF04": {
     "id": "STF04",
     "pass": "pass04",
-    "name": "Teacher STF04",
+    "name": "Instructor STF04",
     "course": "Advanced Database",
-    "courseCode": "INU3204",
-    "batch": "3RD-YR-SEM-2"
+    "code": "INU3204"
   },
   "STF05": {
     "id": "STF05",
     "pass": "pass05",
-    "name": "Teacher STF05",
+    "name": "Instructor STF05",
     "course": "System Analysis and Design",
-    "courseCode": "INU3205",
-    "batch": "3RD-YR-SEM-2"
+    "code": "INU3205"
   },
   "STF06": {
     "id": "STF06",
     "pass": "pass06",
-    "name": "Teacher STF06",
+    "name": "Instructor STF06",
     "course": "Computer Maintenance",
-    "courseCode": "INU3206",
-    "batch": "3RD-YR-SEM-2"
+    "code": "INU3206"
   },
   "STF07": {
     "id": "STF07",
     "pass": "pass07",
-    "name": "Teacher STF07",
+    "name": "Instructor STF07",
     "course": "Multimedia Systems",
-    "courseCode": "INU3207",
-    "batch": "3RD-YR-SEM-2"
+    "code": "INU3207"
   }
 };
 
-  function getStoredStaffIdV16() {
-    const keys = ["ethio_uni_hub_current_user", "user", "currentUser", "staffUser", "activeUser"];
+  function getActiveStaffId() {
+    const storageKeys = ["ethio_uni_hub_current_user", "user", "currentUser", "staffUser", "activeUser"];
     for (const store of [window.sessionStorage, window.localStorage]) {
-      for (const k of keys) {
+      for (const k of storageKeys) {
         try {
           const raw = store.getItem(k);
           if (!raw) continue;
-          const obj = JSON.parse(raw);
-          const candidate = String((obj && (obj.id || obj.staffId || obj.code || obj.username || obj.userId)) || "")
+          const parsed = JSON.parse(raw);
+          const candidate = String(
+            (parsed && (parsed.id || parsed.staffId || parsed.username || parsed.userId || parsed.code)) || ""
+          )
             .trim()
             .toUpperCase();
-          if (STAFF_MAP_V16[candidate]) return candidate;
+          if (STAFF_ACCOUNTS[candidate]) return candidate;
         } catch (_) {}
       }
     }
     return "";
   }
 
-  function saveStaffSessionV16(staffId) {
-    const profile = STAFF_MAP_V16[staffId];
-    if (!profile) return;
-    const payload = {
-      id: profile.id,
-      staffId: profile.id,
-      code: profile.id,
-      username: profile.id,
-      name: profile.name,
-      fullName: profile.name,
+  function persistStaffLogin(staffId) {
+    const acc = STAFF_ACCOUNTS[staffId];
+    if (!acc) return;
+    const userObj = {
+      id: acc.id,
+      staffId: acc.id,
+      username: acc.id,
+      name: acc.name,
+      fullName: acc.name,
       role: "teacher",
       accountType: "staff",
-      course: profile.course,
-      courseCode: profile.courseCode,
-      batch: profile.batch,
+      course: acc.course,
+      courseCode: acc.code,
       ownDashboardOnly: true
     };
-    const json = JSON.stringify(payload);
+    const serialized = JSON.stringify(userObj);
     try {
-      window.localStorage.setItem("ethio_uni_hub_current_user", json);
-      window.localStorage.setItem("user", json);
-      window.localStorage.setItem("currentUser", json);
-      window.sessionStorage.setItem("ethio_uni_hub_current_user", json);
-      window.sessionStorage.setItem("user", json);
+      window.localStorage.setItem("ethio_uni_hub_current_user", serialized);
+      window.localStorage.setItem("user", serialized);
+      window.localStorage.setItem("currentUser", serialized);
+      window.sessionStorage.setItem("ethio_uni_hub_current_user", serialized);
+      window.sessionStorage.setItem("user", serialized);
     } catch (_) {}
   }
 
-  function detectCredentialsFromUiV16(el) {
+  function readCredentialsFromCurrentView(targetEl) {
     try {
-      const root = (el && el.closest && (el.closest("form") || el.closest("div[class*='card']") || el.closest("div"))) || document.getElementById("root") || document;
-      const inputs = Array.from(root.querySelectorAll("input"));
-      let typedId = "";
-      let typedPass = "";
+      const formEl = targetEl && targetEl.closest ? targetEl.closest("form") : null;
+      const scope = formEl || document.getElementById("root") || document;
+      const inputs = Array.from(scope.querySelectorAll("input"));
+      let foundId = "";
+      let foundPass = "";
 
-      for (const input of inputs) {
-        const val = String(input.value || "").trim();
+      for (const inp of inputs) {
+        const val = String(inp.value || "").trim();
         if (!val) continue;
-        if (input.type === "password" || /pass/i.test(input.placeholder || input.name || input.id || "")) {
-          typedPass = val;
-        } else if (!typedId) {
-          typedId = val.toUpperCase();
+        if (inp.type === "password" || /pass/i.test(inp.placeholder || inp.name || inp.id || "")) {
+          foundPass = val;
+        } else if (!foundId) {
+          foundId = val.toUpperCase();
         }
       }
 
-      if (STAFF_MAP_V16[typedId]) {
-        const prof = STAFF_MAP_V16[typedId];
-        if (!typedPass || typedPass.toLowerCase() === prof.pass.toLowerCase()) {
-          saveStaffSessionV16(typedId);
+      if (STAFF_ACCOUNTS[foundId]) {
+        const acc = STAFF_ACCOUNTS[foundId];
+        if (!foundPass || foundPass.toLowerCase() === acc.pass.toLowerCase()) {
+          persistStaffLogin(foundId);
         }
       }
     } catch (_) {}
   }
 
-  function applyBilingualStaffDashboardIsolation() {
+  function syncTeacherDashboardIdentity() {
     try {
-      const activeId = getStoredStaffIdV16();
-      if (!activeId || !STAFF_MAP_V16[activeId]) return;
-
-      const profile = STAFF_MAP_V16[activeId];
+      const activeId = getActiveStaffId();
+      if (!activeId || !STAFF_ACCOUNTS[activeId]) return;
+      const acc = STAFF_ACCOUNTS[activeId];
       const root = document.getElementById("root");
       if (!root) return;
 
-      const labelText = profile.name + " (" + profile.id + ")";
+      const replacementLabel = acc.name + " (" + acc.id + ")";
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       let node;
       while ((node = walker.nextNode())) {
-        const text = node.nodeValue || "";
-        if (/Ageries*B.s*(T_AGERIE)/i.test(text)) {
-          node.nodeValue = text.replace(/Ageries*B.s*(T_AGERIE)/gi, labelText);
-        } else if (activeId !== "STF01" && /T_AGERIE/i.test(text)) {
-          node.nodeValue = text.replace(/T_AGERIE/gi, activeId);
-        } else if (activeId !== "STF01" && /Agerie(s+B.)?/i.test(text)) {
-          node.nodeValue = text.replace(/Agerie(s+B.)?/gi, profile.name);
+        const val = node.nodeValue || "";
+        if (/Ageries*B.s*(T_AGERIE)/i.test(val)) {
+          node.nodeValue = val.replace(/Ageries*B.s*(T_AGERIE)/gi, replacementLabel);
+        } else if (activeId !== "STF01" && /T_AGERIE/i.test(val)) {
+          node.nodeValue = val.replace(/T_AGERIE/gi, acc.id);
+        } else if (activeId !== "STF01" && /Agerie(s+B.)?/i.test(val)) {
+          node.nodeValue = val.replace(/Agerie(s+B.)?/gi, acc.name);
         }
       }
 
-      // Hide data rows/cards that belong to another teacher ID across both Amharic & English views
-      const allIds = Object.keys(STAFF_MAP_V16).concat(["T_AGERIE"]);
+      // Hide rows/items that belong to other staff IDs in both languages
+      const allIds = Object.keys(STAFF_ACCOUNTS).concat(["T_AGERIE"]);
       const rows = Array.from(root.querySelectorAll("tr, li, [data-teacher-id], .card"));
       for (const row of rows) {
         if (row.querySelector("tr, li, [data-teacher-id], .card")) continue;
-        const upper = String(row.textContent || "").toUpperCase();
-        const isOwn = upper.includes(activeId) || upper.includes(profile.name.toUpperCase());
-        const isOther = allIds.some((other) => {
-          if (other === activeId) return false;
-          if (activeId === "STF01" && other === "T_AGERIE") return false;
-          return new RegExp("\b" + other + "\b").test(upper);
+        const txt = String(row.textContent || "").toUpperCase();
+        const isSelf = txt.includes(activeId) || txt.includes(acc.name.toUpperCase());
+        const isOther = allIds.some((otherId) => {
+          if (otherId === activeId) return false;
+          if (activeId === "STF01" && otherId === "T_AGERIE") return false;
+          return new RegExp("\b" + otherId + "\b").test(txt);
         });
-        if (!isOwn && isOther) {
+        if (!isSelf && isOther) {
           row.style.display = "none";
         }
       }
@@ -435,9 +428,9 @@ if (typeof window !== "undefined" && !window.__BILINGUAL_STAFF_ISOLATION_V16__) 
     function (e) {
       const btn = e.target && e.target.closest ? e.target.closest("button, [role='button'], input[type='submit']") : null;
       if (!btn) return;
-      const txt = String(btn.textContent || btn.value || "").trim().toLowerCase();
-      if (txt.includes("login") || txt.includes("ግባ") || txt.includes("መግቢያ") || txt.includes("sign in")) {
-        detectCredentialsFromUiV16(btn);
+      const label = String(btn.textContent || btn.value || "").trim().toLowerCase();
+      if (label.includes("login") || label.includes("ግባ") || label.includes("መግቢያ") || label.includes("sign in")) {
+        readCredentialsFromCurrentView(btn);
       }
     },
     true
@@ -446,17 +439,17 @@ if (typeof window !== "undefined" && !window.__BILINGUAL_STAFF_ISOLATION_V16__) 
   document.addEventListener(
     "submit",
     function (e) {
-      detectCredentialsFromUiV16(e.target);
+      readCredentialsFromCurrentView(e.target);
     },
     true
   );
 
   if (document.documentElement) {
-    new MutationObserver(applyBilingualStaffDashboardIsolation).observe(document.documentElement, {
+    new MutationObserver(syncTeacherDashboardIdentity).observe(document.documentElement, {
       childList: true,
       subtree: true
     });
   }
-  window.addEventListener("load", applyBilingualStaffDashboardIsolation);
+  window.addEventListener("load", syncTeacherDashboardIdentity);
 }
 
