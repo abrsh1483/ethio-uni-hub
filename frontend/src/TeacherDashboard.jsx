@@ -831,7 +831,7 @@ export default function TeacherDashboard({ user, onLogout }) {
                         </tr>
                       </thead>
                       <tbody>
-                        {grp.students.map((st, idx) => (
+                        {(Array.isArray(grp.students) ? grp.students : []).map((st, idx) => (
                           <tr key={(st.batch || "") + "-" + (st.studentId || "") + "-" + idx} style={{ borderBottom: "1px solid #1e293b" }}>
                             <td style={{ padding: "8px", color: "#94a3b8" }}>{idx + 1}</td>
                             <td style={{ padding: "8px" }}>{st.batch}</td>

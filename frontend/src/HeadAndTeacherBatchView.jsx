@@ -360,7 +360,7 @@ export function HeadAssignStudentsPanel({
           </p>
         ) : (
           <ul style={{ paddingLeft: 18, margin: "8px 0 0", display: "grid", gap: 6, fontSize: 13 }}>
-            {assignments.map((a, idx) => (
+            {(Array.isArray(assignments) ? assignments : []).map((a, idx) => (
               <li key={a.assignment_id || idx} style={{ color: "#e2e8f0" }}>
                 {isAm ? "መምህር" : "Teacher"}: <strong>{a.teacher_full_name}</strong> |{" "}
                 {isAm ? "ባች" : "Batch"}: <strong>{a.batch_code}</strong> |{" "}
