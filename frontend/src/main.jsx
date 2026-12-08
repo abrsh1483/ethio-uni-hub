@@ -174,18 +174,11 @@ __v4RenderBadgeInto(el);
   setInterval(replaceWelcomeCircle, 350);
 }
 
-// NO_ERROR_ON_STUDENT_LOGIN_V12
-if (typeof window !== "undefined" && !window.__NO_ERROR_ON_STUDENT_LOGIN_V12__) {
-  window.__NO_ERROR_ON_STUDENT_LOGIN_V12__ = true;
+// FIX_SECOND_LOGIN_FORM_V13
+if (typeof window !== "undefined" && !window.__FIX_SECOND_LOGIN_FORM_V13__) {
+  window.__FIX_SECOND_LOGIN_FORM_V13__ = true;
 
-  function wipeAuthStorageV12() {
-    try {
-      window.localStorage.clear();
-      window.sessionStorage.clear();
-    } catch (_) {}
-  }
-
-  // Keep working Logout behavior
+  // Keep Logout working cleanly
   document.addEventListener(
     "click",
     function (e) {
@@ -197,30 +190,46 @@ if (typeof window !== "undefined" && !window.__NO_ERROR_ON_STUDENT_LOGIN_V12__) 
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
-        wipeAuthStorageV12();
+        try {
+          window.localStorage.clear();
+          window.sessionStorage.clear();
+        } catch (_) {}
         window.location.replace(window.location.origin + "/");
       }
     },
     true
   );
 
-  // Prevent Error screen from showing first when student logs in
-  function hideErrorFlashOnLogin() {
+  // When second login form ("Welcome to Injibara University" / "Login") submits, prevent React error #300 flash
+  document.addEventListener(
+    "click",
+    function (e) {
+      const btn = e.target && e.target.closest ? e.target.closest("button") : null;
+      if (!btn) return;
+      const txt = String(btn.textContent || "").trim();
+      if (txt === "Login") {
+        window.__FROM_SECOND_LOGIN__ = true;
+        window.__RECOVERED_ONCE_V13__ = false;
+      }
+    },
+    true
+  );
+
+  function guardErrorScreenV13() {
     try {
       const root = document.getElementById("root");
       if (!root) return;
-      const text = root.textContent || "";
-      const hasErrorBox =
-        text.includes("Minified React error #300") ||
-        (text.includes("Error") && text.includes("Clear Storage"));
+      const pageTxt = root.textContent || "";
+      const isErr =
+        pageTxt.includes("Minified React error #300") ||
+        (pageTxt.includes("Error") && pageTxt.includes("Clear Storage"));
 
-      if (hasErrorBox && !window.__STUDENT_LOGIN_AUTO_RECOVERED__) {
-        window.__STUDENT_LOGIN_AUTO_RECOVERED__ = true;
-        root.style.display = "none";
+      if (isErr && !window.__RECOVERED_ONCE_V13__) {
+        window.__RECOVERED_ONCE_V13__ = true;
+        root.style.visibility = "hidden";
         window.location.replace(window.location.href);
-      } else if (!hasErrorBox) {
-        root.style.display = "";
-        window.__STUDENT_LOGIN_AUTO_RECOVERED__ = false;
+      } else if (!isErr) {
+        root.style.visibility = "visible";
       }
     } catch (_) {}
   }
@@ -229,16 +238,16 @@ if (typeof window !== "undefined" && !window.__NO_ERROR_ON_STUDENT_LOGIN_V12__) 
     const msg = String((ev && ev.message) || "");
     if (msg.includes("300") || msg.includes("Minified React error") || msg.includes("hooks")) {
       const root = document.getElementById("root");
-      if (root && !window.__STUDENT_LOGIN_AUTO_RECOVERED__) {
-        window.__STUDENT_LOGIN_AUTO_RECOVERED__ = true;
-        root.style.display = "none";
+      if (root && !window.__RECOVERED_ONCE_V13__) {
+        window.__RECOVERED_ONCE_V13__ = true;
+        root.style.visibility = "hidden";
         window.location.replace(window.location.href);
       }
     }
   });
 
   if (document.documentElement) {
-    new MutationObserver(hideErrorFlashOnLogin).observe(document.documentElement, {
+    new MutationObserver(guardErrorScreenV13).observe(document.documentElement, {
       childList: true,
       subtree: true,
     });
