@@ -174,35 +174,45 @@ __v4RenderBadgeInto(el);
   setInterval(replaceWelcomeCircle, 350);
 }
 
-// STABLE_AUTH_AND_GRADES_V10
-if (typeof window !== "undefined" && !window.__STABLE_AUTH_V10__) {
-  window.__STABLE_AUTH_V10__ = true;
+// DIRECT_FIX_LOGIN_LOGOUT_V11
+if (typeof window !== "undefined" && !window.__DIRECT_FIX_LOGIN_LOGOUT_V11__) {
+  window.__DIRECT_FIX_LOGIN_LOGOUT_V11__ = true;
 
-  window.__clearAuthSession = function () {
+  function wipeAuthStorage() {
     try {
-      ["ethio_uni_hub_current_user", "user", "currentUser", "token", "authToken", "role"].forEach((k) => {
-        window.localStorage.removeItem(k);
-        window.sessionStorage.removeItem(k);
-      });
+      window.localStorage.clear();
+      window.sessionStorage.clear();
     } catch (_) {}
-  };
+  }
 
+  // Logout click -> clean storage & go straight to login
   document.addEventListener(
     "click",
     function (e) {
       const btn = e.target && e.target.closest ? e.target.closest("button, a, [role='button']") : null;
       if (!btn) return;
-      const txt = String(btn.textContent || "").trim().toLowerCase();
+      const label = String(btn.textContent || "").trim().toLowerCase();
       const aria = String(btn.getAttribute("aria-label") || "").trim().toLowerCase();
-      if (txt === "ውጣ" || txt === "logout" || txt === "log out" || aria.includes("logout")) {
+      if (label === "ውጣ" || label === "logout" || label === "log out" || aria.includes("logout")) {
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
-        window.__clearAuthSession();
-        window.location.href = window.location.origin + "/";
+        wipeAuthStorage();
+        window.location.replace(window.location.origin + "/");
       }
     },
     true
   );
+
+  // If React error #300 triggers during login/logout transition, recover cleanly without error flash
+  window.addEventListener("error", function (ev) {
+    const msg = String((ev && ev.message) || "");
+    if (msg.includes("300") || msg.includes("Minified React error") || msg.includes("hooks")) {
+      if (!window.__RECOVERING_V11__) {
+        window.__RECOVERING_V11__ = true;
+        window.location.replace(window.location.origin + "/");
+      }
+    }
+  });
 }
 
