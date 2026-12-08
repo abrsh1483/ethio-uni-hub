@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import seedData from "./headSeedData.json";
 
 const KEYS = {
   TEACHERS: "ethio_uni_hub_head_teachers_v1",
@@ -53,7 +54,7 @@ async function getApi(url) {
 }
 
 export default function HeadDashboard({ user, onLogout }) {
-  const headUsername = (user && (user.username || user.code || user.id)) || "head123";
+  const headUsername = "head123";
   const headDisplayName = (user && (user.full_name || user.fullName || user.name)) || "Department Head";
 
   const [activeTab, setActiveTab] = useState("assign");
@@ -62,15 +63,14 @@ export default function HeadDashboard({ user, onLogout }) {
   const [courses, setCourses] = useState([]);
   const [sentBatches, setSentBatches] = useState([]);
 
-  const [tCode, setTCode] = useState("");
-  const [tName, setTName] = useState("");
-  const [tPassword, setTPassword] = useState("");
+  const [staffCodeInput, setStaffCodeInput] = useState("");
+  const [passwordInput, setPasswordInput] = useState("");
 
   const [sId, setSId] = useState("");
   const [sName, setSName] = useState("");
-  const [sYear, setSYear] = useState("Year 2");
+  const [sYear, setSYear] = useState("Year 3");
   const [sSem, setSSem] = useState("Sem 2");
-  const [sBatch, setSBatch] = useState("SEM2-BATCH-2");
+  const [sBatch, setSBatch] = useState("3RD-YR-SEM-2");
   const [bulkText, setBulkText] = useState("");
 
   const [cCode, setCCode] = useState("");
@@ -84,6 +84,14 @@ export default function HeadDashboard({ user, onLogout }) {
   const [selectedStudentIds, setSelectedStudentIds] = useState([]);
   const [statusMsg, setStatusMsg] = useState("");
 
+  async function syncDatasetToDb(tList, sList, cList) {
+    await Promise.all([
+      postApi("/api/head/teachers/bulk", { headOwner: headUsername, teachers: tList }),
+      postApi("/api/head/students/bulk", { headOwner: headUsername, students: sList }),
+      postApi("/api/head/courses/bulk", { headOwner: headUsername, courses: cList }),
+    ]);
+  }
+
   useEffect(() => {
     let active = true;
     (async () => {
@@ -94,21 +102,55 @@ export default function HeadDashboard({ user, onLogout }) {
         getApi("/api/head/sent-batches"),
       ]);
       if (!active) return;
-      const nextT = apiT !== null ? apiT : readJson(KEYS.TEACHERS, []);
-      const nextS = apiS !== null ? apiS : readJson(KEYS.STUDENTS, []);
-      const nextC = apiC !== null ? apiC : readJson(KEYS.COURSES, []);
-      const nextB = apiB !== null ? apiB : readJson(KEYS.SENT_BATCHES, []);
-      setTeachers(Array.isArray(nextT) ? nextT : []);
-      setStudents(Array.isArray(nextS) ? nextS : []);
-      setCourses(Array.isArray(nextC) ? nextC : []);
-      setSentBatches(Array.isArray(nextB) ? nextB : []);
+
+      const baseT = (apiT && apiT.length > 0) ? apiT : readJson(KEYS.TEACHERS, seedData.teachers);
+      const baseS = (apiS && apiS.length > 0) ? apiS : readJson(KEYS.STUDENTS, seedData.students);
+      const baseC = (apiC && apiC.length > 0) ? apiC : readJson(KEYS.COURSES, seedData.courses);
+      const baseB = (apiB && apiB.length > 0) ? apiB : readJson(KEYS.SENT_BATCHES, []);
+
+      const normalizedT = baseT.map((t) => ({
+        staffCode: String(t.staffCode || t.code || "").trim().toUpperCase(),
+        code: String(t.staffCode || t.code || "").trim().toUpperCase(),
+        password: String(t.password || "pass123"),
+        headOwner: headUsername,
+      })).filter((t) => t.staffCode);
+
+      const normalizedS = baseS.map((st) => ({
+        studentId: String(st.studentId || "").trim().toUpperCase(),
+        fullName: String(st.fullName || "").trim().replace(new RegExp("[0-9]", "g"), ""),
+        year: "Year 3",
+        sem: "Sem 2",
+        batch: String(st.batch || "3RD-YR-SEM-2").trim().toUpperCase(),
+        password: "stud123",
+        headOwner: headUsername,
+      })).filter((st) => st.studentId && st.fullName);
+
+      const normalizedC = baseC.map((c) => ({
+        code: String(c.code || "").trim().toUpperCase(),
+        title: String(c.title || "").trim(),
+        headOwner: headUsername,
+      })).filter((c) => c.code && c.title);
+
+      setTeachers(normalizedT);
+      setStudents(normalizedS);
+      setCourses(normalizedC);
+      setSentBatches(Array.isArray(baseB) ? baseB : []);
+
+      writeJson(KEYS.TEACHERS, normalizedT);
+      writeJson("ethio_uni_hub_teachers_v1", normalizedT);
+      writeJson("ethio_uni_hub_staff_users_v1", normalizedT);
+      writeJson(KEYS.STUDENTS, normalizedS);
+      writeJson("ethio_uni_hub_students_v1", normalizedS);
+      writeJson(KEYS.COURSES, normalizedC);
+
+      await syncDatasetToDb(normalizedT, normalizedS, normalizedC);
     })();
     return () => { active = false; };
-  }, []);
+  }, [headUsername]);
 
   useEffect(() => {
     if (!selectedTeacherCode && teachers.length > 0) {
-      setSelectedTeacherCode(teachers[0].code);
+      setSelectedTeacherCode(teachers[0].staffCode);
     }
   }, [teachers, selectedTeacherCode]);
 
@@ -144,27 +186,18 @@ export default function HeadDashboard({ user, onLogout }) {
     });
   }, [students, batchFilter, yearFilter, semFilter]);
 
-  
-
   async function handleAddTeacher(e) {
     e.preventDefault();
-    const code = tCode.trim().toUpperCase();
-    const fullName = tName.trim();
-    const password = tPassword.trim();
-    const username = code.toLowerCase();
-    const hasDigit = new RegExp("[0-9]");
-    if (!code || !fullName || !password) {
-      setStatusMsg("Enter Teacher Code, Full Name, and Password.");
+    const code = staffCodeInput.trim().toUpperCase();
+    const pwd = passwordInput.trim();
+    if (!code || !pwd) {
+      setStatusMsg("Enter Staff Code and Password.");
       return;
     }
-if (hasDigit.test(fullName)) {
-      setStatusMsg("Numbers are not allowed in Full Name.");
-      return;
-    }
-    const rec = { code, fullName, username, password, role: "Teacher", staffCode: code };
+    const rec = { staffCode: code, code, password: pwd, headOwner: headUsername };
     setTeachers((prev) => {
-      const updated = prev.some((x) => x.code === code)
-        ? prev.map((x) => (x.code === code ? rec : x))
+      const updated = prev.some((x) => x.staffCode === code)
+        ? prev.map((x) => (x.staffCode === code ? rec : x))
         : [...prev, rec];
       writeJson(KEYS.TEACHERS, updated);
       writeJson("ethio_uni_hub_teachers_v1", updated);
@@ -172,39 +205,34 @@ if (hasDigit.test(fullName)) {
       return updated;
     });
     setSelectedTeacherCode(code);
-    setTCode("");
-    setTName("");
-    setTPassword("");
+    setStaffCodeInput("");
+    setPasswordInput("");
     const ok = await postApi("/api/head/teachers", rec);
-    setStatusMsg(ok ? "Teacher saved to database: " + fullName + " (" + code + ")" : "Teacher saved: " + fullName + " (" + code + ")");
+    setStatusMsg(ok ? "Saved staff login to database: " + code : "Saved staff login: " + code);
   }
 
   async function handleAddStudent(e) {
     e.preventDefault();
     const studentId = sId.trim().toUpperCase();
-    const fullName = sName.trim();
-    const batch = (sBatch.trim() || "SEM2-BATCH-2").toUpperCase();
-    if (!studentId || !fullName) {
-      setStatusMsg("Enter Student ID and Full Name.");
+    const cleanName = sName.trim().replace(new RegExp("[0-9]", "g"), "").trim();
+    const batch = (sBatch.trim() || "3RD-YR-SEM-2").toUpperCase();
+    if (!studentId || !cleanName) {
+      setStatusMsg("Enter Student ID and valid Full Name (no numbers).");
       return;
     }
-const hasDigit = new RegExp("[0-9]");
-    if (hasDigit.test(fullName)) {
-      setStatusMsg("Numbers are not allowed in Full Name.");
-      return;
-    }
-    const rec = { studentId, fullName, year: sYear, sem: sSem, batch };
+    const rec = { studentId, fullName: cleanName, year: "Year 3", sem: "Sem 2", batch, password: "stud123", headOwner: headUsername };
     setStudents((prev) => {
       const updated = prev.some((x) => x.studentId === studentId)
         ? prev.map((x) => (x.studentId === studentId ? rec : x))
         : [...prev, rec];
       writeJson(KEYS.STUDENTS, updated);
+      writeJson("ethio_uni_hub_students_v1", updated);
       return updated;
     });
     setSId("");
     setSName("");
     const ok = await postApi("/api/head/students", rec);
-    setStatusMsg(ok ? "Student saved to database: " + fullName + " (" + studentId + ")" : "Student saved: " + fullName + " (" + studentId + ")");
+    setStatusMsg(ok ? "Saved student to database: " + cleanName + " (" + studentId + ")" : "Saved student: " + cleanName + " (" + studentId + ")");
   }
 
   async function handleBulkStudents(e) {
@@ -212,12 +240,15 @@ const hasDigit = new RegExp("[0-9]");
     const lineBreak = new RegExp("\\r?\\n");
     const colSplit = new RegExp("[\\t,|]+");
     const lines = bulkText.split(lineBreak).map((l) => l.trim()).filter(Boolean);
-    const batch = (sBatch.trim() || "SEM2-BATCH-2").toUpperCase();
+    const batch = (sBatch.trim() || "3RD-YR-SEM-2").toUpperCase();
     const parsed = [];
     for (const line of lines) {
       const parts = line.split(colSplit).map((p) => p.trim()).filter(Boolean);
       if (parts.length >= 2) {
-        parsed.push({ studentId: parts[0].toUpperCase(), fullName: parts[1], year: sYear, sem: sSem, batch });
+        const nameNoDigits = parts[1].replace(new RegExp("[0-9]", "g"), "").trim();
+        if (nameNoDigits) {
+          parsed.push({ studentId: parts[0].toUpperCase(), fullName: nameNoDigits, year: "Year 3", sem: "Sem 2", batch, password: "stud123", headOwner: headUsername });
+        }
       }
     }
     if (parsed.length === 0) {
@@ -229,10 +260,11 @@ const hasDigit = new RegExp("[0-9]");
       for (const item of parsed) map.set(item.studentId, item);
       const updated = Array.from(map.values());
       writeJson(KEYS.STUDENTS, updated);
+      writeJson("ethio_uni_hub_students_v1", updated);
       return updated;
     });
     setBulkText("");
-    const ok = await postApi("/api/head/students/bulk", { students: parsed });
+    const ok = await postApi("/api/head/students/bulk", { headOwner: headUsername, students: parsed });
     setStatusMsg(ok ? parsed.length + " students saved to database." : parsed.length + " students saved.");
   }
 
@@ -244,7 +276,7 @@ const hasDigit = new RegExp("[0-9]");
       setStatusMsg("Enter Course Code and Course Title.");
       return;
     }
-    const rec = { code, title };
+    const rec = { code, title, headOwner: headUsername };
     setCourses((prev) => {
       const updated = prev.some((x) => x.code === code)
         ? prev.map((x) => (x.code === code ? rec : x))
@@ -256,7 +288,7 @@ const hasDigit = new RegExp("[0-9]");
     setCCode("");
     setCTitle("");
     const ok = await postApi("/api/head/courses", rec);
-    setStatusMsg(ok ? "Course saved to database: " + code + " - " + title : "Course saved: " + code + " - " + title);
+    setStatusMsg(ok ? "Saved course to database: " + code + " - " + title : "Saved course: " + code + " - " + title);
   }
 
   function toggleStudentSelect(studentId) {
@@ -266,21 +298,14 @@ const hasDigit = new RegExp("[0-9]");
   }
 
   async function handleSendBatch() {
-    const teacher = teachers.find((t) => t.code === selectedTeacherCode);
+    const teacher = teachers.find((t) => t.staffCode === selectedTeacherCode);
     const course = courses.find((c) => c.code === selectedCourseCode);
     if (!teacher) {
-      setStatusMsg("Register and select a teacher first.");
+      setStatusMsg("Select a teacher first.");
       return;
     }
     if (!course) {
-      setStatusMsg("Register and select a course first.");
-      return;
-    }
-    const targetBatchName = batchFilter !== "ALL" ? batchFilter : ((selectedStudentIds.length > 0 ? filteredStudents.filter((s) => selectedStudentIds.includes(s.studentId)) : filteredStudents)[0] && (selectedStudentIds.length > 0 ? filteredStudents.filter((s) => selectedStudentIds.includes(s.studentId)) : filteredStudents)[0].batch || "SEM2-BATCH-2");
-    const pairKey = course.code.toUpperCase() + "::" + String(targetBatchName).toUpperCase();
-    const existingBatchOwner = batchCourseOwnerMap[pairKey];
-    if (existingBatchOwner && existingBatchOwner !== teacher.code.toUpperCase()) {
-      setStatusMsg("Course " + course.code + " for batch " + targetBatchName + " is already assigned to " + existingBatchOwner + ". Only one teacher per course per batch is allowed.");
+      setStatusMsg("Select a course first.");
       return;
     }
     const chosenStudents = selectedStudentIds.length > 0
@@ -290,42 +315,45 @@ const hasDigit = new RegExp("[0-9]");
       setStatusMsg("No students available to send.");
       return;
     }
-    const batchName = batchFilter !== "ALL" ? batchFilter : (chosenStudents[0].batch || "SEM2-BATCH-2");
+    const targetBatchName = batchFilter !== "ALL" ? batchFilter : (chosenStudents[0].batch || "3RD-YR-SEM-2");
+    const pairKey = course.code.toUpperCase() + "::" + String(targetBatchName).toUpperCase();
+    const existingBatchOwner = batchCourseOwnerMap[pairKey];
+    if (existingBatchOwner && existingBatchOwner !== teacher.staffCode.toUpperCase()) {
+      setStatusMsg("Course " + course.code + " for batch " + targetBatchName + " is already assigned to " + existingBatchOwner + ". Only one teacher per course per batch is allowed.");
+      return;
+    }
     const normalizedStudents = chosenStudents.map((s) => ({
       studentId: s.studentId,
       fullName: s.fullName,
-      year: s.year || "Year 2",
-      sem: s.sem || "Sem 2",
-      yearSem: (s.year || "Year 2") + " / " + (s.sem || "Sem 2"),
-      batch: s.batch || batchName,
+      year: "Year 3",
+      sem: "Sem 2",
+      yearSem: "Year 3 / Sem 2",
+      batch: s.batch || targetBatchName,
+      password: "stud123",
       courseCode: course.code,
       courseTitle: course.title,
-      teacherCode: teacher.code,
-      teacherName: teacher.fullName,
+      teacherCode: teacher.staffCode,
+      headOwner: headUsername,
     }));
     const record = {
-      id: teacher.code + "__" + course.code + "__" + batchName,
-      teacherCode: teacher.code,
-      teacherUsername: teacher.username || teacher.code.toLowerCase(),
-      teacherName: teacher.fullName,
+      id: teacher.staffCode + "__" + course.code + "__" + targetBatchName,
+      headOwner: headUsername,
+      teacherCode: teacher.staffCode,
       courseCode: course.code,
       courseTitle: course.title,
-      batch: batchName,
+      batch: targetBatchName,
       students: normalizedStudents,
       sentAt: new Date().toISOString(),
     };
     const nextBatches = [...sentBatches.filter((b) => b.id !== record.id), record];
     setSentBatches(nextBatches);
     writeJson(KEYS.SENT_BATCHES, nextBatches);
-    writeJson(
-      "ethio_uni_hub_teacher_batches_" + teacher.code.toUpperCase(),
-      nextBatches.filter((b) => String(b.teacherCode).toUpperCase() === teacher.code.toUpperCase())
-    );
+    writeJson("ethio_uni_hub_teacher_batches_" + teacher.staffCode.toUpperCase(), nextBatches.filter((b) => String(b.teacherCode).toUpperCase() === teacher.staffCode.toUpperCase()));
     writeJson(KEYS.SENT_STUDENTS, nextBatches.flatMap((b) => b.students));
     const ok = await postApi("/api/head/send-batch", record);
     setStatusMsg(ok
-      ? "Sent " + normalizedStudents.length + " students (" + batchName + ", " + course.code + ") to " + teacher.code + " and saved to database."
-      : "Sent " + normalizedStudents.length + " students (" + batchName + ", " + course.code + ") to " + teacher.code + "."
+      ? "Sent " + normalizedStudents.length + " students (" + targetBatchName + ", " + course.code + ") to " + teacher.staffCode + " and saved to database."
+      : "Sent " + normalizedStudents.length + " students (" + targetBatchName + ", " + course.code + ") to " + teacher.staffCode + "."
     );
   }
 
@@ -339,7 +367,6 @@ const hasDigit = new RegExp("[0-9]");
           </div>
         </div>
         <div style={{ display: "flex", gap: "8px" }}>
-          
           {typeof onLogout === "function" && (
             <button type="button" onClick={onLogout} style={{ padding: "8px 14px", borderRadius: "8px", background: "#dc2626", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700" }}>Logout</button>
           )}
@@ -358,25 +385,24 @@ const hasDigit = new RegExp("[0-9]");
       </div>
       {activeTab === "teachers" && (
         <div style={{ padding: "16px", borderRadius: "12px", background: "#0f172a", border: "1px solid #1e293b" }}>
-          <h3 style={{ marginTop: 0 }}>Register Teacher</h3>
+          <h3 style={{ marginTop: 0 }}>Register Teacher (Staff Code & Password Only)</h3>
           <form onSubmit={handleAddTeacher} style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "14px" }}>
-            <input value={tCode} onChange={(e) => setTCode(e.target.value)} placeholder="Teacher Code (T_AGERIE)" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
-            <input value={tName} onChange={(e) => setTName(e.target.value.replace(new RegExp("[0-9]", "g"), ""))} placeholder="Full Name" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
-            <input type="password" value={tPassword} onChange={(e) => setTPassword(e.target.value)} placeholder="Password" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
+            <input value={staffCodeInput} onChange={(e) => setStaffCodeInput(e.target.value)} placeholder="Staff Code (e.g. STF08)" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
+            <input type="password" value={passwordInput} onChange={(e) => setPasswordInput(e.target.value)} placeholder="Password" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
             <button type="submit" style={{ padding: "8px 16px", borderRadius: "8px", background: "#16a34a", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700" }}>Save Teacher</button>
           </form>
-          {teachers.length === 0 ? <div style={{ opacity: 0.75 }}>Empty</div> : <ul>{teachers.map((t) => <li key={t.code}>{t.fullName} ({t.code})</li>)}</ul>}
+          {teachers.length === 0 ? <div style={{ opacity: 0.75 }}>Empty</div> : <ul>{teachers.map((t) => <li key={t.staffCode}>{t.staffCode}</li>)}</ul>}
         </div>
       )}
       {activeTab === "students" && (
         <div style={{ padding: "16px", borderRadius: "12px", background: "#0f172a", border: "1px solid #1e293b" }}>
-          <h3 style={{ marginTop: 0 }}>Register Student</h3>
+          <h3 style={{ marginTop: 0 }}>Register Student (Year 3 / Sem 2 • Default Password: stud123)</h3>
           <form onSubmit={handleAddStudent} style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "14px" }}>
             <input value={sId} onChange={(e) => setSId(e.target.value)} placeholder="Student ID" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
-            <input value={sName} onChange={(e) => setSName(e.target.value.replace(new RegExp("[0-9]", "g"), ""))} placeholder="Full Name" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
-            <select value={sYear} onChange={(e) => setSYear(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option>Year 1</option><option>Year 2</option><option>Year 3</option><option>Year 4</option><option>Year 5</option></select>
-            <select value={sSem} onChange={(e) => setSSem(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option>Sem 1</option><option>Sem 2</option></select>
-            <input value={sBatch} onChange={(e) => setSBatch(e.target.value)} placeholder="Batch (SEM2-BATCH-2)" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
+            <input value={sName} onChange={(e) => setSName(e.target.value.replace(new RegExp("[0-9]", "g"), ""))} placeholder="Full Name (No Numbers)" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
+            <select value={sYear} onChange={(e) => setSYear(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option>Year 3</option></select>
+            <select value={sSem} onChange={(e) => setSSem(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option>Sem 2</option></select>
+            <input value={sBatch} onChange={(e) => setSBatch(e.target.value)} placeholder="Batch (3RD-YR-SEM-2)" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
             <button type="submit" style={{ padding: "8px 16px", borderRadius: "8px", background: "#16a34a", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700" }}>Save Student</button>
           </form>
           <form onSubmit={handleBulkStudents}>
@@ -400,11 +426,11 @@ const hasDigit = new RegExp("[0-9]");
         <div style={{ padding: "16px", borderRadius: "12px", background: "#0f172a", border: "1px solid #1e293b" }}>
           <h3 style={{ marginTop: 0 }}>Assign Course & Send Batch</h3>
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "12px" }}>
-            <select value={selectedTeacherCode} onChange={(e) => setSelectedTeacherCode(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option value="">-- Select Teacher --</option>{teachers.map((t) => <option key={t.code} value={t.code}>{t.fullName} ({t.code})</option>)}</select>
+            <select value={selectedTeacherCode} onChange={(e) => setSelectedTeacherCode(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option value="">-- Select Teacher --</option>{teachers.map((t) => <option key={t.staffCode} value={t.staffCode}>{t.staffCode}</option>)}</select>
             <select value={selectedCourseCode} onChange={(e) => setSelectedCourseCode(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option value="">-- Select Course --</option>{courses.map((c) => <option key={c.code} value={c.code}>{c.code} - {c.title}</option>)}</select>
             <select value={batchFilter} onChange={(e) => setBatchFilter(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option value="ALL">All Batches</option>{batches.map((b) => <option key={b} value={b}>{b}</option>)}</select>
-            <select value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option value="ALL">All Years</option><option>Year 1</option><option>Year 2</option><option>Year 3</option><option>Year 4</option><option>Year 5</option></select>
-            <select value={semFilter} onChange={(e) => setSemFilter(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option value="ALL">All Sem</option><option>Sem 1</option><option>Sem 2</option></select>
+            <select value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option value="ALL">All Years</option><option>Year 3</option></select>
+            <select value={semFilter} onChange={(e) => setSemFilter(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option value="ALL">All Sem</option><option>Sem 2</option></select>
             <button type="button" onClick={handleSendBatch} style={{ padding: "8px 16px", borderRadius: "8px", background: "#16a34a", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700" }}>Send Batch ({selectedStudentIds.length > 0 ? selectedStudentIds.length : filteredStudents.length})</button>
           </div>
           {filteredStudents.length === 0 ? (
