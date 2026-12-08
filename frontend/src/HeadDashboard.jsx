@@ -64,6 +64,7 @@ export default function HeadDashboard({ user, onLogout }) {
   const [sentBatches, setSentBatches] = useState([]);
 
   const [staffCodeInput, setStaffCodeInput] = useState("");
+  const [teacherNameInput, setTeacherNameInput] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
 
   const [sId, setSId] = useState("");
@@ -108,12 +109,14 @@ export default function HeadDashboard({ user, onLogout }) {
       const baseC = (apiC && apiC.length > 0) ? apiC : readJson(KEYS.COURSES, seedData.courses);
       const baseB = (apiB && apiB.length > 0) ? apiB : readJson(KEYS.SENT_BATCHES, []);
 
-      const mergedT = [...seedData.teachers];
+      const mergedT = seedData.teachers.map((x) => ({ ...x }));
       for (const t of baseT) {
         const code = String(t.staffCode || t.code || "").trim().toUpperCase();
         if (!code) continue;
         const idx = mergedT.findIndex((x) => x.staffCode === code);
-        const rec = { staffCode: code, code, password: String(t.password || "pass123"), headOwner: headUsername };
+        const existing = idx >= 0 ? mergedT[idx] : {};
+        const cleanName = String(t.fullName || t.name || existing.fullName || "").trim().replace(new RegExp("[0-9]", "g"), "").trim();
+        const rec = { staffCode: code, code, fullName: cleanName || existing.fullName || code, password: String(t.password || "pass123"), headOwner: headUsername };
         if (idx >= 0) mergedT[idx] = rec; else mergedT.push(rec);
       }
       const normalizedT = mergedT;
@@ -213,12 +216,13 @@ export default function HeadDashboard({ user, onLogout }) {
   async function handleAddTeacher(e) {
     e.preventDefault();
     const code = staffCodeInput.trim().toUpperCase();
+    const cleanName = teacherNameInput.trim().replace(new RegExp("[0-9]", "g"), "").trim();
     const pwd = passwordInput.trim();
-    if (!code || !pwd) {
-      setStatusMsg("Enter Staff Code and Password.");
+    if (!code || !cleanName || !pwd) {
+      setStatusMsg("Teacher Name (no numbers), Staff Code, and Password are required.");
       return;
     }
-    const rec = { staffCode: code, code, password: pwd, headOwner: headUsername };
+    const rec = { staffCode: code, code, fullName: cleanName, password: pwd, headOwner: headUsername };
     setTeachers((prev) => {
       const updated = prev.some((x) => x.staffCode === code)
         ? prev.map((x) => (x.staffCode === code ? rec : x))
@@ -230,11 +234,12 @@ export default function HeadDashboard({ user, onLogout }) {
     });
     setSelectedTeacherCode(code);
     setStaffCodeInput("");
+    setTeacherNameInput("");
     setPasswordInput("");
     const ok = await postApi("/api/head/teachers", rec);
     await postApi("/api/teachers", rec);
     await postApi("/api/staff", { ...rec, role: "Teacher" });
-    setStatusMsg(ok ? "Saved staff login to database: " + code : "Saved staff login: " + code);
+    setStatusMsg(ok ? "Saved teacher to database: " + cleanName + " (" + code + ")" : "Saved teacher: " + cleanName + " (" + code + ")");
   }
 
   async function handleAddStudent(e) {
@@ -417,11 +422,12 @@ export default function HeadDashboard({ user, onLogout }) {
         <div style={{ padding: "16px", borderRadius: "12px", background: "#0f172a", border: "1px solid #1e293b" }}>
           <h3 style={{ marginTop: 0 }}>Register Teacher (Staff Code & Password Only)</h3>
           <form onSubmit={handleAddTeacher} style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "14px" }}>
+            <input value={teacherNameInput} onChange={(e) => setTeacherNameInput(e.target.value.replace(new RegExp("[0-9]", "g"), ""))} placeholder="Teacher Full Name (No Numbers)" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155", minWidth: "210px" }} />
             <input value={staffCodeInput} onChange={(e) => setStaffCodeInput(e.target.value)} placeholder="STF08" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
             <input type="password" value={passwordInput} onChange={(e) => setPasswordInput(e.target.value)} placeholder="Password" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
             <button type="submit" style={{ padding: "8px 16px", borderRadius: "8px", background: "#16a34a", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700" }}>Save Teacher</button>
           </form>
-          {teachers.length === 0 ? <div style={{ opacity: 0.75 }}>Empty</div> : <ul>{teachers.map((t) => <li key={t.staffCode}>{t.staffCode}</li>)}</ul>}
+          {teachers.length === 0 ? <div style={{ opacity: 0.75 }}>Empty</div> : <ul>{teachers.map((t) => <li key={t.staffCode}>{t.fullName ? t.fullName + " (" + t.staffCode + ")" : t.staffCode}</li>)}</ul>}
         </div>
       )}
       {activeTab === "students" && (
@@ -456,7 +462,7 @@ export default function HeadDashboard({ user, onLogout }) {
         <div style={{ padding: "16px", borderRadius: "12px", background: "#0f172a", border: "1px solid #1e293b" }}>
           <h3 style={{ marginTop: 0 }}>Assign Course & Send Batch</h3>
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "12px" }}>
-            <select value={selectedTeacherCode} onChange={(e) => setSelectedTeacherCode(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option value="">-- Select Teacher --</option>{teachers.map((t) => <option key={t.staffCode} value={t.staffCode}>{t.staffCode}</option>)}</select>
+            <select value={selectedTeacherCode} onChange={(e) => setSelectedTeacherCode(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option value="">-- Select Teacher --</option>{teachers.map((t) => <option key={t.staffCode} value={t.staffCode}>{t.fullName ? t.fullName + " (" + t.staffCode + ")" : t.staffCode}</option>)}</select>
             <select value={selectedCourseCode} onChange={(e) => setSelectedCourseCode(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option value="">-- Select Course --</option>{courses.map((c) => <option key={c.code} value={c.code}>{c.code} - {c.title}</option>)}</select>
             <select value={batchFilter} onChange={(e) => setBatchFilter(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option value="ALL">All Batches</option>{batches.map((b) => <option key={b} value={b}>{b}</option>)}</select>
             <select value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }}><option value="ALL">All Years</option><option>Year 3</option></select>
