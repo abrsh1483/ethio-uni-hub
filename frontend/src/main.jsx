@@ -174,262 +174,34 @@ __v4RenderBadgeInto(el);
   setInterval(replaceWelcomeCircle, 350);
 }
 
-// SAFE_LOGIN_BADGE_EYE_AND_COURSE_GRADES_V3
-if (typeof window !== "undefined" && !window.__SAFE_ENHANCEMENTS_V3__) {
-  window.__SAFE_ENHANCEMENTS_V3__ = true;
+// CLEAN_LOGOUT_AND_UI_V4
+if (typeof window !== "undefined" && !window.__CLEAN_LOGOUT_UI_V4__) {
+  window.__CLEAN_LOGOUT_UI_V4__ = true;
 
-  function safeHasValue(v) {
-    return v !== undefined && v !== null && String(v).trim() !== "" && String(v).trim() !== "-";
-  }
-
-  function safeGradeFromScores(mid, assign, finalScore, totalScore, explicitGrade) {
-    if (safeHasValue(explicitGrade)) return String(explicitGrade).trim();
-    if (!safeHasValue(mid) && !safeHasValue(assign) && !safeHasValue(finalScore) && !safeHasValue(totalScore)) {
-      return "-";
-    }
-    const m = safeHasValue(mid) ? Number(mid) : 0;
-    const a = safeHasValue(assign) ? Number(assign) : 0;
-    const f = safeHasValue(finalScore) ? Number(finalScore) : 0;
-    const t = safeHasValue(totalScore) ? Number(totalScore) : (m + a + f);
-    if (Number.isNaN(t)) return "-";
-    if (t >= 90) return "A+";
-    if (t >= 85) return "A";
-    if (t >= 75) return "B+";
-    if (t >= 70) return "B";
-    if (t >= 50) return "C";
-    if (t >= 40) return "D";
-    return "F";
-  }
-
-  function readTeacherGradesFromStorage() {
-    const out = [];
+  window.__doCleanLogout = function (ev) {
+    if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
+    if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
     try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (!key) continue;
-        if (!/score|grade|result|mark|assessment|mid|final|assign/i.test(key)) continue;
-        const raw = localStorage.getItem(key);
-        if (!raw) continue;
-        const parsed = JSON.parse(raw);
-        const items = Array.isArray(parsed)
-          ? parsed
-          : (parsed && typeof parsed === "object" ? Object.values(parsed).flat() : []);
-        for (const item of items) {
-          if (item && typeof item === "object") {
-            const hasAny =
-              safeHasValue(item.mid) ||
-              safeHasValue(item.midScore) ||
-              safeHasValue(item.assignment) ||
-              safeHasValue(item.assignmentScore) ||
-              safeHasValue(item.assign) ||
-              safeHasValue(item.final) ||
-              safeHasValue(item.finalScore) ||
-              safeHasValue(item.examScore) ||
-              safeHasValue(item.score);
-            if (hasAny) out.push(item);
-          }
-        }
-      }
-    } catch (_) {}
-    return out;
-  }
-
-  function runSafeUiEnhancements() {
-    try {
-      const root = document.getElementById("root");
-      if (!root || root.children.length === 0) return;
-
-      // A. Group One IT badge in welcome circle
-      const circles = root.querySelectorAll("div, span");
-      for (const el of circles) {
-        if (!el || (el.dataset && el.dataset.groupBadgeReady === "1")) continue;
-        const txt = (el.textContent || "").replace(/\s+/g, " ").trim().toUpperCase();
-        const rect = el.getBoundingClientRect ? el.getBoundingClientRect() : { width: 0, height: 0 };
-        if (
-          rect.width >= 90 &&
-          rect.width <= 260 &&
-          rect.height >= 90 &&
-          rect.height <= 260 &&
-          el.children.length <= 3 &&
-          (txt.includes("WELCOME") || txt.includes("GROUP ONE IT") || txt.includes("INJIBARA UNIVERSITY"))
-        ) {
-          el.dataset.groupBadgeReady = "1";
-          el.style.width = "176px";
-          el.style.height = "176px";
-          el.style.borderRadius = "50%";
-          el.style.overflow = "hidden";
-          el.style.margin = "0 auto 14px auto";
-          el.style.border = "3px solid #38bdf8";
-          el.style.boxShadow = "0 0 24px rgba(56,189,248,0.45)";
-          el.style.display = "flex";
-          el.style.alignItems = "center";
-          el.style.justifyContent = "center";
-          el.style.background = "#07192d";
-          el.textContent = "";
-
-          const img = document.createElement("img");
-          img.src = "/photo_2026-12-08_10-59-23.jpg";
-          img.alt = "WELCOME INJIBARA UNIVERSITY GROUP ONE IT";
-          img.style.width = "100%";
-          img.style.height = "100%";
-          img.style.objectFit = "cover";
-          img.style.display = "block";
-          el.appendChild(img);
-        }
-      }
-
-      // B. Password eye toggle button
-      const pwInputs = root.querySelectorAll('input[type="password"], input[data-pw-eye-v3="1"]');
-      for (const inp of pwInputs) {
-        if (!inp || inp.dataset.pwEyeV3 === "1") continue;
-        inp.dataset.pwEyeV3 = "1";
-        const parent = inp.parentElement;
-        if (!parent) continue;
-        if (getComputedStyle(parent).position === "static") {
-          parent.style.position = "relative";
-        }
-        inp.style.paddingRight = "38px";
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.textContent = "👁";
-        btn.setAttribute("aria-label", "Toggle password visibility");
-        btn.style.position = "absolute";
-        btn.style.right = "10px";
-        btn.style.top = "50%";
-        btn.style.transform = "translateY(-50%)";
-        btn.style.background = "transparent";
-        btn.style.border = "none";
-        btn.style.color = "#cbd5e1";
-        btn.style.cursor = "pointer";
-        btn.style.fontSize = "16px";
-        btn.style.lineHeight = "1";
-        btn.style.padding = "4px 6px";
-        btn.style.zIndex = "5";
-        btn.addEventListener("click", function (ev) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          const show = inp.type === "password";
-          inp.type = show ? "text" : "password";
-          btn.textContent = show ? "🙈" : "👁";
-        });
-        parent.appendChild(btn);
-      }
-
-      // C. Student grades view with Course Code individual filter + All view
-      const blocks = Array.from(root.querySelectorAll("div, section"));
-      const gradesSection = blocks.find((el) => {
-        const t = el.textContent || "";
-        return (t.includes("የሴሚስተር ውጤቶች") || t.includes("ውጤት ይመልከቱ")) && el.offsetHeight > 30;
+      ["ethio_uni_hub_current_user", "user", "currentUser", "token", "authToken"].forEach((k) => {
+        window.localStorage.removeItem(k);
+        window.sessionStorage.removeItem(k);
       });
-      if (gradesSection) {
-        let box = gradesSection.querySelector("[data-course-code-grades-v3='1']");
-        if (!box) {
-          box = document.createElement("div");
-          box.dataset.courseCodeGradesV3 = "1";
-          box.style.marginTop = "12px";
-          box.style.padding = "12px";
-          box.style.borderRadius = "10px";
-          box.style.background = "rgba(2,6,23,0.75)";
-          box.style.border = "1px solid rgba(56,189,248,0.25)";
-          box.innerHTML =
-            '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">' +
-            '<input id="courseCodeSearchInputV3" type="text" placeholder="Course Code ያስገቡ (ለምሳሌ: ITEC3102)" style="flex:1;min-width:190px;padding:8px 10px;border-radius:8px;background:#0f172a;color:#fff;border:1px solid #475569;font-size:13px;" />' +
-            '<button id="viewByCourseCodeBtnV3" type="button" style="padding:8px 12px;border-radius:8px;border:none;background:#0284c7;color:#fff;font-weight:700;cursor:pointer;font-size:13px;">በCourse Code እይ</button>' +
-            '<button id="viewAllCoursesBtnV3" type="button" style="padding:8px 12px;border-radius:8px;border:1px solid #38bdf8;background:transparent;color:#38bdf8;font-weight:700;cursor:pointer;font-size:13px;">ሁሉንም እይ</button>' +
-            '</div>' +
-            '<div id="courseCodeGradesTableV3" style="overflow-x:auto;"></div>';
-          gradesSection.appendChild(box);
-        }
-
-        const inputEl = box.querySelector("#courseCodeSearchInputV3");
-        const oneBtn = box.querySelector("#viewByCourseCodeBtnV3");
-        const allBtn = box.querySelector("#viewAllCoursesBtnV3");
-        const tableDiv = box.querySelector("#courseCodeGradesTableV3");
-
-        const pageText = root.textContent || "";
-        const idMatch = pageText.match(/INUd+/i);
-        const currentSid = idMatch ? idMatch[0].toUpperCase() : "";
-
-        const rows = readTeacherGradesFromStorage().filter((r) => {
-          const sid = String(r.studentId || r.student_id || r.sid || r.id || "").trim().toUpperCase();
-          return !currentSid || !sid || sid === currentSid;
-        });
-
-        const draw = (filterCode) => {
-          const q = String(filterCode || "").trim().toUpperCase();
-          const matched = q
-            ? rows.filter((r) => {
-                const c = String(r.courseCode || r.course_code || r.code || r.course || r.subject || "")
-                  .trim()
-                  .toUpperCase();
-                return c.includes(q);
-              })
-            : rows;
-
-          if (!matched.length) {
-            tableDiv.innerHTML =
-              '<div style="padding:10px;border-radius:8px;background:rgba(15,23,42,0.8);color:#cbd5e1;font-size:13px;">' +
-              (q
-                ? 'ለ "' + q + '" Course Code መምህሩ የሞላው ውጤት አልተገኘም።'
-                : 'መምህሩ እስካሁን የሞላው ውጤት የለም። (Mid, Assignment, Final, Grade መምህሩ ሲሞላ እዚህ ይታያል)') +
-              '</div>';
-            return;
-          }
-
-          const trs = matched
-            .map((r) => {
-              const codeVal = r.courseCode || r.course_code || r.code || r.course || r.subject || "-";
-              const midVal = safeHasValue(r.mid) ? r.mid : safeHasValue(r.midScore) ? r.midScore : "-";
-              const assignVal = safeHasValue(r.assignment)
-                ? r.assignment
-                : safeHasValue(r.assignmentScore)
-                  ? r.assignmentScore
-                  : safeHasValue(r.assign)
-                    ? r.assign
-                    : "-";
-              const finalVal = safeHasValue(r.final) ? r.final : safeHasValue(r.finalScore) ? r.finalScore : "-";
-              const totalVal = safeHasValue(r.total) ? r.total : safeHasValue(r.score) ? r.score : "";
-              const gradeVal = safeGradeFromScores(midVal, assignVal, finalVal, totalVal, r.grade);
-
-              return (
-                '<tr style="border-bottom:1px solid rgba(148,163,184,0.2);">' +
-                '<td style="padding:8px 10px;color:#f8fafc;font-weight:700;">' + codeVal + '</td>' +
-                '<td style="padding:8px 10px;color:#e2e8f0;text-align:center;">' + midVal + '</td>' +
-                '<td style="padding:8px 10px;color:#e2e8f0;text-align:center;">' + assignVal + '</td>' +
-                '<td style="padding:8px 10px;color:#e2e8f0;text-align:center;">' + finalVal + '</td>' +
-                '<td style="padding:8px 10px;color:#34d399;font-weight:700;text-align:center;">' + gradeVal + '</td>' +
-                '</tr>'
-              );
-            })
-            .join("");
-
-          tableDiv.innerHTML =
-            '<table style="width:100%;border-collapse:collapse;font-size:13px;background:rgba(15,23,42,0.9);border-radius:8px;overflow:hidden;">' +
-            '<thead><tr style="background:rgba(30,41,59,0.95);color:#38bdf8;">' +
-            '<th style="padding:9px 10px;text-align:left;">Course Code</th>' +
-            '<th style="padding:9px 10px;text-align:center;">Mid</th>' +
-            '<th style="padding:9px 10px;text-align:center;">Assignment</th>' +
-            '<th style="padding:9px 10px;text-align:center;">Final</th>' +
-            '<th style="padding:9px 10px;text-align:center;">Grade</th>' +
-            '</tr></thead><tbody>' + trs + '</tbody></table>';
-        };
-
-        if (!box.dataset.boundV3) {
-          box.dataset.boundV3 = "1";
-          oneBtn.addEventListener("click", () => draw(inputEl.value));
-          allBtn.addEventListener("click", () => {
-            inputEl.value = "";
-            draw("");
-          });
-          inputEl.addEventListener("input", () => draw(inputEl.value));
-        }
-
-        draw(inputEl.value);
-      }
     } catch (_) {}
-  }
+    window.location.replace(window.location.origin + "/");
+  };
 
-  window.addEventListener("load", runSafeUiEnhancements);
-  setInterval(runSafeUiEnhancements, 600);
+  document.addEventListener(
+    "click",
+    function (e) {
+      const btn = e.target && e.target.closest ? e.target.closest("button, a, [role='button']") : null;
+      if (!btn) return;
+      const label = String(btn.textContent || "").trim().toLowerCase();
+      const aria = String(btn.getAttribute("aria-label") || "").trim().toLowerCase();
+      if (label === "ውጣ" || label === "logout" || label === "log out" || aria.includes("logout")) {
+        window.__doCleanLogout(e);
+      }
+    },
+    true
+  );
 }
 
