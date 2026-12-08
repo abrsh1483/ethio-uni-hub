@@ -174,37 +174,137 @@ __v4RenderBadgeInto(el);
   
 }
 
+// ETHIO_UNI_HUB_LOGIN_EYE_BADGE_LOGOUT_SUITE
+if (typeof window !== "undefined" && !window.__ETHIO_UNI_HUB_SUITE__) {
+  window.__ETHIO_UNI_HUB_SUITE__ = true;
 
-// CLEAN_LOGOUT_NO_REACT_300
-if (typeof window !== "undefined" && !window.__CLEAN_LOGOUT_INSTALLED) {
-  window.__CLEAN_LOGOUT_INSTALLED = true;
-
-  const performCleanLogout = () => {
+  window.__forceLogoutNow = function (ev) {
+    if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
+    if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
     try {
-      const keysToRemove = [
-        "ethio_uni_hub_current_user",
-        "user",
-        "currentUser",
-        "token",
-        "authToken"
-      ];
-      for (const k of keysToRemove) {
-        window.localStorage.removeItem(k);
-        window.sessionStorage.removeItem(k);
+      const keys = Object.keys(window.localStorage || {});
+      for (const k of keys) {
+        if (/user|auth|token|session|role|current/i.test(k)) {
+          window.localStorage.removeItem(k);
+        }
       }
+      window.localStorage.removeItem("ethio_uni_hub_current_user");
+      window.localStorage.removeItem("user");
+      window.localStorage.removeItem("currentUser");
+      window.sessionStorage.clear();
     } catch {}
-    window.location.replace(window.location.origin + "/");
+    window.location.assign(window.location.origin + "/");
   };
 
-  document.addEventListener("click", (ev) => {
-    const target = ev.target && ev.target.closest ? ev.target.closest("button, a") : null;
-    if (!target) return;
-    const label = String(target.textContent || "").trim().toLowerCase();
-    const aria = String(target.getAttribute("aria-label") || "").trim().toLowerCase();
-    if (label === "ውጣ" || label === "logout" || label === "log out" || aria.includes("logout")) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      performCleanLogout();
+  const renderGroupBadge = () => {
+    const candidates = Array.from(document.querySelectorAll("div, span"));
+    for (const el of candidates) {
+      if (el.dataset && el.dataset.groupBadgeDone === "1") continue;
+      const txt = (el.textContent || "").replace(/\s+/g, " ").trim().toUpperCase();
+      const rect = el.getBoundingClientRect ? el.getBoundingClientRect() : { width: 0, height: 0 };
+      const isCircleBox =
+        rect.width >= 90 &&
+        rect.width <= 260 &&
+        rect.height >= 90 &&
+        rect.height <= 260 &&
+        el.children.length <= 3;
+
+      if (
+        isCircleBox &&
+        (txt.includes("WELCOME") || txt.includes("GROUP ONE IT") || txt.includes("INJIBARA UNIVERSITY"))
+      ) {
+        el.dataset.groupBadgeDone = "1";
+        el.style.cssText =
+          "width:176px;height:176px;border-radius:50%;overflow:hidden;margin:0 auto 14px auto;border:3px solid #38bdf8;box-shadow:0 0 24px rgba(56,189,248,0.45);display:flex;align-items:center;justify-content:center;background:#07192d;";
+        while (el.firstChild) el.removeChild(el.firstChild);
+
+        const img = document.createElement("img");
+        img.src = "/photo_2026-12-08_10-59-23.jpg";
+        img.alt = "WELCOME INJIBARA UNIVERSITY GROUP ONE IT";
+        img.style.cssText = "width:100%;height:100%;object-fit:cover;display:block;";
+        img.onerror = function () {
+          img.style.display = "none";
+          const fb = document.createElement("div");
+          fb.style.cssText =
+            "color:#fff;text-align:center;font-weight:800;font-size:12px;padding:12px;line-height:1.35;";
+          fb.innerHTML =
+            "WELCOME<br/>INJIBARA UNIVERSITY<br/>GROUP ONE IT<br/>3rd YEAR 2nd SEM<br/>እንጅባራ ዩኒቨርሲቲ";
+          el.appendChild(fb);
+        };
+        el.appendChild(img);
+      }
     }
-  }, true);
+  };
+
+  const ensurePasswordEyeIcons = () => {
+    const inputs = Array.from(document.querySelectorAll('input[type="password"], input[data-eye-managed="1"]'));
+    for (const inp of inputs) {
+      if (inp.dataset.eyeAttached === "1") continue;
+      inp.dataset.eyeAttached = "1";
+      inp.dataset.eyeManaged = "1";
+
+      const parent = inp.parentElement;
+      if (!parent) continue;
+      if (getComputedStyle(parent).position === "static") {
+        parent.style.position = "relative";
+      }
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.setAttribute("aria-label", "Toggle password visibility");
+      btn.textContent = "👁";
+      btn.style.cssText =
+        "position:absolute;right:10px;top:50%;transform:translateY(-50%);background:transparent;border:none;color:#cbd5e1;cursor:pointer;font-size:16px;line-height:1;padding:4px 6px;z-index:5;";
+
+      inp.style.paddingRight = "38px";
+
+      btn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const show = inp.type === "password";
+        inp.type = show ? "text" : "password";
+        btn.textContent = show ? "🙈" : "👁";
+      });
+
+      parent.appendChild(btn);
+    }
+  };
+
+  const runLoginEnhancements = () => {
+    renderGroupBadge();
+    ensurePasswordEyeIcons();
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", runLoginEnhancements);
+  } else {
+    runLoginEnhancements();
+  }
+
+  const observer = new MutationObserver(() => {
+    runLoginEnhancements();
+  });
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+
+  document.addEventListener(
+    "click",
+    (e) => {
+      const el = e.target && e.target.closest ? e.target.closest("button, a, [role='button']") : null;
+      if (!el) return;
+      const txt = String(el.textContent || "").trim().toLowerCase();
+      const title = String(el.getAttribute("title") || "").trim().toLowerCase();
+      const aria = String(el.getAttribute("aria-label") || "").trim().toLowerCase();
+      if (
+        txt === "ውጣ" ||
+        txt === "logout" ||
+        txt === "log out" ||
+        title.includes("logout") ||
+        aria.includes("logout")
+      ) {
+        window.__forceLogoutNow(e);
+      }
+    },
+    true
+  );
 }
+
