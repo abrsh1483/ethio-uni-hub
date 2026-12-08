@@ -1287,5 +1287,40 @@ __v4RenderBadgeInto(el);
   }
 
   window.addEventListener("DOMContentLoaded", replaceWelcomeCircle);
-  setInterval(replaceWelcomeCircle, 350);
+  
+}
+
+
+// CLEAN_LOGOUT_NO_REACT_300
+if (typeof window !== "undefined" && !window.__CLEAN_LOGOUT_INSTALLED) {
+  window.__CLEAN_LOGOUT_INSTALLED = true;
+
+  const performCleanLogout = () => {
+    try {
+      const keysToRemove = [
+        "ethio_uni_hub_current_user",
+        "user",
+        "currentUser",
+        "token",
+        "authToken"
+      ];
+      for (const k of keysToRemove) {
+        window.localStorage.removeItem(k);
+        window.sessionStorage.removeItem(k);
+      }
+    } catch {}
+    window.location.replace(window.location.origin + "/");
+  };
+
+  document.addEventListener("click", (ev) => {
+    const target = ev.target && ev.target.closest ? ev.target.closest("button, a") : null;
+    if (!target) return;
+    const label = String(target.textContent || "").trim().toLowerCase();
+    const aria = String(target.getAttribute("aria-label") || "").trim().toLowerCase();
+    if (label === "ውጣ" || label === "logout" || label === "log out" || aria.includes("logout")) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      performCleanLogout();
+    }
+  }, true);
 }
