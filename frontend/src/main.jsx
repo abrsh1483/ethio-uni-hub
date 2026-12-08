@@ -204,27 +204,216 @@ if (typeof window !== "undefined" && !window.__DIRECT_LOGOUT_TO_LOGIN_V5__) {
   );
 }
 
-// SMOOTH_LOGIN_TRANSITION_V6
-if (typeof window !== "undefined" && !window.__SMOOTH_LOGIN_TRANSITION_V6__) {
-  window.__SMOOTH_LOGIN_TRANSITION_V6__ = true;
+// INSTANT_LOGIN_AND_COURSE_GRADES_V7
+if (typeof window !== "undefined" && !window.__INSTANT_LOGIN_V7__) {
+  window.__INSTANT_LOGIN_V7__ = true;
 
-  // If React error boundary screen appears right after login form submit, reload cleanly once
-  const observer = new MutationObserver(function () {
+  function hasV7(v) {
+    return v !== undefined && v !== null && String(v).trim() !== "" && String(v).trim() !== "-";
+  }
+
+  function gradeV7(mid, assign, finalScore, totalScore, explicitGrade) {
+    if (hasV7(explicitGrade)) return String(explicitGrade).trim();
+    if (!hasV7(mid) && !hasV7(assign) && !hasV7(finalScore) && !hasV7(totalScore)) {
+      return "-";
+    }
+    const m = hasV7(mid) ? Number(mid) : 0;
+    const a = hasV7(assign) ? Number(assign) : 0;
+    const f = hasV7(finalScore) ? Number(finalScore) : 0;
+    const t = hasV7(totalScore) ? Number(totalScore) : (m + a + f);
+    if (Number.isNaN(t)) return "-";
+    if (t >= 90) return "A+";
+    if (t >= 85) return "A";
+    if (t >= 75) return "B+";
+    if (t >= 70) return "B";
+    if (t >= 50) return "C";
+    if (t >= 40) return "D";
+    return "F";
+  }
+
+  function getTeacherScoresV7() {
+    const list = [];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || !/score|grade|result|mark|assessment|mid|final|assign/i.test(k)) continue;
+        const raw = localStorage.getItem(k);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        const arr = Array.isArray(parsed)
+          ? parsed
+          : (parsed && typeof parsed === "object" ? Object.values(parsed).flat() : []);
+        for (const item of arr) {
+          if (item && typeof item === "object") {
+            const ok =
+              hasV7(item.mid) ||
+              hasV7(item.midScore) ||
+              hasV7(item.assignment) ||
+              hasV7(item.assignmentScore) ||
+              hasV7(item.assign) ||
+              hasV7(item.final) ||
+              hasV7(item.finalScore) ||
+              hasV7(item.examScore) ||
+              hasV7(item.score);
+            if (ok) list.push(item);
+          }
+        }
+      }
+    } catch (_) {}
+    return list;
+  }
+
+  // Catch unhandled React / runtime errors during login so Error screen does not block entry
+  window.addEventListener("error", function () {
+    const root = document.getElementById("root");
+    const hasPw = root && root.querySelector('input[type="password"]');
+    if (!hasPw && !window.__LOGIN_ERR_RECOVERED__) {
+      window.__LOGIN_ERR_RECOVERED__ = true;
+      setTimeout(function () {
+        window.location.reload();
+      }, 60);
+    }
+  });
+
+  function syncUiV7() {
     try {
       const root = document.getElementById("root");
       if (!root) return;
+
       const txt = root.textContent || "";
-      const hasLoginForm = !!root.querySelector('input[type="password"]');
-      const hasErr = txt.includes("Minified React error #300") || (txt.includes("Error") && txt.includes("Clear Storage"));
-      if (hasErr && !hasLoginForm && !window.__RELOADED_ON_LOGIN_ERR__) {
-        window.__RELOADED_ON_LOGIN_ERR__ = true;
-        window.location.reload();
+      const hasPw = !!root.querySelector('input[type="password"]');
+      const isErrorPage =
+        txt.includes("Minified React error #300") ||
+        (txt.includes("Error") && txt.includes("Clear Storage"));
+
+      // If error screen appears after login submit, hide/reload cleanly without showing error flash
+      if (isErrorPage && !hasPw) {
+        root.style.opacity = "0";
+        if (!window.__RELOADING_NOW_V7__) {
+          window.__RELOADING_NOW_V7__ = true;
+          window.location.replace(window.location.href);
+        }
+        return;
+      } else {
+        root.style.opacity = "1";
+        window.__RELOADING_NOW_V7__ = false;
+      }
+
+      // Course Code individual filter + All view inside grades section
+      const blocks = Array.from(root.querySelectorAll("div, section"));
+      const gradesBox = blocks.find((el) => {
+        const t = el.textContent || "";
+        return (t.includes("የሴሚስተር ውጤቶች") || t.includes("ውጤት ይመልከቱ")) && el.offsetHeight > 30;
+      });
+      if (gradesBox) {
+        let wrap = gradesBox.querySelector("[data-v7-course-grades='1']");
+        if (!wrap) {
+          wrap = document.createElement("div");
+          wrap.dataset.v7CourseGrades = "1";
+          wrap.style.marginTop = "12px";
+          wrap.style.padding = "12px";
+          wrap.style.borderRadius = "10px";
+          wrap.style.background = "rgba(2,6,23,0.75)";
+          wrap.style.border = "1px solid rgba(56,189,248,0.25)";
+          wrap.innerHTML =
+            '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">' +
+            '<input id="v7CourseCodeInput" type="text" placeholder="Course Code ያስገቡ (ለምሳሌ: ITEC3102)" style="flex:1;min-width:190px;padding:8px 10px;border-radius:8px;background:#0f172a;color:#fff;border:1px solid #475569;font-size:13px;" />' +
+            '<button id="v7SingleCourseBtn" type="button" style="padding:8px 12px;border-radius:8px;border:none;background:#0284c7;color:#fff;font-weight:700;cursor:pointer;font-size:13px;">በCourse Code እይ</button>' +
+            '<button id="v7AllCoursesBtn" type="button" style="padding:8px 12px;border-radius:8px;border:1px solid #38bdf8;background:transparent;color:#38bdf8;font-weight:700;cursor:pointer;font-size:13px;">ሁሉንም እይ</button>' +
+            '</div>' +
+            '<div id="v7GradesTableWrap" style="overflow-x:auto;"></div>';
+          gradesBox.appendChild(wrap);
+        }
+
+        const inp = wrap.querySelector("#v7CourseCodeInput");
+        const singleBtn = wrap.querySelector("#v7SingleCourseBtn");
+        const allBtn = wrap.querySelector("#v7AllCoursesBtn");
+        const area = wrap.querySelector("#v7GradesTableWrap");
+
+        const idMatch = txt.match(/INUd+/i);
+        const sid = idMatch ? idMatch[0].toUpperCase() : "";
+        const entries = getTeacherScoresV7().filter((r) => {
+          const rowSid = String(r.studentId || r.student_id || r.sid || r.id || "").trim().toUpperCase();
+          return !sid || !rowSid || rowSid === sid;
+        });
+
+        const paint = (codeFilter) => {
+          const q = String(codeFilter || "").trim().toUpperCase();
+          const rows = q
+            ? entries.filter((r) => {
+                const c = String(r.courseCode || r.course_code || r.code || r.course || r.subject || "")
+                  .trim()
+                  .toUpperCase();
+                return c.includes(q);
+              })
+            : entries;
+
+          if (!rows.length) {
+            area.innerHTML =
+              '<div style="padding:10px;border-radius:8px;background:rgba(15,23,42,0.8);color:#cbd5e1;font-size:13px;">' +
+              (q
+                ? 'ለ "' + q + '" Course Code መምህሩ የሞላው ውጤት አልተገኘም።'
+                : 'መምህሩ እስካሁን የሞላው ውጤት የለም። (Mid, Assignment, Final, Grade መምህሩ ሲሞላ እዚህ ይታያል)') +
+              '</div>';
+            return;
+          }
+
+          const body = rows
+            .map((r) => {
+              const cVal = r.courseCode || r.course_code || r.code || r.course || r.subject || "-";
+              const mVal = hasV7(r.mid) ? r.mid : hasV7(r.midScore) ? r.midScore : "-";
+              const aVal = hasV7(r.assignment)
+                ? r.assignment
+                : hasV7(r.assignmentScore)
+                  ? r.assignmentScore
+                  : hasV7(r.assign)
+                    ? r.assign
+                    : "-";
+              const fVal = hasV7(r.final) ? r.final : hasV7(r.finalScore) ? r.finalScore : "-";
+              const tVal = hasV7(r.total) ? r.total : hasV7(r.score) ? r.score : "";
+              const gVal = gradeV7(mVal, aVal, fVal, tVal, r.grade);
+
+              return (
+                '<tr style="border-bottom:1px solid rgba(148,163,184,0.2);">' +
+                '<td style="padding:8px 10px;color:#f8fafc;font-weight:700;">' + cVal + '</td>' +
+                '<td style="padding:8px 10px;color:#e2e8f0;text-align:center;">' + mVal + '</td>' +
+                '<td style="padding:8px 10px;color:#e2e8f0;text-align:center;">' + aVal + '</td>' +
+                '<td style="padding:8px 10px;color:#e2e8f0;text-align:center;">' + fVal + '</td>' +
+                '<td style="padding:8px 10px;color:#34d399;font-weight:700;text-align:center;">' + gVal + '</td>' +
+                '</tr>'
+              );
+            })
+            .join("");
+
+          area.innerHTML =
+            '<table style="width:100%;border-collapse:collapse;font-size:13px;background:rgba(15,23,42,0.9);border-radius:8px;overflow:hidden;">' +
+            '<thead><tr style="background:rgba(30,41,59,0.95);color:#38bdf8;">' +
+            '<th style="padding:9px 10px;text-align:left;">Course Code</th>' +
+            '<th style="padding:9px 10px;text-align:center;">Mid</th>' +
+            '<th style="padding:9px 10px;text-align:center;">Assignment</th>' +
+            '<th style="padding:9px 10px;text-align:center;">Final</th>' +
+            '<th style="padding:9px 10px;text-align:center;">Grade</th>' +
+            '</tr></thead><tbody>' + body + '</tbody></table>';
+        };
+
+        if (!wrap.dataset.v7Bound) {
+          wrap.dataset.v7Bound = "1";
+          singleBtn.addEventListener("click", function () { paint(inp.value); });
+          allBtn.addEventListener("click", function () {
+            inp.value = "";
+            paint("");
+          });
+          inp.addEventListener("input", function () { paint(inp.value); });
+        }
+
+        paint(inp.value);
       }
     } catch (_) {}
-  });
+  }
 
   if (document.documentElement) {
-    observer.observe(document.documentElement, { childList: true, subtree: true });
+    new MutationObserver(syncUiV7).observe(document.documentElement, { childList: true, subtree: true });
   }
+  window.addEventListener("load", syncUiV7);
 }
 
