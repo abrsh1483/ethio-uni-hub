@@ -5,7 +5,7 @@ function __v4RenderBadgeInto(el) {
   el.style.cssText = "width:176px;height:176px;border-radius:50%;overflow:hidden;margin:0 auto 14px auto;border:3px solid #38bdf8;box-shadow:0 0 24px rgba(56,189,248,0.45);display:flex;align-items:center;justify-content:center;background:#07192d;";
   while (el.firstChild) el.removeChild(el.firstChild);
   const img = document.createElement("img");
-  img.src = "/injibara-group1-badge.png";
+  img.src = "/photo_2026-12-08_10-59-23.jpg";
   img.alt = "WELCOME INJIBARA UNIVERSITY GROUP ONE IT";
   img.style.cssText = "width:100%;height:100%;object-fit:cover;display:block;";
   img.onerror = function () {
