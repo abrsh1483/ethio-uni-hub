@@ -333,282 +333,311 @@ if (typeof window !== "undefined" && !window.__SINGLE_LOGIN_PAGE_CLEAN_V19__) {
   window.addEventListener("load", syncUiV19);
 }
 
-// DEAN_PORTAL_FULL_CRUD_V22
-if (typeof window !== "undefined" && !window.__DEAN_PORTAL_FULL_CRUD_V22__) {
-  window.__DEAN_PORTAL_FULL_CRUD_V22__ = true;
+// STRICT_PER_DEAN_ISOLATION_V23
+if (typeof window !== "undefined" && !window.__STRICT_PER_DEAN_ISOLATION_V23__) {
+  window.__STRICT_PER_DEAN_ISOLATION_V23__ = true;
 
-  const DEAN_STORAGE_KEY = "ethio_uni_hub_deans_v22";
-  const ACTIVE_DEAN_KEY = "ethio_uni_hub_active_dean_v22";
+  const STORAGE_KEY_V23 = "ethio_uni_hub_per_dean_data_v23";
+  const CURRENT_DEAN_KEY_V23 = "ethio_uni_hub_current_dean_id_v23";
 
-  const DEFAULT_DEANS = {
+  const INITIAL_DEANS_V23 = {
     DEAN01: {
       id: "DEAN01",
       name: "Academic Dean",
-      college: "College of Computing / Informatics",
+      college: "College of Computing & Informatics",
       departments: []
     },
     DEAN02: {
       id: "DEAN02",
       name: "Dean 02",
-      college: "Engineering & Technology",
+      college: "School of Engineering",
       departments: []
     }
   };
 
-  function loadDeansStore() {
+  function readStoreV23() {
     try {
-      const raw = window.localStorage.getItem(DEAN_STORAGE_KEY);
+      const raw = window.localStorage.getItem(STORAGE_KEY_V23);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === "object") return parsed;
       }
     } catch (_) {}
-    const copy = JSON.parse(JSON.stringify(DEFAULT_DEANS));
-    try {
-      window.localStorage.setItem(DEAN_STORAGE_KEY, JSON.stringify(copy));
-    } catch (_) {}
-    return copy;
+    const fresh = JSON.parse(JSON.stringify(INITIAL_DEANS_V23));
+    writeStoreV23(fresh);
+    return fresh;
   }
 
-  function saveDeansStore(store) {
+  function writeStoreV23(data) {
     try {
-      window.localStorage.setItem(DEAN_STORAGE_KEY, JSON.stringify(store));
+      window.localStorage.setItem(STORAGE_KEY_V23, JSON.stringify(data));
     } catch (_) {}
   }
 
-  function getCurrentDeanId(store) {
+  function resolveActiveDeanIdV23(store) {
     try {
-      const savedActive = window.localStorage.getItem(ACTIVE_DEAN_KEY);
-      if (savedActive && store[savedActive]) return savedActive;
+      const saved = String(window.localStorage.getItem(CURRENT_DEAN_KEY_V23) || "").trim().toUpperCase();
+      if (saved && store[saved]) return saved;
     } catch (_) {}
 
     try {
-      const userRaw =
+      const uRaw =
         window.localStorage.getItem("ethio_uni_hub_current_user") ||
         window.localStorage.getItem("user") ||
         "";
-      if (userRaw) {
-        const u = JSON.parse(userRaw);
-        const cand = String((u && (u.id || u.deanId || u.username)) || "").trim().toUpperCase();
-        if (store[cand]) return cand;
+      if (uRaw) {
+        const u = JSON.parse(uRaw);
+        const cand = String((u && (u.id || u.deanId || u.staffId || u.username)) || "").trim().toUpperCase();
+        if (cand) {
+          if (!store[cand]) {
+            store[cand] = {
+              id: cand,
+              name: (u && (u.name || u.fullName)) || cand,
+              college: "Injibara University",
+              departments: []
+            };
+            writeStoreV23(store);
+          }
+          window.localStorage.setItem(CURRENT_DEAN_KEY_V23, cand);
+          return cand;
+        }
       }
     } catch (_) {}
 
-    const firstKey = Object.keys(store)[0] || "DEAN01";
+    const defKey = Object.keys(store)[0] || "DEAN01";
     try {
-      window.localStorage.setItem(ACTIVE_DEAN_KEY, firstKey);
+      window.localStorage.setItem(CURRENT_DEAN_KEY_V23, defKey);
     } catch (_) {}
-    return firstKey;
+    return defKey;
   }
 
-  function renderDeanManagementPanel() {
+  function escHtml(v) {
+    return String(v || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function escAttr(v) {
+    return escHtml(v).replace(/'/g, "&#39;");
+  }
+
+  function renderIsolatedDeanWorkspace() {
     try {
       const root = document.getElementById("root");
       if (!root) return;
 
-      const text = String(root.textContent || "");
-      const isDeanView = /Deans*Dashboard|የዲንs*ዳሽቦርድ/i.test(text);
-      if (!isDeanView) return;
+      const bodyTxt = String(root.textContent || "");
+      const isDeanPage = /Deans*Dashboard|የዲንs*ዳሽቦርድ/i.test(bodyTxt);
+      if (!isDeanPage) return;
 
-      let panel = document.getElementById("dean-crud-panel-v22");
-      if (panel) return;
-
-      const store = loadDeansStore();
-      const deanId = getCurrentDeanId(store);
-      if (!store[deanId]) {
-        store[deanId] = { id: deanId, name: "Academic Dean", college: "Injibara University", departments: [] };
-        saveDeansStore(store);
+      const store = readStoreV23();
+      const activeDeanId = resolveActiveDeanIdV23(store);
+      if (!store[activeDeanId]) {
+        store[activeDeanId] = { id: activeDeanId, name: activeDeanId, college: "Injibara University", departments: [] };
+        writeStoreV23(store);
       }
 
-      panel = document.createElement("div");
-      panel.id = "dean-crud-panel-v22";
-      panel.style.cssText =
-        "margin:14px 0;padding:14px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-family:inherit;";
+      // Hide any items belonging to another Dean ID so no dean sees another dean's data
+      const allDeanIds = Object.keys(store);
+      const candidates = Array.from(root.querySelectorAll("tr, li, .card, [data-dean-id]"));
+      for (const el of candidates) {
+        if (el.id === "isolated-dean-workspace-v23" || el.closest("#isolated-dean-workspace-v23")) continue;
+        if (el.querySelector("tr, li, .card")) continue;
+        const txt = String(el.textContent || "").toUpperCase();
+        const mentionsOtherDean = allDeanIds.some(
+          (did) => did !== activeDeanId && new RegExp("\b" + did + "\b").test(txt)
+        );
+        if (mentionsOtherDean) {
+          el.style.display = "none";
+        }
+      }
 
-      function paint() {
-        const currentStore = loadDeansStore();
-        const activeId = getCurrentDeanId(currentStore);
-        const dean = currentStore[activeId] || { id: activeId, name: "Academic Dean", college: "", departments: [] };
-        const depts = Array.isArray(dean.departments) ? dean.departments : [];
+      let box = document.getElementById("isolated-dean-workspace-v23");
+      if (!box) {
+        box = document.createElement("div");
+        box.id = "isolated-dean-workspace-v23";
+        box.style.cssText =
+          "margin:14px 0;padding:14px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#f8fafc;";
+        root.appendChild(box);
+      }
 
-        const deptRowsHtml = depts.length
-          ? depts
+      function draw() {
+        const s = readStoreV23();
+        const curId = resolveActiveDeanIdV23(s);
+        const curDean = s[curId] || { id: curId, name: curId, college: "", departments: [] };
+        const list = Array.isArray(curDean.departments) ? curDean.departments : [];
+
+        const rows = list.length
+          ? list
               .map(
-                (d, idx) =>
-                  '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid #1e293b;border-radius:8px;background:#1e293b;margin-top:6px;">' +
+                (item, i) =>
+                  '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;margin-top:6px;border-radius:8px;background:#1e293b;border:1px solid #334155;">' +
                   '<div><strong>' +
-                  escapeHtml(d.name) +
+                  escHtml(item.name) +
                   '</strong> (' +
-                  escapeHtml(d.code || "DEPT") +
-                  ') — Head: <span style="color:#38bdf8;">' +
-                  escapeHtml(d.headName || "Unassigned") +
+                  escHtml(item.code || "DEPT") +
+                  ') • Head: <span style="color:#38bdf8;">' +
+                  escHtml(item.headName || "None") +
                   '</span>' +
-                  (d.headId ? ' [' + escapeHtml(d.headId) + ']' : "") +
+                  (item.headId ? ' [' + escHtml(item.headId) + ']' : "") +
                   "</div>" +
                   '<div style="display:flex;gap:6px;">' +
-                  '<button type="button" data-remove-head="' +
-                  idx +
-                  '" style="padding:4px 8px;border-radius:6px;border:none;background:#d97706;color:#fff;cursor:pointer;">Remove Head</button>' +
-                  '<button type="button" data-remove-dept="' +
-                  idx +
-                  '" style="padding:4px 8px;border-radius:6px;border:none;background:#dc2626;color:#fff;cursor:pointer;">Remove Dept</button>' +
+                  '<button type="button" data-del-head="' +
+                  i +
+                  '" style="padding:4px 8px;border:none;border-radius:6px;background:#d97706;color:#fff;cursor:pointer;">Delete Head</button>' +
+                  '<button type="button" data-del-dept="' +
+                  i +
+                  '" style="padding:4px 8px;border:none;border-radius:6px;background:#dc2626;color:#fff;cursor:pointer;">Delete Dept</button>' +
                   "</div></div>"
               )
               .join("")
-          : '<div style="color:#94a3b8;font-size:13px;margin-top:6px;">No departments added yet. Add a department and assign a Head below.</div>';
+          : '<div style="color:#94a3b8;font-size:13px;margin-top:6px;">No departments under ' +
+            escHtml(curId) +
+            " yet.</div>";
 
-        panel.innerHTML =
-          '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">' +
-          '<div><strong style="font-size:15px;">Dean Management (' +
-          escapeHtml(dean.name) +
-          ' • ' +
-          escapeHtml(dean.id) +
+        box.innerHTML =
+          '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">' +
+          '<div><strong style="font-size:15px;">Own Dean Account: ' +
+          escHtml(curDean.name) +
+          ' (' +
+          escHtml(curId) +
           ')</strong>' +
           '<div style="font-size:12px;color:#94a3b8;">' +
-          escapeHtml(dean.college || "") +
+          escHtml(curDean.college || "") +
+          ' • Strictly isolated to ' +
+          escHtml(curId) +
           "</div></div>" +
           '<div style="display:flex;gap:6px;align-items:center;">' +
-          '<label style="font-size:12px;color:#cbd5e1;">Dean ID:</label>' +
-          '<input id="v22-dean-switch" value="' +
-          escapeAttr(activeId) +
-          '" style="width:90px;padding:5px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;" />' +
-          '<button id="v22-switch-btn" type="button" style="padding:5px 10px;border-radius:6px;border:none;background:#0284c7;color:#fff;cursor:pointer;">Switch</button>' +
+          '<input id="v23-switch-id" value="' +
+          escAttr(curId) +
+          '" placeholder="Dean ID (e.g. DEAN01)" style="width:110px;padding:5px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;" />' +
+          '<button id="v23-switch-btn" type="button" style="padding:5px 10px;border:none;border-radius:6px;background:#0284c7;color:#fff;cursor:pointer;">Open Own Dean</button>' +
           "</div></div>" +
-          '<div style="padding:10px;border:1px solid #1e293b;border-radius:8px;background:#111827;margin-bottom:10px;">' +
+          '<div style="padding:10px;margin-bottom:10px;border-radius:8px;background:#111827;border:1px solid #1e293b;">' +
           '<div style="font-size:13px;font-weight:600;margin-bottom:6px;">Edit Own Dean Profile</div>' +
           '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
-          '<input id="v22-dean-name" placeholder="Dean Name" value="' +
-          escapeAttr(dean.name || "") +
-          '" style="flex:1;min-width:150px;padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;" />' +
-          '<input id="v22-dean-college" placeholder="College / Faculty" value="' +
-          escapeAttr(dean.college || "") +
-          '" style="flex:1;min-width:160px;padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;" />' +
-          '<button id="v22-save-profile" type="button" style="padding:6px 12px;border-radius:6px;border:none;background:#16a34a;color:#fff;cursor:pointer;">Save Profile</button>' +
+          '<input id="v23-prof-name" value="' +
+          escAttr(curDean.name || "") +
+          '" placeholder="Dean Name" style="flex:1;min-width:150px;padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;" />' +
+          '<input id="v23-prof-college" value="' +
+          escAttr(curDean.college || "") +
+          '" placeholder="College / Faculty" style="flex:1;min-width:160px;padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;" />' +
+          '<button id="v23-prof-save" type="button" style="padding:6px 12px;border:none;border-radius:6px;background:#16a34a;color:#fff;cursor:pointer;">Save Profile</button>' +
           "</div></div>" +
-          '<div style="padding:10px;border:1px solid #1e293b;border-radius:8px;background:#111827;margin-bottom:10px;">' +
-          '<div style="font-size:13px;font-weight:600;margin-bottom:6px;">Add Department & Register / Assign Head</div>' +
+          '<div style="padding:10px;margin-bottom:10px;border-radius:8px;background:#111827;border:1px solid #1e293b;">' +
+          '<div style="font-size:13px;font-weight:600;margin-bottom:6px;">Add Department & Register Head</div>' +
           '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
-          '<input id="v22-dept-name" placeholder="Department Name (e.g. IT)" style="flex:1;min-width:140px;padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;" />' +
-          '<input id="v22-dept-code" placeholder="Dept Code (e.g. DEPT-IT)" style="width:120px;padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;" />' +
-          '<input id="v22-head-name" placeholder="Head Full Name" style="flex:1;min-width:140px;padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;" />' +
-          '<input id="v22-head-id" placeholder="Head ID (e.g. HD01)" style="width:110px;padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;" />' +
-          '<button id="v22-add-dept" type="button" style="padding:6px 12px;border-radius:6px;border:none;background:#2563eb;color:#fff;cursor:pointer;">Add Dept & Head</button>' +
+          '<input id="v23-dept-name" placeholder="Department Name" style="flex:1;min-width:140px;padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;" />' +
+          '<input id="v23-dept-code" placeholder="Code" style="width:100px;padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;" />' +
+          '<input id="v23-head-name" placeholder="Department Head Name" style="flex:1;min-width:140px;padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;" />' +
+          '<input id="v23-head-id" placeholder="Head ID" style="width:100px;padding:6px 8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;" />' +
+          '<button id="v23-dept-add" type="button" style="padding:6px 12px;border:none;border-radius:6px;background:#2563eb;color:#fff;cursor:pointer;">Add Dept & Head</button>' +
           "</div></div>" +
-          '<div><div style="font-size:13px;font-weight:600;">Departments & Heads (' +
-          depts.length +
+          '<div><div style="font-size:13px;font-weight:600;">Departments & Heads for ' +
+          escHtml(curId) +
+          " (" +
+          list.length +
           ")</div>" +
-          deptRowsHtml +
+          rows +
           "</div>";
 
-        const switchBtn = panel.querySelector("#v22-switch-btn");
-        if (switchBtn) {
-          switchBtn.onclick = function () {
-            const inputEl = panel.querySelector("#v22-dean-switch");
-            const nextId = String((inputEl && inputEl.value) || "").trim().toUpperCase();
+        const swBtn = box.querySelector("#v23-switch-btn");
+        if (swBtn) {
+          swBtn.onclick = function () {
+            const inp = box.querySelector("#v23-switch-id");
+            const nextId = String((inp && inp.value) || "").trim().toUpperCase();
             if (!nextId) return;
-            const s = loadDeansStore();
-            if (!s[nextId]) {
-              s[nextId] = { id: nextId, name: nextId, college: "Injibara University", departments: [] };
+            const st = readStoreV23();
+            if (!st[nextId]) {
+              st[nextId] = { id: nextId, name: nextId, college: "Injibara University", departments: [] };
             }
-            window.localStorage.setItem(ACTIVE_DEAN_KEY, nextId);
-            saveDeansStore(s);
-            paint();
+            window.localStorage.setItem(CURRENT_DEAN_KEY_V23, nextId);
+            writeStoreV23(st);
+            draw();
           };
         }
 
-        const saveProfBtn = panel.querySelector("#v22-save-profile");
-        if (saveProfBtn) {
-          saveProfBtn.onclick = function () {
-            const nameInput = panel.querySelector("#v22-dean-name");
-            const colInput = panel.querySelector("#v22-dean-college");
-            const s = loadDeansStore();
-            const curId = getCurrentDeanId(s);
-            s[curId] = {
-              id: curId,
-              name: String((nameInput && nameInput.value) || "").trim() || curId,
-              college: String((colInput && colInput.value) || "").trim(),
-              departments: Array.isArray(s[curId] && s[curId].departments) ? s[curId].departments : []
+        const pfBtn = box.querySelector("#v23-prof-save");
+        if (pfBtn) {
+          pfBtn.onclick = function () {
+            const nEl = box.querySelector("#v23-prof-name");
+            const cEl = box.querySelector("#v23-prof-college");
+            const st = readStoreV23();
+            const idNow = resolveActiveDeanIdV23(st);
+            st[idNow] = {
+              id: idNow,
+              name: String((nEl && nEl.value) || "").trim() || idNow,
+              college: String((cEl && cEl.value) || "").trim(),
+              departments: Array.isArray(st[idNow] && st[idNow].departments) ? st[idNow].departments : []
             };
-            saveDeansStore(s);
-            paint();
+            writeStoreV23(st);
+            draw();
           };
         }
 
-        const addDeptBtn = panel.querySelector("#v22-add-dept");
-        if (addDeptBtn) {
-          addDeptBtn.onclick = function () {
-            const dNameEl = panel.querySelector("#v22-dept-name");
-            const dCodeEl = panel.querySelector("#v22-dept-code");
-            const hNameEl = panel.querySelector("#v22-head-name");
-            const hIdEl = panel.querySelector("#v22-head-id");
-            const deptName = String((dNameEl && dNameEl.value) || "").trim();
-            if (!deptName) return;
-
-            const s = loadDeansStore();
-            const curId = getCurrentDeanId(s);
-            if (!Array.isArray(s[curId].departments)) s[curId].departments = [];
-            s[curId].departments.push({
-              name: deptName,
-              code: String((dCodeEl && dCodeEl.value) || "").trim() || "DEPT",
-              headName: String((hNameEl && hNameEl.value) || "").trim(),
-              headId: String((hIdEl && hIdEl.value) || "").trim().toUpperCase()
+        const addBtn = box.querySelector("#v23-dept-add");
+        if (addBtn) {
+          addBtn.onclick = function () {
+            const dn = box.querySelector("#v23-dept-name");
+            const dc = box.querySelector("#v23-dept-code");
+            const hn = box.querySelector("#v23-head-name");
+            const hi = box.querySelector("#v23-head-id");
+            const deptTitle = String((dn && dn.value) || "").trim();
+            if (!deptTitle) return;
+            const st = readStoreV23();
+            const idNow = resolveActiveDeanIdV23(st);
+            if (!Array.isArray(st[idNow].departments)) st[idNow].departments = [];
+            st[idNow].departments.push({
+              name: deptTitle,
+              code: String((dc && dc.value) || "").trim() || "DEPT",
+              headName: String((hn && hn.value) || "").trim(),
+              headId: String((hi && hi.value) || "").trim().toUpperCase()
             });
-            saveDeansStore(s);
-            paint();
+            writeStoreV23(st);
+            draw();
           };
         }
 
-        panel.querySelectorAll("[data-remove-head]").forEach(function (btn) {
+        box.querySelectorAll("[data-del-head]").forEach(function (btn) {
           btn.onclick = function () {
-            const idx = Number(btn.getAttribute("data-remove-head"));
-            const s = loadDeansStore();
-            const curId = getCurrentDeanId(s);
-            if (s[curId] && Array.isArray(s[curId].departments) && s[curId].departments[idx]) {
-              s[curId].departments[idx].headName = "";
-              s[curId].departments[idx].headId = "";
-              saveDeansStore(s);
-              paint();
+            const idx = Number(btn.getAttribute("data-del-head"));
+            const st = readStoreV23();
+            const idNow = resolveActiveDeanIdV23(st);
+            if (st[idNow] && Array.isArray(st[idNow].departments) && st[idNow].departments[idx]) {
+              st[idNow].departments[idx].headName = "";
+              st[idNow].departments[idx].headId = "";
+              writeStoreV23(st);
+              draw();
             }
           };
         });
 
-        panel.querySelectorAll("[data-remove-dept]").forEach(function (btn) {
+        box.querySelectorAll("[data-del-dept]").forEach(function (btn) {
           btn.onclick = function () {
-            const idx = Number(btn.getAttribute("data-remove-dept"));
-            const s = loadDeansStore();
-            const curId = getCurrentDeanId(s);
-            if (s[curId] && Array.isArray(s[curId].departments)) {
-              s[curId].departments.splice(idx, 1);
-              saveDeansStore(s);
-              paint();
+            const idx = Number(btn.getAttribute("data-del-dept"));
+            const st = readStoreV23();
+            const idNow = resolveActiveDeanIdV23(st);
+            if (st[idNow] && Array.isArray(st[idNow].departments)) {
+              st[idNow].departments.splice(idx, 1);
+              writeStoreV23(st);
+              draw();
             }
           };
         });
       }
 
-      function escapeHtml(str) {
-        return String(str || "")
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;");
-      }
-
-      function escapeAttr(str) {
-        return escapeHtml(str).replace(/'/g, "&#39;");
-      }
-
-      paint();
-      root.appendChild(panel);
+      draw();
     } catch (_) {}
   }
 
   if (document.documentElement) {
-    new MutationObserver(renderDeanManagementPanel).observe(document.documentElement, {
+    new MutationObserver(renderIsolatedDeanWorkspace).observe(document.documentElement, {
       childList: true,
       subtree: true
     });
   }
-  window.addEventListener("load", renderDeanManagementPanel);
+  window.addEventListener("load", renderIsolatedDeanWorkspace);
 }
 
