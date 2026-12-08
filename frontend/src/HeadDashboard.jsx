@@ -118,6 +118,17 @@ export default function HeadDashboard({ user, onLogout }) {
     }
   }, [courses, selectedCourseCode]);
 
+  const batchCourseOwnerMap = useMemo(() => {
+    const map = {};
+    for (const b of sentBatches) {
+      if (b && b.courseCode && b.batch && b.teacherCode) {
+        const key = String(b.courseCode).toUpperCase() + "::" + String(b.batch).toUpperCase();
+        map[key] = String(b.teacherCode).toUpperCase();
+      }
+    }
+    return map;
+  }, [sentBatches]);
+
   const batches = useMemo(() => {
     const s = new Set();
     students.forEach((st) => { if (st && st.batch) s.add(st.batch); });
@@ -263,6 +274,13 @@ const hasDigit = new RegExp("[0-9]");
     }
     if (!course) {
       setStatusMsg("Register and select a course first.");
+      return;
+    }
+    const targetBatchName = batchFilter !== "ALL" ? batchFilter : ((selectedStudentIds.length > 0 ? filteredStudents.filter((s) => selectedStudentIds.includes(s.studentId)) : filteredStudents)[0] && (selectedStudentIds.length > 0 ? filteredStudents.filter((s) => selectedStudentIds.includes(s.studentId)) : filteredStudents)[0].batch || "SEM2-BATCH-2");
+    const pairKey = course.code.toUpperCase() + "::" + String(targetBatchName).toUpperCase();
+    const existingBatchOwner = batchCourseOwnerMap[pairKey];
+    if (existingBatchOwner && existingBatchOwner !== teacher.code.toUpperCase()) {
+      setStatusMsg("Course " + course.code + " for batch " + targetBatchName + " is already assigned to " + existingBatchOwner + ". Only one teacher per course per batch is allowed.");
       return;
     }
     const chosenStudents = selectedStudentIds.length > 0
