@@ -1,91 +1,91 @@
 {
-  "headOwner": "head123",
+  "headOwner": "",
   "teachers": [
     {
       "staffCode": "STF01",
       "code": "STF01",
       "fullName": "Agerie B.",
       "password": "pass01",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "staffCode": "STF02",
       "code": "STF02",
       "fullName": "Anteneh B.",
       "password": "pass02",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "staffCode": "STF03",
       "code": "STF03",
       "fullName": "Bitew M.",
       "password": "pass03",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "staffCode": "STF04",
       "code": "STF04",
       "fullName": "Dr. Yirga",
       "password": "pass04",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "staffCode": "STF05",
       "code": "STF05",
       "fullName": "Haymanot M.",
       "password": "pass05",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "staffCode": "STF06",
       "code": "STF06",
       "fullName": "Nigusu Y.",
       "password": "pass06",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "staffCode": "STF07",
       "code": "STF07",
       "fullName": "Simachew M.",
       "password": "pass07",
-      "headOwner": "head123"
+      "headOwner": ""
     }
   ],
   "courses": [
     {
       "code": "ITEC3102",
       "title": "Introduction to distributed system",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "code": "ITEC3062",
       "title": "IT project managmnt",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "code": "ITEC3054",
       "title": "Event Driven programing",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "code": "ITEC3082",
       "title": "Information Storage and retrieval",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "code": "ITEC3058",
       "title": "Advanced programing",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "code": "ITEC3056",
       "title": "Mobile application and development",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "code": "ITEC4131",
       "title": "Seminar on Current Trends in IT",
-      "headOwner": "head123"
+      "headOwner": ""
     }
   ],
   "students": [
@@ -96,7 +96,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1600700",
@@ -105,7 +105,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1600702",
@@ -114,7 +114,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1600723",
@@ -123,7 +123,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1600734",
@@ -132,7 +132,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1600775",
@@ -141,7 +141,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1600826",
@@ -150,7 +150,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1600918",
@@ -159,7 +159,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1600969",
@@ -168,7 +168,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601023",
@@ -177,7 +177,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601026",
@@ -186,7 +186,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601071",
@@ -195,7 +195,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1702047",
@@ -204,7 +204,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601118",
@@ -213,7 +213,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601150",
@@ -222,7 +222,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601187",
@@ -231,7 +231,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1702046",
@@ -240,7 +240,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601871",
@@ -249,7 +249,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601269",
@@ -258,7 +258,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601305",
@@ -267,7 +267,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601478",
@@ -276,7 +276,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601498",
@@ -285,7 +285,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601525",
@@ -294,7 +294,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601572",
@@ -303,7 +303,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601587",
@@ -312,7 +312,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601595",
@@ -321,7 +321,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601617",
@@ -330,7 +330,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601915",
@@ -339,7 +339,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601692",
@@ -348,7 +348,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601731",
@@ -357,7 +357,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601921",
@@ -366,7 +366,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601776",
@@ -375,7 +375,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601783",
@@ -384,7 +384,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601797",
@@ -393,7 +393,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601802",
@@ -402,7 +402,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601810",
@@ -411,7 +411,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     },
     {
       "studentId": "INU1601856",
@@ -420,7 +420,7 @@
       "sem": "Sem 2",
       "batch": "3RD-YR-SEM-2",
       "password": "stud123",
-      "headOwner": "head123"
+      "headOwner": ""
     }
   ]
 }
