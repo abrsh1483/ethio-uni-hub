@@ -173,3 +173,34 @@ __v4RenderBadgeInto(el);
   window.addEventListener("DOMContentLoaded", replaceWelcomeCircle);
   setInterval(replaceWelcomeCircle, 350);
 }
+
+// DIRECT_LOGOUT_TO_LOGIN_V5
+if (typeof window !== "undefined" && !window.__DIRECT_LOGOUT_TO_LOGIN_V5__) {
+  window.__DIRECT_LOGOUT_TO_LOGIN_V5__ = true;
+
+  function goStraightToLogin(ev) {
+    if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
+    if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+    if (ev && typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
+    try {
+      window.localStorage.clear();
+      window.sessionStorage.clear();
+    } catch (_) {}
+    window.location.replace(window.location.origin + "/");
+  }
+
+  document.addEventListener(
+    "click",
+    function (e) {
+      const target = e.target && e.target.closest ? e.target.closest("button, a, [role='button']") : null;
+      if (!target) return;
+      const text = String(target.textContent || "").trim().toLowerCase();
+      const aria = String(target.getAttribute("aria-label") || "").trim().toLowerCase();
+      if (text === "ውጣ" || text === "logout" || text === "log out" || aria.includes("logout")) {
+        goStraightToLogin(e);
+      }
+    },
+    true
+  );
+}
+
