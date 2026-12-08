@@ -6,13 +6,13 @@ function __v4RenderBadgeInto(el) {
   while (el.firstChild) el.removeChild(el.firstChild);
   const img = document.createElement("img");
   img.src = "/photo_2026-12-08_10-59-23.jpg";
-  img.alt = "WELCOME INJIBARA UNIVERSITY GROUP ONE IT";
+  img.alt = "WELCOME INJIBARA UNIVERSITY ";
   img.style.cssText = "width:100%;height:100%;object-fit:cover;display:block;";
   img.onerror = function () {
     img.style.display = "none";
     const fb = document.createElement("div");
     fb.style.cssText = "color:#fff;text-align:center;font-weight:800;font-size:12px;padding:12px;line-height:1.35;";
-    fb.innerHTML = "WELCOME<br/>INJIBARA UNIVERSITY<br/>GROUP ONE IT<br/>3rd YEAR 2nd SEM<br/>እንጅባራ ዩኒቨርሲቲ";
+    fb.innerHTML = "WELCOME<br/>INJIBARA UNIVERSITY<br/><br/>3rd YEAR 2nd SEM<br/>እንጅባራ ዩኒቨርሲቲ";
     el.appendChild(fb);
   };
   el.appendChild(img);

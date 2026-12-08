@@ -6,13 +6,13 @@ function __v4RenderBadgeInto(el) {
   while (el.firstChild) el.removeChild(el.firstChild);
   const img = document.createElement("img");
   img.src = "/photo_2026-12-08_10-59-23.jpg";
-  img.alt = "WELCOME INJIBARA UNIVERSITY GROUP ONE IT";
+  img.alt = "WELCOME INJIBARA UNIVERSITY ";
   img.style.cssText = "width:100%;height:100%;object-fit:cover;display:block;";
   img.onerror = function () {
     img.style.display = "none";
     const fb = document.createElement("div");
     fb.style.cssText = "color:#fff;text-align:center;font-weight:800;font-size:12px;padding:12px;line-height:1.35;";
-    fb.innerHTML = "WELCOME<br/>INJIBARA UNIVERSITY<br/>GROUP ONE IT<br/>3rd YEAR 2nd SEM<br/>እንጅባራ ዩኒቨርሲቲ";
+    fb.innerHTML = "WELCOME<br/>INJIBARA UNIVERSITY<br/><br/>3rd YEAR 2nd SEM<br/>እንጅባራ ዩኒቨርሲቲ";
     el.appendChild(fb);
   };
   el.appendChild(img);
@@ -383,5 +383,61 @@ if (typeof window !== "undefined" && !window.__PURGE_HEAD123_AND_FRESH_DATA_V20_
     });
   }
   window.addEventListener("load", stripHead123FromDom);
+}
+
+// REMOVE_GROUP_ONE_LOGO_V21
+if (typeof window !== "undefined" && !window.__REMOVE_GROUP_ONE_LOGO_V21__) {
+  window.__REMOVE_GROUP_ONE_LOGO_V21__ = true;
+
+  try {
+    const keys = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (!k) continue;
+      const v = String(window.localStorage.getItem(k) || "");
+      if (/group\s*one\s*it|2nd\s*semester\s*in\s*inu|logo/i.test(k) || /group\s*one\s*it/i.test(v)) {
+        keys.push(k);
+      }
+    }
+    for (const k of keys) {
+      window.localStorage.removeItem(k);
+    }
+  } catch (_) {}
+
+  const reBadgeText = new RegExp("group\s*one\s*it|3rd\s*year\s*2nd\s*semester\s*in\s*inu", "i");
+
+  function purgeGroupOneLogoFromDom() {
+    try {
+      const root = document.getElementById("root");
+      if (!root) return;
+
+      const imgs = Array.from(root.querySelectorAll("img, svg, canvas"));
+      for (const media of imgs) {
+        const alt = String(media.getAttribute("alt") || "");
+        const src = String(media.getAttribute("src") || "");
+        const parentTxt = String((media.parentElement && media.parentElement.textContent) || "");
+        if (reBadgeText.test(alt) || reBadgeText.test(src) || reBadgeText.test(parentTxt)) {
+          media.remove();
+        }
+      }
+
+      const nodes = Array.from(root.querySelectorAll("div, span, p, h1, h2, h3, figure, section"));
+      for (const el of nodes) {
+        if (el.querySelector("div, section")) continue;
+        const txt = String(el.textContent || "").trim();
+        if (txt && reBadgeText.test(txt)) {
+          el.remove();
+        }
+      }
+    } catch (_) {}
+  }
+
+  if (document.documentElement) {
+    new MutationObserver(purgeGroupOneLogoFromDom).observe(document.documentElement, {
+      childList: true,
+      subtree: true
+    });
+  }
+  window.addEventListener("load", purgeGroupOneLogoFromDom);
 }
 
