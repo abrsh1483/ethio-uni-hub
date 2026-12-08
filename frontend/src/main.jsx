@@ -547,3 +547,152 @@ if (typeof window !== "undefined" && !window.__EXAM_VERIFY_BATCH_V2__) {
   obs.observe(document.documentElement, { childList: true, subtree: true });
 }
 
+// STUDENT_GRADES_COLUMNS_TEACHER_ENTERED_ONLY_V1
+if (typeof window !== "undefined" && !window.__STUDENT_GRADES_V1__) {
+  window.__STUDENT_GRADES_V1__ = true;
+
+  function hasValue(val) {
+    return val !== undefined && val !== null && String(val).trim() !== "" && String(val).trim() !== "-";
+  }
+
+  function computeGradeIfComplete(mid, assign, finalScore, totalScore, explicitGrade) {
+    if (hasValue(explicitGrade)) return String(explicitGrade).trim();
+    if (!hasValue(mid) && !hasValue(assign) && !hasValue(finalScore) && !hasValue(totalScore)) {
+      return "-";
+    }
+    // Only calculate grade if teacher entered scores
+    const m = hasValue(mid) ? Number(mid) : null;
+    const a = hasValue(assign) ? Number(assign) : null;
+    const f = hasValue(finalScore) ? Number(finalScore) : null;
+    const t = hasValue(totalScore) ? Number(totalScore) : ((m || 0) + (a || 0) + (f || 0));
+    if (Number.isNaN(t)) return "-";
+    if (t >= 90) return "A+";
+    if (t >= 85) return "A";
+    if (t >= 75) return "B+";
+    if (t >= 70) return "B";
+    if (t >= 50) return "C";
+    if (t >= 40) return "D";
+    return "F";
+  }
+
+  function getTeacherPublishedScores() {
+    const results = [];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key) continue;
+        if (!/score|grade|result|mark|assessment|mid|final|assign/i.test(key)) continue;
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          for (const item of parsed) {
+            if (item && typeof item === "object") results.push(item);
+          }
+        } else if (parsed && typeof parsed === "object") {
+          for (const v of Object.values(parsed)) {
+            if (Array.isArray(v)) {
+              for (const item of v) {
+                if (item && typeof item === "object") results.push(item);
+              }
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    return results;
+  }
+
+  function renderTeacherGradesTable() {
+    const root = document.getElementById("root");
+    if (!root) return;
+
+    const allBlocks = Array.from(root.querySelectorAll("div, section"));
+    const targetBlock = allBlocks.find((el) => {
+      const t = (el.textContent || "");
+      return (t.includes("የሴሚስተር ውጤቶች") || t.includes("ውጤት ይመልከቱ")) && el.offsetHeight > 40;
+    });
+    if (!targetBlock) return;
+
+    // Identify logged-in student ID if shown on page
+    const pageText = root.textContent || "";
+    const idMatch = pageText.match(/INUd+/i);
+    const currentStudentId = idMatch ? idMatch[0].toUpperCase() : "";
+
+    const rawEntries = getTeacherPublishedScores().filter((row) => {
+      const rowSid = String(row.studentId || row.student_id || row.sid || row.id || "").trim().toUpperCase();
+      const matchesStudent = !currentStudentId || !rowSid || rowSid === currentStudentId;
+      const hasAnyTeacherScore =
+        hasValue(row.mid) ||
+        hasValue(row.midScore) ||
+        hasValue(row.assignment) ||
+        hasValue(row.assignmentScore) ||
+        hasValue(row.assign) ||
+        hasValue(row.final) ||
+        hasValue(row.finalScore) ||
+        hasValue(row.examScore) ||
+        hasValue(row.score);
+      return matchesStudent && hasAnyTeacherScore;
+    });
+
+    let container = targetBlock.querySelector("[data-teacher-only-grades='1']");
+    if (!container) {
+      container = document.createElement("div");
+      container.dataset.teacherOnlyGrades = "1";
+      container.style.cssText = "margin-top:12px;overflow-x:auto;";
+      targetBlock.appendChild(container);
+    }
+
+    if (!rawEntries.length) {
+      container.innerHTML =
+        "<div style='padding:10px 12px;border-radius:8px;background:rgba(15,23,42,0.65);border:1px solid rgba(148,163,184,0.2);color:#cbd5e1;font-size:13px;'>" +
+        "መምህሩ እስካሁን የሞላው ውጤት የለም። (Mid, Assignment, Final, Grade መምህሩ ሲሞላ እዚህ ይታያል)" +
+        "</div>";
+      return;
+    }
+
+    const rowsHtml = rawEntries
+      .map((r) => {
+        const courseName = r.course || r.courseCode || r.course_code || r.subject || "Course";
+        const midVal = hasValue(r.mid) ? r.mid : hasValue(r.midScore) ? r.midScore : "-";
+        const assignVal = hasValue(r.assignment) ? r.assignment : hasValue(r.assignmentScore) ? r.assignmentScore : hasValue(r.assign) ? r.assign : "-";
+        const finalVal = hasValue(r.final) ? r.final : hasValue(r.finalScore) ? r.finalScore : "-";
+        const totalVal = hasValue(r.total) ? r.total : hasValue(r.score) ? r.score : "";
+        const gradeVal = computeGradeIfComplete(midVal, assignVal, finalVal, totalVal, r.grade);
+
+        return (
+          "<tr style='border-bottom:1px solid rgba(148,163,184,0.2);'>" +
+          "<td style='padding:8px 10px;color:#f8fafc;font-weight:600;'>" + courseName + "</td>" +
+          "<td style='padding:8px 10px;color:#e2e8f0;text-align:center;'>" + midVal + "</td>" +
+          "<td style='padding:8px 10px;color:#e2e8f0;text-align:center;'>" + assignVal + "</td>" +
+          "<td style='padding:8px 10px;color:#e2e8f0;text-align:center;'>" + finalVal + "</td>" +
+          "<td style='padding:8px 10px;color:#34d399;font-weight:700;text-align:center;'>" + gradeVal + "</td>" +
+          "</tr>"
+        );
+      })
+      .join("");
+
+    container.innerHTML =
+      "<table style='width:100%;border-collapse:collapse;font-size:13px;background:rgba(2,6,23,0.75);border-radius:8px;overflow:hidden;'>" +
+      "<thead>" +
+      "<tr style='background:rgba(30,41,59,0.95);color:#38bdf8;'>" +
+      "<th style='padding:9px 10px;text-align:left;'>Course</th>" +
+      "<th style='padding:9px 10px;text-align:center;'>Mid</th>" +
+      "<th style='padding:9px 10px;text-align:center;'>Assignment</th>" +
+      "<th style='padding:9px 10px;text-align:center;'>Final</th>" +
+      "<th style='padding:9px 10px;text-align:center;'>Grade</th>" +
+      "</tr>" +
+      "</thead>" +
+      "<tbody>" + rowsHtml + "</tbody>" +
+      "</table>";
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", renderTeacherGradesTable);
+  } else {
+    renderTeacherGradesTable();
+  }
+  const obs = new MutationObserver(renderTeacherGradesTable);
+  obs.observe(document.documentElement, { childList: true, subtree: true });
+}
+
