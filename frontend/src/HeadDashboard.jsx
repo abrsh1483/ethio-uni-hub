@@ -108,28 +108,45 @@ export default function HeadDashboard({ user, onLogout }) {
       const baseC = (apiC && apiC.length > 0) ? apiC : readJson(KEYS.COURSES, seedData.courses);
       const baseB = (apiB && apiB.length > 0) ? apiB : readJson(KEYS.SENT_BATCHES, []);
 
-      const normalizedT = baseT.map((t) => ({
-        staffCode: String(t.staffCode || t.code || "").trim().toUpperCase(),
-        code: String(t.staffCode || t.code || "").trim().toUpperCase(),
-        password: String(t.password || "pass123"),
-        headOwner: headUsername,
-      })).filter((t) => t.staffCode);
+      const mergedT = [...seedData.teachers];
+      for (const t of baseT) {
+        const code = String(t.staffCode || t.code || "").trim().toUpperCase();
+        if (!code) continue;
+        const idx = mergedT.findIndex((x) => x.staffCode === code);
+        const rec = { staffCode: code, code, password: String(t.password || "pass123"), headOwner: headUsername };
+        if (idx >= 0) mergedT[idx] = rec; else mergedT.push(rec);
+      }
+      const normalizedT = mergedT;
 
-      const normalizedS = baseS.map((st) => ({
-        studentId: String(st.studentId || "").trim().toUpperCase(),
-        fullName: String(st.fullName || "").trim().replace(new RegExp("[0-9]", "g"), ""),
-        year: "Year 3",
-        sem: "Sem 2",
-        batch: String(st.batch || "3RD-YR-SEM-2").trim().toUpperCase(),
-        password: "stud123",
-        headOwner: headUsername,
-      })).filter((st) => st.studentId && st.fullName);
+      const mergedC = [...seedData.courses];
+      for (const c of baseC) {
+        const code = String(c.code || "").trim().toUpperCase();
+        const title = String(c.title || "").trim();
+        if (!code || !title) continue;
+        const idx = mergedC.findIndex((x) => x.code === code);
+        const rec = { code, title, headOwner: headUsername };
+        if (idx >= 0) mergedC[idx] = rec; else mergedC.push(rec);
+      }
+      const normalizedC = mergedC;
 
-      const normalizedC = baseC.map((c) => ({
-        code: String(c.code || "").trim().toUpperCase(),
-        title: String(c.title || "").trim(),
-        headOwner: headUsername,
-      })).filter((c) => c.code && c.title);
+      const studentMap = new Map();
+      for (const st of [...baseS, ...seedData.students]) {
+        const sid = String(st.studentId || "").trim().toUpperCase();
+        const cleanName = String(st.fullName || "").trim().replace(new RegExp("[0-9]", "g"), "").trim();
+        if (!sid || !cleanName) continue;
+        if (!studentMap.has(sid)) {
+          studentMap.set(sid, {
+            studentId: sid,
+            fullName: cleanName,
+            year: "Year 3",
+            sem: "Sem 2",
+            batch: String(st.batch || "3RD-YR-SEM-2").trim().toUpperCase(),
+            password: "stud123",
+            headOwner: headUsername,
+          });
+        }
+      }
+      const normalizedS = Array.from(studentMap.values());
 
       setTeachers(normalizedT);
       setStudents(normalizedS);
@@ -400,7 +417,7 @@ export default function HeadDashboard({ user, onLogout }) {
         <div style={{ padding: "16px", borderRadius: "12px", background: "#0f172a", border: "1px solid #1e293b" }}>
           <h3 style={{ marginTop: 0 }}>Register Teacher (Staff Code & Password Only)</h3>
           <form onSubmit={handleAddTeacher} style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "14px" }}>
-            <input value={staffCodeInput} onChange={(e) => setStaffCodeInput(e.target.value)} placeholder="Staff Code (e.g. STF08)" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
+            <input value={staffCodeInput} onChange={(e) => setStaffCodeInput(e.target.value)} placeholder="STF08" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
             <input type="password" value={passwordInput} onChange={(e) => setPasswordInput(e.target.value)} placeholder="Password" style={{ padding: "8px 10px", borderRadius: "8px", background: "#1e293b", color: "#fff", border: "1px solid #334155" }} />
             <button type="submit" style={{ padding: "8px 16px", borderRadius: "8px", background: "#16a34a", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700" }}>Save Teacher</button>
           </form>
