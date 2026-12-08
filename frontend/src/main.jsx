@@ -91,3 +91,98 @@ if (typeof window !== "undefined" && !window.__STUDENT_BACKGROUND_V36__) {
   setTimeout(applyStudentBackground, 150);
 }
 
+// MOBILE_3LINE_MENU_RESPONSIVE_V37
+if (typeof window !== "undefined" && !window.__MOBILE_3LINE_MENU_RESPONSIVE_V37__) {
+  window.__MOBILE_3LINE_MENU_RESPONSIVE_V37__ = true;
+
+  const injectResponsiveAndMenu = () => {
+    try {
+      const styleId = "ethio-uni-hub-mobile-3line-style";
+      let styleEl = document.getElementById(styleId);
+      if (!styleEl) {
+        styleEl = document.createElement("style");
+        styleEl.id = styleId;
+        document.head.appendChild(styleEl);
+      }
+
+      styleEl.textContent = `
+        html, body, #root {
+          max-width: 100vw !important;
+          overflow-x: hidden !important;
+          box-sizing: border-box !important;
+        }
+        *, *::before, *::after {
+          box-sizing: border-box !important;
+        }
+
+        #inu-three-line-btn {
+          display: none;
+          align-items: center;
+          justify-content: center;
+          width: 40px;
+          height: 40px;
+          border-radius: 8px;
+          border: 1px solid rgba(56, 189, 248, 0.45);
+          background: rgba(15, 23, 42, 0.92);
+          color: #f8fafc;
+          font-size: 20px;
+          line-height: 1;
+          cursor: pointer;
+          flex-shrink: 0;
+        }
+
+        @media (max-width: 768px) {
+          #inu-three-line-btn {
+            display: inline-flex !important;
+          }
+
+          header nav:not(.inu-mobile-drawer-open),
+          .navbar nav:not(.inu-mobile-drawer-open),
+          header > div:last-child:not(.inu-mobile-drawer-open) {
+            display: none !important;
+          }
+
+          .inu-mobile-drawer-open {
+            display: flex !important;
+            flex-direction: column !important;
+            width: 100% !important;
+            gap: 8px !important;
+            padding: 10px 0 !important;
+          }
+
+          table {
+            display: block;
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+          }
+        }
+      `;
+
+      const header = document.querySelector("header") || document.querySelector("nav")?.parentElement;
+      if (header && !document.getElementById("inu-three-line-btn")) {
+        const btn = document.createElement("button");
+        btn.id = "inu-three-line-btn";
+        btn.type = "button";
+        btn.setAttribute("aria-label", "Toggle Menu");
+        btn.innerHTML = "&#9776;";
+
+        btn.addEventListener("click", () => {
+          const targets = header.querySelectorAll("nav, .navbar nav, > div:last-child");
+          targets.forEach((el) => {
+            if (el !== btn) {
+              el.classList.toggle("inu-mobile-drawer-open");
+            }
+          });
+        });
+
+        header.insertBefore(btn, header.firstChild);
+      }
+    } catch (_) {}
+  };
+
+  window.addEventListener("load", injectResponsiveAndMenu);
+  window.addEventListener("resize", injectResponsiveAndMenu);
+  setInterval(injectResponsiveAndMenu, 800);
+}
+
