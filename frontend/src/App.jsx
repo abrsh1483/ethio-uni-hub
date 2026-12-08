@@ -431,6 +431,16 @@ async function postAuthWithRetry(endpoints, payload) {
   return lastNonOk || { ok: false, networkError: true, data: {} };
 }
 
+
+function __clearAuthStorageSafe() {
+  try {
+    ["ethio_uni_hub_current_user", "user", "currentUser", "token", "authToken"].forEach((k) => {
+      localStorage.removeItem(k);
+      sessionStorage.removeItem(k);
+    });
+  } catch (_) {}
+}
+
 function App() {
   const [loginRole, setLoginRole] = React.useState("student");
   const [studentIdInput, setStudentIdInput] = React.useState("");
