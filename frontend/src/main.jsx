@@ -48,3 +48,46 @@ if (typeof window !== "undefined" && !window.__STUDENT_LOGIN_HELPER_V33__) {
   }, true);
 }
 
+// STUDENT_BACKGROUND_V36
+if (typeof window !== "undefined" && !window.__STUDENT_BACKGROUND_V36__) {
+  window.__STUDENT_BACKGROUND_V36__ = true;
+
+  const applyStudentBackground = () => {
+    try {
+      const bodyText = (document.body && document.body.innerText) || "";
+      const isStudentView =
+        /ROLE:\s*STUDENT/i.test(bodyText) ||
+        /Student Dashboard/i.test(bodyText) ||
+        /የተማሪ ዳሽቦርድ/i.test(bodyText);
+
+      const styleId = "ethio-uni-hub-student-bg-style";
+      let styleEl = document.getElementById(styleId);
+
+      if (isStudentView) {
+        if (!styleEl) {
+          styleEl = document.createElement("style");
+          styleEl.id = styleId;
+          document.head.appendChild(styleEl);
+        }
+        styleEl.textContent = `
+          body, #root, .student-dashboard, .student-portal {
+            background-image: url("/student-bg.jpg"), url("/student-bg.png"), url("/student-bg.svg") !important;
+            background-size: cover !important;
+            background-position: center center !important;
+            background-repeat: no-repeat !important;
+            background-attachment: fixed !important;
+          }
+        `;
+      } else if (styleEl) {
+        styleEl.remove();
+      }
+    } catch (_) {}
+  };
+
+  window.addEventListener("load", applyStudentBackground);
+  window.addEventListener("hashchange", applyStudentBackground);
+  window.addEventListener("popstate", applyStudentBackground);
+  window.addEventListener("click", () => setTimeout(applyStudentBackground, 60), true);
+  setTimeout(applyStudentBackground, 150);
+}
+
