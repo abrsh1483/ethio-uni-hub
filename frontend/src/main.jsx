@@ -204,3 +204,27 @@ if (typeof window !== "undefined" && !window.__DIRECT_LOGOUT_TO_LOGIN_V5__) {
   );
 }
 
+// SMOOTH_LOGIN_TRANSITION_V6
+if (typeof window !== "undefined" && !window.__SMOOTH_LOGIN_TRANSITION_V6__) {
+  window.__SMOOTH_LOGIN_TRANSITION_V6__ = true;
+
+  // If React error boundary screen appears right after login form submit, reload cleanly once
+  const observer = new MutationObserver(function () {
+    try {
+      const root = document.getElementById("root");
+      if (!root) return;
+      const txt = root.textContent || "";
+      const hasLoginForm = !!root.querySelector('input[type="password"]');
+      const hasErr = txt.includes("Minified React error #300") || (txt.includes("Error") && txt.includes("Clear Storage"));
+      if (hasErr && !hasLoginForm && !window.__RELOADED_ON_LOGIN_ERR__) {
+        window.__RELOADED_ON_LOGIN_ERR__ = true;
+        window.location.reload();
+      }
+    } catch (_) {}
+  });
+
+  if (document.documentElement) {
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+  }
+}
+
