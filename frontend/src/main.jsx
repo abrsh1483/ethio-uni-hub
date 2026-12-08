@@ -173,3 +173,197 @@ __v4RenderBadgeInto(el);
   window.addEventListener("DOMContentLoaded", replaceWelcomeCircle);
   setInterval(replaceWelcomeCircle, 350);
 }
+
+// STUDENT_GRADES_COURSE_CODE_FILTER_V2
+if (typeof window !== "undefined" && !window.__STUDENT_GRADES_COURSE_V2__) {
+  window.__STUDENT_GRADES_COURSE_V2__ = true;
+
+  function hasVal(v) {
+    return v !== undefined && v !== null && String(v).trim() !== "" && String(v).trim() !== "-";
+  }
+
+  function calcGrade(mid, assign, finalScore, totalScore, explicitGrade) {
+    if (hasVal(explicitGrade)) return String(explicitGrade).trim();
+    if (!hasVal(mid) && !hasVal(assign) && !hasVal(finalScore) && !hasVal(totalScore)) {
+      return "-";
+    }
+    const m = hasVal(mid) ? Number(mid) : 0;
+    const a = hasVal(assign) ? Number(assign) : 0;
+    const f = hasVal(finalScore) ? Number(finalScore) : 0;
+    const t = hasVal(totalScore) ? Number(totalScore) : (m + a + f);
+    if (Number.isNaN(t)) return "-";
+    if (t >= 90) return "A+";
+    if (t >= 85) return "A";
+    if (t >= 75) return "B+";
+    if (t >= 70) return "B";
+    if (t >= 50) return "C";
+    if (t >= 40) return "D";
+    return "F";
+  }
+
+  function collectTeacherScores() {
+    const out = [];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k) continue;
+        if (!/score|grade|result|mark|assessment|mid|final|assign|student/i.test(k)) continue;
+        const raw = localStorage.getItem(k);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        const list = Array.isArray(parsed)
+          ? parsed
+          : (parsed && typeof parsed === "object" ? Object.values(parsed).flat() : []);
+        for (const item of list) {
+          if (item && typeof item === "object") {
+            const hasScore =
+              hasVal(item.mid) ||
+              hasVal(item.midScore) ||
+              hasVal(item.assignment) ||
+              hasVal(item.assignmentScore) ||
+              hasVal(item.assign) ||
+              hasVal(item.final) ||
+              hasVal(item.finalScore) ||
+              hasVal(item.examScore) ||
+              hasVal(item.score);
+            if (hasScore) out.push(item);
+          }
+        }
+      }
+    } catch (_) {}
+    return out;
+  }
+
+  function mountCourseGradesViewer() {
+    const root = document.getElementById("root");
+    if (!root) return;
+
+    const blocks = Array.from(root.querySelectorAll("div, section"));
+    const target = blocks.find((el) => {
+      const t = el.textContent || "";
+      return (t.includes("የሴሚስተር ውጤቶች") || t.includes("ውጤት ይመልከቱ")) && el.offsetHeight > 30;
+    });
+    if (!target) return;
+
+    const pageTxt = root.textContent || "";
+    const idMatch = pageTxt.match(/INUd+/i);
+    const currentSid = idMatch ? idMatch[0].toUpperCase() : "";
+
+    const allScores = collectTeacherScores().filter((row) => {
+      const sid = String(row.studentId || row.student_id || row.sid || row.id || "").trim().toUpperCase();
+      return !currentSid || !sid || sid === currentSid;
+    });
+
+    let box = target.querySelector("[data-course-code-grade-box='1']");
+    if (!box) {
+      box = document.createElement("div");
+      box.dataset.courseCodeGradeBox = "1";
+      box.style.cssText =
+        "margin-top:12px;padding:12px;border-radius:10px;background:rgba(2,6,23,0.75);border:1px solid rgba(56,189,248,0.25);";
+
+      box.innerHTML = `
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">
+          <input id="studentCourseCodeFilterInput" type="text" placeholder="Course Code ያስገቡ (ለምሳሌ: ITEC3102)" style="flex:1;min-width:190px;padding:8px 10px;border-radius:8px;background:#0f172a;color:#fff;border:1px solid #475569;font-size:13px;" />
+          <button id="studentShowSingleCourseBtn" type="button" style="padding:8px 12px;border-radius:8px;border:none;background:#0284c7;color:#fff;font-weight:700;cursor:pointer;font-size:13px;">
+            በCourse Code እይ
+          </button>
+          <button id="studentShowAllCoursesBtn" type="button" style="padding:8px 12px;border-radius:8px;border:1px solid #38bdf8;background:transparent;color:#38bdf8;font-weight:700;cursor:pointer;font-size:13px;">
+            ሁሉንም እይ
+          </button>
+        </div>
+        <div id="studentGradesTableArea" style="overflow-x:auto;"></div>
+      `;
+
+      target.appendChild(box);
+    }
+
+    const inputEl = box.querySelector("#studentCourseCodeFilterInput");
+    const singleBtn = box.querySelector("#studentShowSingleCourseBtn");
+    const allBtn = box.querySelector("#studentShowAllCoursesBtn");
+    const tableArea = box.querySelector("#studentGradesTableArea");
+
+    const renderTable = (filterCode) => {
+      const q = String(filterCode || "").trim().toUpperCase();
+      const filtered = q
+        ? allScores.filter((r) => {
+            const cCode = String(r.courseCode || r.course_code || r.code || r.course || r.subject || "")
+              .trim()
+              .toUpperCase();
+            return cCode.includes(q);
+          })
+        : allScores;
+
+      if (!filtered.length) {
+        tableArea.innerHTML =
+          "<div style='padding:10px;border-radius:8px;background:rgba(15,23,42,0.8);color:#cbd5e1;font-size:13px;'>" +
+          (q
+            ? "ለ '" + q + "' Course Code መምህሩ የሞላው ውጤት አልተገኘም።"
+            : "መምህሩ እስካሁን የሞላው ውጤት የለም። (Mid, Assignment, Final, Grade መምህሩ ሲሞላ እዚህ ይታያል)") +
+          "</div>";
+        return;
+      }
+
+      const bodyRows = filtered
+        .map((r) => {
+          const codeLabel = r.courseCode || r.course_code || r.code || r.course || r.subject || "-";
+          const midVal = hasVal(r.mid) ? r.mid : hasVal(r.midScore) ? r.midScore : "-";
+          const assignVal = hasVal(r.assignment)
+            ? r.assignment
+            : hasVal(r.assignmentScore)
+              ? r.assignmentScore
+              : hasVal(r.assign)
+                ? r.assign
+                : "-";
+          const finalVal = hasVal(r.final) ? r.final : hasVal(r.finalScore) ? r.finalScore : "-";
+          const totalVal = hasVal(r.total) ? r.total : hasVal(r.score) ? r.score : "";
+          const gradeVal = calcGrade(midVal, assignVal, finalVal, totalVal, r.grade);
+
+          return (
+            "<tr style='border-bottom:1px solid rgba(148,163,184,0.2);'>" +
+            "<td style='padding:8px 10px;color:#f8fafc;font-weight:700;'>" + codeLabel + "</td>" +
+            "<td style='padding:8px 10px;color:#e2e8f0;text-align:center;'>" + midVal + "</td>" +
+            "<td style='padding:8px 10px;color:#e2e8f0;text-align:center;'>" + assignVal + "</td>" +
+            "<td style='padding:8px 10px;color:#e2e8f0;text-align:center;'>" + finalVal + "</td>" +
+            "<td style='padding:8px 10px;color:#34d399;font-weight:700;text-align:center;'>" + gradeVal + "</td>" +
+            "</tr>"
+          );
+        })
+        .join("");
+
+      tableArea.innerHTML =
+        "<table style='width:100%;border-collapse:collapse;font-size:13px;background:rgba(15,23,42,0.9);border-radius:8px;overflow:hidden;'>" +
+        "<thead>" +
+        "<tr style='background:rgba(30,41,59,0.95);color:#38bdf8;'>" +
+        "<th style='padding:9px 10px;text-align:left;'>Course Code</th>" +
+        "<th style='padding:9px 10px;text-align:center;'>Mid</th>" +
+        "<th style='padding:9px 10px;text-align:center;'>Assignment</th>" +
+        "<th style='padding:9px 10px;text-align:center;'>Final</th>" +
+        "<th style='padding:9px 10px;text-align:center;'>Grade</th>" +
+        "</tr>" +
+        "</thead>" +
+        "<tbody>" + bodyRows + "</tbody>" +
+        "</table>";
+    };
+
+    if (!box.dataset.listenersBound) {
+      box.dataset.listenersBound = "1";
+      singleBtn.addEventListener("click", () => renderTable(inputEl.value));
+      allBtn.addEventListener("click", () => {
+        inputEl.value = "";
+        renderTable("");
+      });
+      inputEl.addEventListener("input", () => renderTable(inputEl.value));
+    }
+
+    renderTable(inputEl.value);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", mountCourseGradesViewer);
+  } else {
+    mountCourseGradesViewer();
+  }
+  const mo = new MutationObserver(mountCourseGradesViewer);
+  mo.observe(document.documentElement, { childList: true, subtree: true });
+}
+
