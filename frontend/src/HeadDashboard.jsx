@@ -139,6 +139,11 @@ export default function HeadDashboard({ user, onLogout }) {
       writeJson(KEYS.TEACHERS, normalizedT);
       writeJson("ethio_uni_hub_teachers_v1", normalizedT);
       writeJson("ethio_uni_hub_staff_users_v1", normalizedT);
+      for (const t of normalizedT) {
+        await postApi("/api/head/teachers", { staffCode: t.staffCode, code: t.staffCode, password: t.password, headOwner: headUsername });
+        await postApi("/api/teachers", { staffCode: t.staffCode, code: t.staffCode, password: t.password, headOwner: headUsername });
+        await postApi("/api/staff", { staffCode: t.staffCode, code: t.staffCode, password: t.password, role: "Teacher", headOwner: headUsername });
+      }
       writeJson(KEYS.STUDENTS, normalizedS);
       writeJson("ethio_uni_hub_students_v1", normalizedS);
       writeJson(KEYS.COURSES, normalizedC);
@@ -210,6 +215,8 @@ export default function HeadDashboard({ user, onLogout }) {
     setStaffCodeInput("");
     setPasswordInput("");
     const ok = await postApi("/api/head/teachers", rec);
+    await postApi("/api/teachers", rec);
+    await postApi("/api/staff", { ...rec, role: "Teacher" });
     setStatusMsg(ok ? "Saved staff login to database: " + code : "Saved staff login: " + code);
   }
 
