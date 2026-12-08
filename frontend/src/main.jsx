@@ -417,3 +417,49 @@ if (typeof window !== "undefined" && !window.__INSTANT_LOGIN_V7__) {
   window.addEventListener("load", syncUiV7);
 }
 
+// NO_BLACK_LOGOUT_V8
+if (typeof window !== "undefined" && !window.__NO_BLACK_LOGOUT_V8__) {
+  window.__NO_BLACK_LOGOUT_V8__ = true;
+
+  function resetVisualStateV8() {
+    try {
+      window.__RELOADING_NOW_V7__ = false;
+      window.__LOGIN_ERR_RECOVERED__ = false;
+      const root = document.getElementById("root");
+      if (root) {
+        root.style.opacity = "1";
+        root.style.visibility = "visible";
+      }
+      if (document.body) {
+        document.body.style.opacity = "1";
+        document.body.style.visibility = "visible";
+      }
+    } catch (_) {}
+  }
+
+  window.addEventListener("pageshow", resetVisualStateV8);
+  window.addEventListener("load", resetVisualStateV8);
+
+  document.addEventListener(
+    "click",
+    function (e) {
+      const btn = e.target && e.target.closest ? e.target.closest("button, a, [role='button']") : null;
+      if (!btn) return;
+      const label = String(btn.textContent || "").trim().toLowerCase();
+      const aria = String(btn.getAttribute("aria-label") || "").trim().toLowerCase();
+      if (label === "ውጣ" || label === "logout" || label === "log out" || aria.includes("logout")) {
+        if (typeof e.preventDefault === "function") e.preventDefault();
+        if (typeof e.stopPropagation === "function") e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+        try {
+          window.localStorage.clear();
+          window.sessionStorage.clear();
+        } catch (_) {}
+        resetVisualStateV8();
+        window.location.assign(window.location.origin + "/");
+      }
+    },
+    true
+  );
+}
+
