@@ -186,7 +186,7 @@ if (typeof window !== "undefined" && !window.__MOBILE_3LINE_MENU_RESPONSIVE_V37_
   setInterval(injectResponsiveAndMenu, 800);
 }
 
-// STUDENT_MENU_AND_BG_V38
+
 if (typeof window !== "undefined" && !window.__STUDENT_MENU_AND_BG_V38__) {
   window.__STUDENT_MENU_AND_BG_V38__ = true;
 
@@ -308,5 +308,222 @@ if (typeof window !== "undefined" && !window.__STUDENT_MENU_AND_BG_V38__) {
   window.addEventListener("resize", syncStudentBgAndNavDrawer);
   window.addEventListener("click", () => setTimeout(syncStudentBgAndNavDrawer, 60), true);
   setTimeout(syncStudentBgAndNavDrawer, 150);
+}
+
+// STUDENT_LAYOUT_ORDER_V39
+if (typeof window !== "undefined" && !window.__STUDENT_LAYOUT_ORDER_V39__) {
+  window.__STUDENT_LAYOUT_ORDER_V39__ = true;
+
+  const organizeStudentPortalLayout = () => {
+    try {
+      const bodyText = (document.body && document.body.innerText) || "";
+      const isStudentPage =
+        /ROLE:\s*STUDENT/i.test(bodyText) ||
+        /Student Dashboard/i.test(bodyText) ||
+        /የተማሪ ዳሽቦርድ/i.test(bodyText) ||
+        /STUDENT PORTAL/i.test(bodyText);
+
+      let styleEl = document.getElementById("inu-v39-style");
+      if (!styleEl) {
+        styleEl = document.createElement("style");
+        styleEl.id = "inu-v39-style";
+        document.head.appendChild(styleEl);
+      }
+
+      const bgRule = isStudentPage
+        ? `
+          html, body, #root {
+            background-color: #05111b !important;
+            background-image: url("/student-bg.jpg"), url("/student-bg.png"), url("/student-bg.svg") !important;
+            background-size: cover !important;
+            background-position: center center !important;
+            background-repeat: no-repeat !important;
+            background-attachment: fixed !important;
+            min-height: 100vh !important;
+          }
+          body > div, #root > div, main, section {
+            background-color: transparent !important;
+          }
+        `
+        : "";
+
+      styleEl.textContent = `
+        ${bgRule}
+        html, body, #root {
+          max-width: 100vw !important;
+          overflow-x: hidden !important;
+          box-sizing: border-box !important;
+        }
+        *, *::before, *::after {
+          box-sizing: border-box !important;
+        }
+
+        /* Remove stray duplicate hamburger buttons inside main cards */
+        main #inu-nav-hamburger-btn,
+        main button[aria-label="Navigation Menu"],
+        main button[aria-label="Toggle Menu"] {
+          display: none !important;
+        }
+
+        #inu-top-3line-btn {
+          display: none;
+          align-items: center;
+          justify-content: center;
+          width: 40px;
+          height: 40px;
+          border-radius: 8px;
+          border: 1px solid rgba(56, 189, 248, 0.55);
+          background: rgba(15, 23, 42, 0.92);
+          color: #f8fafc;
+          font-size: 20px;
+          cursor: pointer;
+          flex-shrink: 0;
+        }
+
+        @media (max-width: 768px) {
+          #inu-top-3line-btn {
+            display: inline-flex !important;
+          }
+
+          header nav:not(.inu-top-nav-expanded),
+          header .nav-links:not(.inu-top-nav-expanded),
+          header > div:last-child:not(.inu-top-nav-expanded) {
+            display: none !important;
+          }
+
+          .inu-top-nav-expanded {
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 8px !important;
+            width: 100% !important;
+            padding: 10px 0 !important;
+          }
+        }
+
+        #inu-student-welcome-chatbot-banner {
+          margin: 10px 0 14px;
+          padding: 10px 14px;
+          border-radius: 10px;
+          background: rgba(14, 165, 233, 0.14);
+          border: 1px solid rgba(56, 189, 248, 0.35);
+          color: #e0f2fe;
+          font-weight: 700;
+          font-size: 14px;
+          letter-spacing: 0.3px;
+        }
+
+        #inu-student-services-group {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+          gap: 10px;
+          margin: 14px 0;
+        }
+
+        .inu-student-service-item {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          text-align: center;
+          padding: 10px 12px;
+          border-radius: 10px;
+          background: rgba(15, 23, 42, 0.86);
+          border: 1px solid rgba(56, 189, 248, 0.28);
+          color: #f8fafc;
+          font-size: 13px;
+          font-weight: 600;
+          text-decoration: none;
+          cursor: pointer;
+        }
+      `;
+
+      // 1. Place single 3-line menu on the top header containing Home, About, Login/Dashboard/Logout, Language
+      const header = document.querySelector("header") || document.querySelector("nav")?.parentElement;
+      if (header && !document.getElementById("inu-top-3line-btn")) {
+        const menuBtn = document.createElement("button");
+        menuBtn.id = "inu-top-3line-btn";
+        menuBtn.type = "button";
+        menuBtn.setAttribute("aria-label", "Home, About, Login, Language Menu");
+        menuBtn.innerHTML = "&#9776;";
+
+        menuBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const navBoxes = header.querySelectorAll("nav, .nav-links, > div:last-child");
+          navBoxes.forEach((nb) => {
+            if (nb !== menuBtn && !nb.contains(menuBtn)) {
+              nb.classList.toggle("inu-top-nav-expanded");
+            }
+          });
+        });
+
+        header.appendChild(menuBtn);
+      }
+
+      if (!isStudentPage) return;
+
+      // 2. Add "እንኳን ደህና መጡ ወደ INU CHAT BOT" right after student name block
+      if (!document.getElementById("inu-student-welcome-chatbot-banner")) {
+        const banner = document.createElement("div");
+        banner.id = "inu-student-welcome-chatbot-banner";
+        banner.textContent = "እንኳን ደህና መጡ ወደ INU CHAT BOT";
+
+        const allNodes = Array.from(document.querySelectorAll("h1, h2, h3, p, div"));
+        const studentNameEl = allNodes.find(
+          (el) => /ABRHAM MINALE|INU1600702/i.test(el.textContent || "") && el.children.length === 0
+        );
+
+        if (studentNameEl && studentNameEl.parentElement) {
+          studentNameEl.parentElement.insertAdjacentElement("afterend", banner);
+        } else {
+          const mainEl = document.querySelector("main") || document.body;
+          mainEl.insertBefore(banner, mainEl.firstChild);
+        }
+      }
+
+      // 3. Group Telegram Link, AI Chat, Result, Online Exam, Change Password together, each as its own item
+      if (!document.getElementById("inu-student-services-group")) {
+        const group = document.createElement("div");
+        group.id = "inu-student-services-group";
+
+        const matchers = [
+          { label: "Telegram Link", test: /telegram|t.me|1483_bot/i },
+          { label: "AI Chat", test: /ais*ረዳት|ais*chat|chats*bot/i },
+          { label: "Result", test: /ውጤት|result/i },
+          { label: "Online Exam", test: /ፈተና|exam/i },
+          { label: "Change Password", test: /የይለፍs*ቃል|password/i }
+        ];
+
+        const clickableCandidates = Array.from(document.querySelectorAll("a, button"));
+        matchers.forEach((m) => {
+          const found = clickableCandidates.find((el) => m.test.test(el.textContent || "") || m.test.test(el.href || ""));
+          if (found) {
+            const clone = document.createElement(found.tagName === "A" ? "a" : "button");
+            clone.className = "inu-student-service-item";
+            clone.textContent = (found.textContent || m.label).trim() || m.label;
+            if (found.tagName === "A" && found.href) {
+              clone.href = found.href;
+              clone.target = found.target || "_blank";
+              clone.rel = "noopener noreferrer";
+            } else {
+              clone.type = "button";
+              clone.addEventListener("click", () => found.click());
+            }
+            group.appendChild(clone);
+          }
+        });
+
+        if (group.children.length > 0) {
+          const welcomeBanner = document.getElementById("inu-student-welcome-chatbot-banner");
+          if (welcomeBanner && welcomeBanner.parentElement) {
+            welcomeBanner.insertAdjacentElement("afterend", group);
+          }
+        }
+      }
+    } catch (_) {}
+  };
+
+  window.addEventListener("load", organizeStudentPortalLayout);
+  window.addEventListener("resize", organizeStudentPortalLayout);
+  window.addEventListener("click", () => setTimeout(organizeStudentPortalLayout, 80), true);
+  setTimeout(organizeStudentPortalLayout, 200);
 }
 
