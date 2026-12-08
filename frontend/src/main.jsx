@@ -174,131 +174,67 @@ __v4RenderBadgeInto(el);
   setInterval(replaceWelcomeCircle, 350);
 }
 
-// EXAM_BULK_IMPORT_AND_STRICT_BATCH_V1
-if (typeof window !== "undefined" && !window.__EXAM_BULK_BATCH_V1__) {
-  window.__EXAM_BULK_BATCH_V1__ = true;
+// EXAM_TEACHER_VERIFICATION_CODE_AND_BATCH_V2
+if (typeof window !== "undefined" && !window.__EXAM_VERIFY_BATCH_V2__) {
+  window.__EXAM_VERIFY_BATCH_V2__ = true;
 
-  const FULL_BATCH_LIST = ["1ST-YR-SEM-1","1ST-YR-SEM-2","2ND-YR-SEM-1","2ND-YR-SEM-2","3RD-YR-SEM-1","3RD-YR-SEM-2","4TH-YR-SEM-1","4TH-YR-SEM-2","5TH-YR-SEM-1","5TH-YR-SEM-2","6TH-YR-SEM-1","6TH-YR-SEM-2","7TH-YR-SEM-1","7TH-YR-SEM-2"];
-  const EXAM_STORAGE_KEY = "ethio_uni_hub_teacher_exams_v1";
+  const BATCH_OPTIONS = ["1ST-YR-SEM-1","1ST-YR-SEM-2","2ND-YR-SEM-1","2ND-YR-SEM-2","3RD-YR-SEM-1","3RD-YR-SEM-2","4TH-YR-SEM-1","4TH-YR-SEM-2","5TH-YR-SEM-1","5TH-YR-SEM-2","6TH-YR-SEM-1","6TH-YR-SEM-2","7TH-YR-SEM-1","7TH-YR-SEM-2"];
+  const EXAM_KEY = "ethio_uni_hub_teacher_exams_v1";
+  const VERIFY_KEY = "ethio_uni_hub_exam_verification_codes_v1";
 
-  function loadStoredExams() {
+  function readJsonArray(key) {
     try {
-      const raw = localStorage.getItem(EXAM_STORAGE_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
+      const raw = localStorage.getItem(key);
+      const val = raw ? JSON.parse(raw) : [];
+      return Array.isArray(val) ? val : [];
     } catch (_) {
       return [];
     }
   }
 
-  function saveStoredExams(items) {
+  function writeJsonArray(key, arr) {
     try {
-      localStorage.setItem(EXAM_STORAGE_KEY, JSON.stringify(items));
+      localStorage.setItem(key, JSON.stringify(arr));
     } catch (_) {}
   }
 
-  function parseBulkQuestions(rawText, batch, courseSlot) {
-    const lines = String(rawText || "")
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-
-    const created = [];
-    for (const line of lines) {
-      // Expected formats:
-      // 1) TF | Question text | True/False | Points
-      // 2) CHOICE | Question text | Opt1;Opt2;Opt3;Opt4 | CorrectOpt | Points
-      // 3) BLANK | Question text | Answer | Points
-      // Or simple line: Question text | Answer
-      const parts = line.split("|").map((p) => p.trim());
-      if (parts.length >= 2) {
-        const firstUpper = parts[0].toUpperCase();
-        if (firstUpper === "TF" || firstUpper === "T/F" || firstUpper === "TRUE/FALSE") {
-          created.push({
-            id: "Q_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
-            type: "T/F",
-            batch,
-            course: courseSlot || "General IT",
-            question: parts[1] || line,
-            options: ["True", "False"],
-            answer: parts[2] || "True",
-            points: Number(parts[3]) || 2,
-            createdAt: new Date().toISOString()
-          });
-        } else if (firstUpper === "CHOICE" || firstUpper === "MCQ") {
-          const opts = (parts[2] || "").split(/[;,]/).map((o) => o.trim()).filter(Boolean);
-          created.push({
-            id: "Q_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
-            type: "Choice",
-            batch,
-            course: courseSlot || "General IT",
-            question: parts[1] || line,
-            options: opts.length ? opts : ["A", "B", "C", "D"],
-            answer: parts[3] || (opts[0] || "A"),
-            points: Number(parts[4]) || 2,
-            createdAt: new Date().toISOString()
-          });
-        } else if (firstUpper === "BLANK" || firstUpper === "BLANKSPACE" || firstUpper === "FILL") {
-          created.push({
-            id: "Q_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
-            type: "Blankspace",
-            batch,
-            course: courseSlot || "General IT",
-            question: parts[1] || line,
-            options: [],
-            answer: parts[2] || "",
-            points: Number(parts[3]) || 2,
-            createdAt: new Date().toISOString()
-          });
-        } else {
-          created.push({
-            id: "Q_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
-            type: "Blankspace",
-            batch,
-            course: courseSlot || "General IT",
-            question: parts[0],
-            options: [],
-            answer: parts[1],
-            points: Number(parts[2]) || 2,
-            createdAt: new Date().toISOString()
-          });
-        }
-      } else {
-        created.push({
-          id: "Q_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
-          type: "Blankspace",
-          batch,
-          course: courseSlot || "General IT",
-          question: line,
-          options: [],
-          answer: "",
-          points: 2,
-          createdAt: new Date().toISOString()
-        });
-      }
-    }
-    return created;
+  function generateCode6() {
+    return String(Math.floor(100000 + Math.random() * 900000));
   }
 
-  function populateAllBatchSelects() {
+  function getExamContainer() {
+    const nodes = Array.from(document.querySelectorAll("div, section"));
+    for (const el of nodes) {
+      const t = el.textContent || "";
+      if (
+        t.includes("ፈተና ማዘጋጀት") &&
+        (t.includes("T/F") || t.includes("Choice") || t.includes("Blankspace")) &&
+        el.querySelectorAll("button, input, textarea, select").length >= 3
+      ) {
+        return el;
+      }
+    }
+    return null;
+  }
+
+  function syncBatchSelects() {
     const selects = Array.from(document.querySelectorAll("select"));
     for (const sel of selects) {
-      const txt = (sel.textContent || "").toUpperCase();
-      const optsText = Array.from(sel.options).map((o) => (o.value || o.textContent || "").toUpperCase()).join(" ");
-      const isBatchSelect =
-        txt.includes("BATCH") ||
-        optsText.includes("YR-SEM") ||
-        (sel.getAttribute("aria-label") || "").toLowerCase().includes("batch") ||
-        (sel.name || "").toLowerCase().includes("batch");
+      const labelTxt = (sel.textContent || "").toUpperCase();
+      const aria = (sel.getAttribute("aria-label") || "").toLowerCase();
+      const name = (sel.name || "").toLowerCase();
+      const opts = Array.from(sel.options).map((o) => (o.value || o.textContent || "").toUpperCase()).join(" ");
+      const looksLikeBatch =
+        labelTxt.includes("BATCH") ||
+        opts.includes("YR-SEM") ||
+        aria.includes("batch") ||
+        name.includes("batch");
 
-      if (!isBatchSelect) continue;
+      if (!looksLikeBatch) continue;
 
-      const existingVals = new Set(Array.from(sel.options).map((o) => String(o.value || "").trim()));
-      const hasPlaceholder = Array.from(sel.options).some(
-        (o) => !o.value || /--.*batch|batch.*ይምረጡ|select.*batch/i.test(o.textContent || "")
-      );
-
-      if (!hasPlaceholder) {
+      const existing = new Set(Array.from(sel.options).map((o) => String(o.value || "").trim()));
+      const hasEmptyFirst = Array.from(sel.options).some((o) => String(o.value || "").trim() === "");
+      if (!hasEmptyFirst) {
         const ph = document.createElement("option");
         ph.value = "";
         ph.textContent = "-- Batch ይምረጡ (ግዴታ) --";
@@ -306,8 +242,8 @@ if (typeof window !== "undefined" && !window.__EXAM_BULK_BATCH_V1__) {
         if (!sel.value) sel.selectedIndex = 0;
       }
 
-      for (const b of FULL_BATCH_LIST) {
-        if (!existingVals.has(b)) {
+      for (const b of BATCH_OPTIONS) {
+        if (!existing.has(b)) {
           const opt = document.createElement("option");
           opt.value = b;
           opt.textContent = b;
@@ -317,92 +253,138 @@ if (typeof window !== "undefined" && !window.__EXAM_BULK_BATCH_V1__) {
     }
   }
 
-  function findExamSectionContainer() {
-    const all = Array.from(document.querySelectorAll("div, section"));
-    for (const el of all) {
-      const t = el.textContent || "";
-      if (
-        t.includes("ፈተና ማዘጋጀት") &&
-        t.includes("T/F") &&
-        t.includes("Choice") &&
-        t.includes("Blankspace") &&
-        el.querySelectorAll("button, input, textarea, select").length >= 3
-      ) {
-        return el;
-      }
-    }
-    return null;
-  }
+  function mountVerificationAndBulkBox() {
+    const box = getExamContainer();
+    if (!box || box.querySelector("[data-teacher-exam-suite='1']")) return;
 
-  function injectBulkImportPanel() {
-    const container = findExamSectionContainer();
-    if (!container || container.querySelector("[data-bulk-import-panel='1']")) return;
+    const suite = document.createElement("div");
+    suite.dataset.teacherExamSuite = "1";
+    suite.style.cssText =
+      "margin-top:16px;padding:14px;border-radius:12px;border:1px solid rgba(56,189,248,0.4);background:rgba(15,23,42,0.9);color:#f8fafc;";
 
-    const panel = document.createElement("div");
-    panel.dataset.bulkImportPanel = "1";
-    panel.style.cssText =
-      "margin-top:16px;padding:14px;border-radius:12px;border:1px solid rgba(56,189,248,0.35);background:rgba(15,23,42,0.85);color:#f8fafc;";
-
-    panel.innerHTML = `
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-        <strong style="color:#38bdf8;font-size:14px;">Bulk Import ለጥያቄ ማስገቢያ (T/F, Choice, Blankspace)</strong>
-        <span style="font-size:12px;color:#fbbf24;">Batch መምረጥ ግዴታ ነው (1ST-YR-SEM-2 እስከ 7TH-YR-SEM-2)</span>
+    suite.innerHTML = `
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+        <strong style="color:#38bdf8;font-size:14px;">የፈተና Verification Code እና Bulk Import (Batch ግዴታ)</strong>
+        <span style="font-size:12px;color:#fbbf24;">መምህሩ Verification Code አዘጋጅቶ Batch በመምረጥ ጥያቄ ይልካል</span>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:10px;">
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin-bottom:12px;padding:10px;border-radius:10px;background:rgba(2,6,23,0.75);border:1px solid #1e293b;">
         <div>
-          <label style="display:block;font-size:12px;margin-bottom:4px;color:#cbd5e1;">የጥያቄ Batch (ግዴታ)*</label>
-          <select id="bulkExamBatchSelect" style="width:100%;padding:8px;border-radius:8px;background:#0f172a;color:#fff;border:1px solid #475569;">
+          <label style="display:block;font-size:12px;margin-bottom:4px;color:#cbd5e1;">Batch ይምረጡ (ግዴታ)*</label>
+          <select id="teacherSuiteBatchSelect" style="width:100%;padding:8px;border-radius:8px;background:#0f172a;color:#fff;border:1px solid #475569;">
             <option value="">-- Batch ይምረጡ --</option>
-            ${FULL_BATCH_LIST.map((b) => `<option value="${b}">${b}</option>`).join("")}
+            ${BATCH_OPTIONS.map((b) => `<option value="${b}">${b}</option>`).join("")}
           </select>
         </div>
+
         <div>
-          <label style="display:block;font-size:12px;margin-bottom:4px;color:#cbd5e1;">Course / Exam Slot</label>
-          <input id="bulkExamCourseInput" type="text" placeholder="ለምሳሌ: Distributed Systems / Mid" style="width:100%;padding:8px;border-radius:8px;background:#0f172a;color:#fff;border:1px solid #475569;" />
+          <label style="display:block;font-size:12px;margin-bottom:4px;color:#cbd5e1;">Course / Exam Title</label>
+          <input id="teacherSuiteCourseInput" type="text" placeholder="ለምሳሌ: ITEC3102 Mid Exam" style="width:100%;padding:8px;border-radius:8px;background:#0f172a;color:#fff;border:1px solid #475569;" />
+        </div>
+
+        <div>
+          <label style="display:block;font-size:12px;margin-bottom:4px;color:#cbd5e1;">Verification Code (መምህሩ ያዘጋጃል)*</label>
+          <div style="display:flex;gap:6px;">
+            <input id="teacherExamVerifyCodeInput" type="text" placeholder="ለምሳሌ: VER-8492" style="flex:1;padding:8px;border-radius:8px;background:#0f172a;color:#34d399;font-weight:700;border:1px solid #475569;" />
+            <button id="genVerifyCodeBtn" type="button" style="padding:8px 10px;border-radius:8px;border:none;background:#1e293b;color:#38bdf8;font-weight:700;cursor:pointer;border:1px solid #38bdf8;" title="ኮድ አመንጭ">
+              ኮድ አውጣ
+            </button>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:flex-end;">
+          <button id="saveVerifyCodeBtn" type="button" style="width:100%;padding:8px 12px;border-radius:8px;border:none;background:#059669;color:#fff;font-weight:700;cursor:pointer;">
+            Verification Code አዘጋጅ / አስቀምጥ
+          </button>
         </div>
       </div>
+
+      <div id="activeVerifyCodesList" style="margin-bottom:12px;font-size:12px;color:#cbd5e1;"></div>
+
       <div style="font-size:11px;color:#94a3b8;margin-bottom:6px;line-height:1.45;">
-        ቅርጸት በአንድ መስመር አንድ ጥያቄ፦<br/>
+        Bulk Import ቅርጸት (በአንድ መስመር አንድ ጥያቄ)፦<br/>
         • <code>TF | ጥያቄው | True | 2</code> &nbsp;|&nbsp;
         <code>CHOICE | ጥያቄው | A;B;C;D | B | 2</code> &nbsp;|&nbsp;
         <code>BLANK | ጥያቄው | መልስ | 2</code>
       </div>
-      <textarea id="bulkQuestionsTextarea" rows="5" placeholder="TF | Distributed systems share state over network | True | 2&#10;CHOICE | Which protocol is connectionless? | TCP;UDP;HTTP;FTP | UDP | 2&#10;BLANK | CAP stands for Consistency, Availability, and ___ | Partition tolerance | 2" style="width:100%;padding:10px;border-radius:8px;background:#020617;color:#e2e8f0;border:1px solid #334155;font-family:monospace;font-size:12px;"></textarea>
+
+      <textarea id="teacherBulkQuestionsArea" rows="4" placeholder="TF | Distributed systems coordinate via messages | True | 2&#10;CHOICE | Which layer handles routing? | Physical;Data Link;Network;Transport | Network | 2&#10;BLANK | Default HTTP port is ___ | 80 | 2" style="width:100%;padding:10px;border-radius:8px;background:#020617;color:#e2e8f0;border:1px solid #334155;font-family:monospace;font-size:12px;"></textarea>
+
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px;">
-        <button id="bulkImportSubmitBtn" type="button" style="padding:8px 14px;border-radius:8px;border:none;background:#0284c7;color:#fff;font-weight:700;cursor:pointer;">
-          Bulk Import አድርግ እና ላክ
+        <button id="teacherBulkUploadBtn" type="button" style="padding:8px 14px;border-radius:8px;border:none;background:#0284c7;color:#fff;font-weight:700;cursor:pointer;">
+          ሁሉንም ጥያቄ ጫን (Bulk Import + Verification Code)
         </button>
-        <span id="bulkImportStatusMsg" style="font-size:12px;color:#38bdf8;"></span>
+        <span id="teacherSuiteStatus" style="font-size:12px;color:#38bdf8;"></span>
       </div>
-      <div id="bulkImportedListPreview" style="margin-top:12px;font-size:12px;color:#cbd5e1;"></div>
+
+      <div id="teacherUploadedQuestionsLog" style="margin-top:12px;font-size:12px;color:#cbd5e1;"></div>
     `;
 
-    container.appendChild(panel);
+    box.appendChild(suite);
 
-    const renderPreview = () => {
-      const previewEl = panel.querySelector("#bulkImportedListPreview");
-      if (!previewEl) return;
-      const items = loadStoredExams();
-      if (!items.length) {
-        previewEl.innerHTML = "<span style='color:#94a3b8;'>እስካሁን በBulk Import የተላኩ ጥያቄዎች የሉም።</span>";
+    const batchSel = suite.querySelector("#teacherSuiteBatchSelect");
+    const courseInp = suite.querySelector("#teacherSuiteCourseInput");
+    const codeInp = suite.querySelector("#teacherExamVerifyCodeInput");
+    const genBtn = suite.querySelector("#genVerifyCodeBtn");
+    const saveCodeBtn = suite.querySelector("#saveVerifyCodeBtn");
+    const codeListEl = suite.querySelector("#activeVerifyCodesList");
+    const bulkBtn = suite.querySelector("#teacherBulkUploadBtn");
+    const bulkArea = suite.querySelector("#teacherBulkQuestionsArea");
+    const statusEl = suite.querySelector("#teacherSuiteStatus");
+    const logEl = suite.querySelector("#teacherUploadedQuestionsLog");
+
+    const renderCodes = () => {
+      const codes = readJsonArray(VERIFY_KEY);
+      if (!codes.length) {
+        codeListEl.innerHTML = "<span style='color:#94a3b8;'>እስካሁን የተዘጋጀ Verification Code የለም።</span>";
         return;
       }
-      const latest = items.slice(-8).reverse();
-      previewEl.innerHTML =
-        "<div style='margin-bottom:6px;color:#93c5fd;font-weight:600;'>የተላኩ የጥያቄዎች ዝርዝር (" +
-        items.length +
+      codeListEl.innerHTML =
+        "<div style='margin-bottom:4px;color:#6ee7b7;font-weight:600;'>የተዘጋጁ Verification Codes:</div>" +
+        codes
+          .slice(-6)
+          .reverse()
+          .map(
+            (c) =>
+              "<div style='padding:5px 8px;margin-bottom:4px;border-radius:6px;background:rgba(6,78,59,0.35);border:1px solid rgba(16,185,129,0.35);display:flex;justify-content:space-between;gap:8px;'>" +
+              "<span><strong>Batch:</strong> " +
+              c.batch +
+              " | <strong>Course:</strong> " +
+              (c.course || "General") +
+              "</span>" +
+              "<span style='color:#34d399;font-weight:800;letter-spacing:1px;'>CODE: " +
+              c.code +
+              "</span>" +
+              "</div>"
+          )
+          .join("");
+    };
+
+    const renderQuestions = () => {
+      const qs = readJsonArray(EXAM_KEY);
+      if (!qs.length) {
+        logEl.innerHTML = "<span style='color:#94a3b8;'>እስካሁን የተጫኑ ጥያቄዎች የሉም።</span>";
+        return;
+      }
+      logEl.innerHTML =
+        "<div style='margin-bottom:6px;color:#93c5fd;font-weight:600;'>የተጫኑ ጥያቄዎች (" +
+        qs.length +
         "):</div>" +
-        latest
+        qs
+          .slice(-8)
+          .reverse()
           .map(
             (q) =>
-              "<div style='padding:6px 8px;margin-bottom:4px;border-radius:6px;background:rgba(30,41,59,0.7);display:flex;justify-content:space-between;gap:8px;'>" +
+              "<div style='padding:6px 8px;margin-bottom:4px;border-radius:6px;background:rgba(30,41,59,0.75);display:flex;justify-content:space-between;gap:8px;'>" +
               "<span><strong>[" +
               q.batch +
               "]</strong> (" +
               q.type +
               ") " +
               q.question +
-              "</span>" +
+              " <span style='color:#fbbf24;'>[Code: " +
+              q.verificationCode +
+              "]</span></span>" +
               "<span style='color:#34d399;white-space:nowrap;'>" +
               q.points +
               " pts</span>" +
@@ -411,56 +393,135 @@ if (typeof window !== "undefined" && !window.__EXAM_BULK_BATCH_V1__) {
           .join("");
     };
 
-    renderPreview();
+    renderCodes();
+    renderQuestions();
 
-    const btn = panel.querySelector("#bulkImportSubmitBtn");
-    btn.addEventListener("click", () => {
-      const batchSel = panel.querySelector("#bulkExamBatchSelect");
-      const courseInp = panel.querySelector("#bulkExamCourseInput");
-      const ta = panel.querySelector("#bulkQuestionsTextarea");
-      const statusEl = panel.querySelector("#bulkImportStatusMsg");
+    genBtn.addEventListener("click", () => {
+      codeInp.value = "EXM-" + generateCode6();
+    });
 
-      const selectedBatch = (batchSel && batchSel.value ? batchSel.value : "").trim();
-      if (!selectedBatch) {
-        alert("እባክዎ መጀመሪያ Batch ይምረጡ (1ST-YR-SEM-2 እስከ 7TH-YR-SEM-2)። Batch ሳይመረጥ ጥያቄ መጫን አይቻልም!");
-        if (batchSel) batchSel.focus();
+    saveCodeBtn.addEventListener("click", () => {
+      const b = String(batchSel.value || "").trim();
+      const c = String(codeInp.value || "").trim();
+      if (!b) {
+        alert("Verification Code ለማዘጋጀት መጀመሪያ Batch ይምረጡ (1ST-YR-SEM-2 እስከ 7TH-YR-SEM-2)!");
+        batchSel.focus();
+        return;
+      }
+      if (!c) {
+        alert("እባክዎ Verification Code ያስገቡ ወይም 'ኮድ አውጣ' የሚለውን ይጫኑ!");
+        codeInp.focus();
+        return;
+      }
+      const list = readJsonArray(VERIFY_KEY).filter((item) => item.batch !== b);
+      list.push({
+        batch: b,
+        course: String(courseInp.value || "").trim() || "General IT",
+        code: c,
+        updatedAt: new Date().toISOString()
+      });
+      writeJsonArray(VERIFY_KEY, list);
+      statusEl.textContent = "✅ Verification Code (" + c + ") ለ " + b + " ተዘጋጅቶ ተቀምጧል።";
+      renderCodes();
+    });
+
+    bulkBtn.addEventListener("click", () => {
+      const b = String(batchSel.value || "").trim();
+      const c = String(codeInp.value || "").trim();
+      if (!b) {
+        alert("ጥያቄ ለመጫን Batch መርጦ መሆን አለበት! እባክዎ Batch ይምረጡ።");
+        batchSel.focus();
+        return;
+      }
+      if (!c) {
+        alert("መምህሩ መጀመሪያ Verification Code ማዘጋጀት አለበት! እባክዎ Verification Code ያስገቡ ወይም ያመንጩ።");
+        codeInp.focus();
         return;
       }
 
-      const textVal = (ta && ta.value ? ta.value : "").trim();
-      if (!textVal) {
-        if (statusEl) statusEl.textContent = "እባክዎ የሚገቡ ጥያቄዎችን ያስገቡ።";
+      const raw = String(bulkArea.value || "").trim();
+      if (!raw) {
+        statusEl.textContent = "እባክዎ የሚጫኑ ጥያቄዎችን ያስገቡ።";
         return;
       }
 
-      const parsed = parseBulkQuestions(textVal, selectedBatch, courseInp ? courseInp.value.trim() : "");
-      const current = loadStoredExams();
-      const updated = current.concat(parsed);
-      saveStoredExams(updated);
+      // Save verification code automatically with the batch
+      const vList = readJsonArray(VERIFY_KEY).filter((item) => item.batch !== b);
+      vList.push({
+        batch: b,
+        course: String(courseInp.value || "").trim() || "General IT",
+        code: c,
+        updatedAt: new Date().toISOString()
+      });
+      writeJsonArray(VERIFY_KEY, vList);
 
-      if (ta) ta.value = "";
-      if (statusEl) {
-        statusEl.textContent = "✅ " + parsed.length + " ጥያቄዎች ለ " + selectedBatch + " ተልከው ተቀምጠዋል።";
-      }
-      renderPreview();
+      const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const parsed = lines.map((line) => {
+        const parts = line.split("|").map((p) => p.trim());
+        const tag = (parts[0] || "").toUpperCase();
+        if (tag === "TF" || tag === "T/F") {
+          return {
+            id: "Q_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+            type: "T/F",
+            batch: b,
+            course: String(courseInp.value || "").trim() || "General IT",
+            verificationCode: c,
+            question: parts[1] || line,
+            options: ["True", "False"],
+            answer: parts[2] || "True",
+            points: Number(parts[3]) || 2,
+            createdAt: new Date().toISOString()
+          };
+        }
+        if (tag === "CHOICE" || tag === "MCQ") {
+          const opts = (parts[2] || "").split(/[;,]/).map((o) => o.trim()).filter(Boolean);
+          return {
+            id: "Q_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+            type: "Choice",
+            batch: b,
+            course: String(courseInp.value || "").trim() || "General IT",
+            verificationCode: c,
+            question: parts[1] || line,
+            options: opts.length ? opts : ["A", "B", "C", "D"],
+            answer: parts[3] || (opts[0] || "A"),
+            points: Number(parts[4]) || 2,
+            createdAt: new Date().toISOString()
+          };
+        }
+        return {
+          id: "Q_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          type: "Blankspace",
+          batch: b,
+          course: String(courseInp.value || "").trim() || "General IT",
+          verificationCode: c,
+          question: tag === "BLANK" || tag === "BLANKSPACE" ? (parts[1] || line) : (parts[0] || line),
+          options: [],
+          answer: tag === "BLANK" || tag === "BLANKSPACE" ? (parts[2] || "") : (parts[1] || ""),
+          points: Number(tag === "BLANK" || tag === "BLANKSPACE" ? parts[3] : parts[2]) || 2,
+          createdAt: new Date().toISOString()
+        };
+      });
+
+      const currentQs = readJsonArray(EXAM_KEY);
+      writeJsonArray(EXAM_KEY, currentQs.concat(parsed));
+      bulkArea.value = "";
+      statusEl.textContent = "✅ " + parsed.length + " ጥያቄዎች ለ " + b + " በ Verification Code (" + c + ") ተጭነዋል።";
+      renderCodes();
+      renderQuestions();
     });
   }
 
-  // Enforce Batch selection when clicking question upload/submit buttons
+  // Enforce Batch selection on any question upload button in the exam box
   document.addEventListener(
     "click",
     (e) => {
       const btn = e.target && e.target.closest ? e.target.closest("button") : null;
       if (!btn) return;
-      const label = (btn.textContent || "").trim();
-      if (/ፈተናs*ጫን|ጥያቄs*ጫን|uploads*question|adds*question|submits*question/i.test(label)) {
-        const examBox = findExamSectionContainer();
-        if (!examBox) return;
-        const selects = Array.from(examBox.querySelectorAll("select"));
-        const batchSel = selects.find((s) => {
-          const t = (s.textContent || "").toUpperCase();
-          return t.includes("BATCH") || t.includes("YR-SEM");
-        });
+      const txt = (btn.textContent || "").trim();
+      if (/ፈተናs*ጫን|ጥያቄs*ጫን|uploads*question|submits*question/i.test(txt)) {
+        const box = getExamContainer();
+        if (!box) return;
+        const batchSel = box.querySelector("#teacherSuiteBatchSelect");
         if (batchSel && !String(batchSel.value || "").trim()) {
           e.preventDefault();
           e.stopPropagation();
@@ -472,20 +533,17 @@ if (typeof window !== "undefined" && !window.__EXAM_BULK_BATCH_V1__) {
     true
   );
 
-  const runExamEnhancements = () => {
-    populateAllBatchSelects();
-    injectBulkImportPanel();
+  const runSuite = () => {
+    syncBatchSelects();
+    mountVerificationAndBulkBox();
   };
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", runExamEnhancements);
+    document.addEventListener("DOMContentLoaded", runSuite);
   } else {
-    runExamEnhancements();
+    runSuite();
   }
-
-  const mo = new MutationObserver(() => {
-    runExamEnhancements();
-  });
-  mo.observe(document.documentElement, { childList: true, subtree: true });
+  const obs = new MutationObserver(runSuite);
+  obs.observe(document.documentElement, { childList: true, subtree: true });
 }
 
