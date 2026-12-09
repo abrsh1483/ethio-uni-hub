@@ -2409,6 +2409,237 @@ app.post("/api/head/student-batches", authenticateToken, async (req, res) => {
     return res.status(500).json({ error: err.message || "Failed to send student batch to teacher." });
   }
 });
+
+// === DIRECT_MYSQL_HEAD_REGISTRATIONS_AND_TEACHER_LOGIN ===
+const mysql2Promise = require("mysql2/promise");
+
+const directDbConfig = {
+  host: process.env.DB_HOST || process.env.MYSQLHOST || process.env.MYSQL_HOST || "tokaido.proxy.rlwy.net",
+  port: Number(process.env.DB_PORT || process.env.MYSQLPORT || process.env.MYSQL_PORT || 57147),
+  user: process.env.DB_USER || process.env.MYSQLUSER || process.env.MYSQL_USER || "root",
+  password: process.env.DB_PASSWORD || process.env.MYSQLPASSWORD || process.env.MYSQL_ROOT_PASSWORD || "",
+  database: process.env.DB_NAME || process.env.MYSQLDATABASE || process.env.MYSQL_DATABASE || "railway",
+  waitForConnections: true,
+  connectionLimit: 10,
+  ssl:
+    String(process.env.DB_SSL || "").toLowerCase() === "true" ||
+    String(process.env.DB_HOST || process.env.MYSQLHOST || "").includes("rlwy.net")
+      ? { rejectUnauthorized: false }
+      : undefined,
+};
+
+let directPool = null;
+
+async function getDirectMysqlPool() {
+  if (!directPool) {
+    directPool = mysql2Promise.createPool(directDbConfig);
+  }
+  const conn = await directPool.getConnection();
+  try {
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS head_teachers (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        staff_code VARCHAR(100) NOT NULL UNIQUE,
+        full_name VARCHAR(255) NOT NULL,
+        department VARCHAR(255) NOT NULL DEFAULT 'Information Technology',
+        password VARCHAR(255) NOT NULL,
+        registered_by_head TINYINT(1) NOT NULL DEFAULT 1,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS head_registrations (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        reg_type VARCHAR(100) NOT NULL,
+        reg_key VARCHAR(150) NOT NULL UNIQUE,
+        payload_json LONGTEXT NOT NULL,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      )
+    `);
+    await conn.query(
+      "DELETE FROM head_teachers WHERE staff_code IN ('T_AGERIE','T_NIGUSU','T_BITEW','T_ANTENEH','T_SIMACHEW','T_YIRGA') AND registered_by_head = 0"
+    );
+  } finally {
+    conn.release();
+  }
+  return directPool;
+}
+
+function toTeacherDto(row) {
+  return {
+    id: row.staff_code,
+    staff_code: row.staff_code,
+    staffCode: row.staff_code,
+    teacherCode: row.staff_code,
+    teacherId: row.staff_code,
+    code: row.staff_code,
+    full_name: row.full_name,
+    fullName: row.full_name,
+    name: row.full_name,
+    department: row.department || "Information Technology",
+    role: "Teacher",
+    registeredByHead: true,
+  };
+}
+
+app.get("/api/staff/teachers", async (req, res) => {
+  try {
+    const pool = await getDirectMysqlPool();
+    const [rows] = await pool.query(
+      "SELECT id, staff_code, full_name, department, registered_by_head, created_at FROM head_teachers ORDER BY id DESC"
+    );
+    return res.status(200).json(rows.map(toTeacherDto));
+  } catch (err) {
+    console.error("GET /api/staff/teachers error:", err.message);
+    return res.status(500).json({ message: "MySQL error loading head_teachers", error: err.message });
+  }
+});
+
+app.post("/api/staff/teachers", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const staffCode = String(
+      body.staffCode || body.staff_code || body.teacherCode || body.code || body.teacherId || body.id || ""
+    ).trim();
+    const fullName = String(
+      body.fullName || body.full_name || body.name || body.teacherName || ""
+    ).trim();
+    const department = String(body.department || "Information Technology").trim();
+    const password = String(body.password || "").trim() || "1234";
+
+    if (!staffCode || !fullName) {
+      return res.status(400).json({ message: "Staff code and full name are required" });
+    }
+
+    const pool = await getDirectMysqlPool();
+    await pool.query(
+      `
+      INSERT INTO head_teachers (staff_code, full_name, department, password, registered_by_head)
+      VALUES (?, ?, ?, ?, 1)
+      ON DUPLICATE KEY UPDATE
+        full_name = VALUES(full_name),
+        department = VALUES(department),
+        password = VALUES(password),
+        registered_by_head = 1
+      `,
+      [staffCode, fullName, department, password]
+    );
+
+    const [rows] = await pool.query(
+      "SELECT id, staff_code, full_name, department, registered_by_head, created_at FROM head_teachers ORDER BY id DESC"
+    );
+    const teachers = rows.map(toTeacherDto);
+    const created = teachers.find((t) => String(t.staffCode).toLowerCase() === staffCode.toLowerCase());
+
+    return res.status(201).json({
+      success: true,
+      message: "መምህር በቀጥታ በ MySQL ተመዝግቧል።",
+      teacher: created,
+      teachers,
+    });
+  } catch (err) {
+    console.error("POST /api/staff/teachers error:", err.message);
+    return res.status(500).json({ message: "MySQL error saving teacher", error: err.message });
+  }
+});
+
+app.delete("/api/staff/teachers/:code", async (req, res) => {
+  try {
+    const code = String(req.params.code || "").trim();
+    if (!code) return res.status(400).json({ message: "Teacher code is required" });
+    const pool = await getDirectMysqlPool();
+    await pool.query("DELETE FROM head_teachers WHERE LOWER(staff_code) = LOWER(?)", [code]);
+    const [rows] = await pool.query(
+      "SELECT id, staff_code, full_name, department, registered_by_head, created_at FROM head_teachers ORDER BY id DESC"
+    );
+    return res.status(200).json({ success: true, teachers: rows.map(toTeacherDto) });
+  } catch (err) {
+    console.error("DELETE /api/staff/teachers/:code error:", err.message);
+    return res.status(500).json({ message: "MySQL error deleting teacher", error: err.message });
+  }
+});
+
+app.post("/api/head/registrations", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const regType = String(body.type || body.regType || "general").trim();
+    const regKey = String(body.key || body.regKey || body.code || body.id || "").trim();
+    if (!regKey) {
+      return res.status(400).json({ message: "Registration key/code is required" });
+    }
+    const pool = await getDirectMysqlPool();
+    const serialized = JSON.stringify(body.data || body);
+    await pool.query(
+      `
+      INSERT INTO head_registrations (reg_type, reg_key, payload_json)
+      VALUES (?, ?, ?)
+      ON DUPLICATE KEY UPDATE
+        reg_type = VALUES(reg_type),
+        payload_json = VALUES(payload_json)
+      `,
+      [regType, regKey, serialized]
+    );
+    return res.status(201).json({ success: true, regType, regKey, data: body.data || body });
+  } catch (err) {
+    console.error("POST /api/head/registrations error:", err.message);
+    return res.status(500).json({ message: "MySQL error saving head registration", error: err.message });
+  }
+});
+
+app.get("/api/head/registrations", async (req, res) => {
+  try {
+    const pool = await getDirectMysqlPool();
+    const typeFilter = String(req.query.type || "").trim();
+    const [rows] = typeFilter
+      ? await pool.query("SELECT id, reg_type, reg_key, payload_json, updated_at FROM head_registrations WHERE reg_type = ? ORDER BY id DESC", [typeFilter])
+      : await pool.query("SELECT id, reg_type, reg_key, payload_json, updated_at FROM head_registrations ORDER BY id DESC");
+    const items = rows.map((r) => {
+      let parsed = {};
+      try { parsed = JSON.parse(r.payload_json); } catch (_) {}
+      return { id: r.id, type: r.reg_type, key: r.reg_key, data: parsed, updatedAt: r.updated_at };
+    });
+    return res.status(200).json(items);
+  } catch (err) {
+    console.error("GET /api/head/registrations error:", err.message);
+    return res.status(500).json({ message: "MySQL error loading head registrations", error: err.message });
+  }
+});
+
+async function handleHeadTeacherLoginDirect(req, res) {
+  try {
+    const body = req.body || {};
+    const code = String(
+      body.staffCode || body.staff_code || body.teacherCode || body.code || body.teacherId || body.username || ""
+    ).trim();
+    const password = String(body.password || "").trim();
+
+    if (!code) {
+      return res.status(401).json({ message: "የመምህር ኮድ ያስፈልጋል።" });
+    }
+
+    const pool = await getDirectMysqlPool();
+    const [rows] = await pool.query(
+      "SELECT staff_code, full_name, department, password FROM head_teachers WHERE LOWER(staff_code) = LOWER(?) LIMIT 1",
+      [code]
+    );
+
+    if (!rows.length || String(rows[0].password || "").trim() !== password) {
+      return res.status(401).json({
+        message: "ይህ መምህር በ Department Head አልተመዘገበም ወይም የይለፍ ቃል ስህተት ነው።",
+      });
+    }
+
+    const user = toTeacherDto(rows[0]);
+    return res.status(200).json({ success: true, user });
+  } catch (err) {
+    console.error("Teacher login MySQL error:", err.message);
+    return res.status(500).json({ message: "Database error during teacher login", error: err.message });
+  }
+}
+
+app.post("/api/staff/login", handleHeadTeacherLoginDirect);
+app.post("/api/auth/staff/login", handleHeadTeacherLoginDirect);
+
 app.listen(PORT, "0.0.0.0", () => {
   syncITStudentsInDB();
     pool.query("SELECT 1")
