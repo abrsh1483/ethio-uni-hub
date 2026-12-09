@@ -1,3 +1,4 @@
+import React from "react";
 import { useEffect, useMemo, useState } from "react";
 
 const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
@@ -91,7 +92,7 @@ function isExamTimeReached(exam) {
 
 
 function BatchStudentSelectorPanel({ students = [], onSendSelected }) {
-  const batches = React.useMemo(() => {
+  const batches = useMemo(() => {
     const set = new Set();
     for (const s of (Array.isArray(students) ? students : [])) {
       const b = String((s && (s.batch || s.batchName || s.batch_name || s.semBatch || "")) || "").trim();
@@ -100,10 +101,10 @@ function BatchStudentSelectorPanel({ students = [], onSendSelected }) {
     return Array.from(set);
   }, [students]);
 
-  const [selectedBatch, setSelectedBatch] = React.useState("");
-  const [selectedIds, setSelectedIds] = React.useState([]);
+  const [selectedBatch, setSelectedBatch] = useState("");
+  const [selectedIds, setSelectedIds] = useState([]);
 
-  const visibleStudents = React.useMemo(() => {
+  const visibleStudents = useMemo(() => {
     const list = Array.isArray(students) ? students : [];
     if (!selectedBatch) return list;
     return list.filter((s) => {
