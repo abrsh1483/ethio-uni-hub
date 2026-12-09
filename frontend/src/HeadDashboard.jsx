@@ -52,6 +52,45 @@ async function getApi(url) {
   }
 }
 
+
+async function sendStudentToRailwayDb(payload) {
+  const envOrigin = String((import.meta && import.meta.env && import.meta.env.VITE_API_URL) || "").replace(/\/+$/, "");
+  const bases = envOrigin ? [envOrigin, ""] : [""];
+  const token =
+    window.localStorage.getItem("token") ||
+    window.localStorage.getItem("authToken") ||
+    window.localStorage.getItem("ethio_uni_hub_token") ||
+    "";
+
+  const headers = {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: "Bearer " + token } : {}),
+  };
+
+  for (const base of bases) {
+    for (const ep of ["/api/head/students", "/api/students"]) {
+      try {
+        const res = await fetch(base + ep, {
+          method: "POST",
+          headers,
+          body: JSON.stringify(payload),
+        });
+        let data = null;
+        try {
+          data = await res.json();
+        } catch {}
+        if (res.status === 409) {
+          return { ok: false, duplicate: true, message: (data && data.error) || "Duplicate Student ID in database." };
+        }
+        if (res.ok) {
+          return { ok: true, duplicate: false, data };
+        }
+      } catch {}
+    }
+  }
+  return { ok: false, duplicate: false, message: "Could not reach Railway MySQL API." };
+}
+
 export default function HeadDashboard({ user, onLogout }) {
   useEffect(() => {
     try {
@@ -73,7 +112,41 @@ export default function HeadDashboard({ user, onLogout }) {
   }, [user]);
 
   const headUsername = (user && (user.staff_code || user.username || user.code || user.id)) || "head";
-  const headDisplayName = (user && (user.full_name || user.fullName || user.name)) || "Department Head";
+  
+  const actualHeadName = useMemo(() => {
+    const u = effectiveUser || user || {};
+    const direct = String(
+      u.full_name || u.fullName || u.name || u.username || u.staff_code || u.code || ""
+    ).trim();
+    if (direct && direct.toLowerCase() !== "department head" && direct.toLowerCase() !== "head") {
+      return direct;
+    }
+    try {
+      const keys = [
+        "ethio_uni_hub_current_user",
+        "currentUser",
+        "user",
+        "authUser",
+        "ethio_uni_hub_active_head_v1"
+      ];
+      for (const k of keys) {
+        const raw = window.localStorage.getItem(k);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          const cand = String(
+            parsed.full_name || parsed.fullName || parsed.name || parsed.username || parsed.staff_code || parsed.code || ""
+          ).trim();
+          if (cand && cand.toLowerCase() !== "department head" && cand.toLowerCase() !== "head") {
+            return cand;
+          }
+        }
+      }
+    } catch {}
+    return direct || headUsername || "Head";
+  }, [effectiveUser, user, headUsername]);
+
+  const _prevHeadDisplayName = (user && (user.full_name || user.fullName || user.name)) || "Department Head";
 
   const [activeTab, setActiveTab] = useState("assign");
   const [teachers, setTeachers] = useState([]);
@@ -510,7 +583,7 @@ if (hasDigit.test(fullName)) {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", padding: "16px 20px", borderRadius: "12px", background: "#0f172a", border: "1px solid #1e293b", marginBottom: "14px" }}>
         <div className="mb-4 rounded-xl border border-slate-700/60 bg-slate-900/80 p-5">
         <h2 className="text-2xl font-extrabold text-white">
-          እንኳን ደህና መጡ {headDisplayName}
+          እንኳን ደህና መጡ {actualHeadName}
         </h2>
         <div className="mt-1 text-sm text-slate-300">
           Teachers: {teachers.length} • Students: {students.length} • Courses: {courses.length} • Sent Batches: {sentBatches.length}

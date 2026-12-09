@@ -27,9 +27,10 @@ if (typeof window !== 'undefined' && !window.__ROLE_DASHBOARDS_FULL_V55__) {
         const obj = JSON.parse(raw);
         if (obj && typeof obj === "object") {
           const code = String(obj.staff_code || obj.username || obj.code || obj.id || "").trim();
+          const name = String(obj.full_name || obj.fullName || obj.name || code || "").trim();
           const role = String(obj.role || "").trim().toLowerCase();
           const dept = String(obj.department || obj.dept || "").trim();
-          if (code) return { code, role, dept };
+          if (code) return { code, name, role, dept };
         }
       }
     } catch (_) {}
@@ -147,7 +148,7 @@ if (typeof window !== 'undefined' && !window.__ROLE_DASHBOARDS_FULL_V55__) {
     wrap.className = 'inu-dash-wrap';
     wrap.innerHTML = [
       '<div class="inu-dash-banner">',
-      '  <h2>እንኳን ደህና መጡ ' + (activeActor.name || activeActor.code || 'Department Head') + (activeActor.dept ? ' • ' + activeActor.dept : '') + '</h2>',
+      '  <h2>እንኳን ደህና መጡ ' + (activeActor.name || activeActor.code || 'Head') + (activeActor.dept ? ' • ' + activeActor.dept : '') + '</h2>',
       '  <div class="inu-dash-sub" id="head-summary-line">Teachers: ' + st.teachers.length + ' • Students: ' + st.students.length + ' • Courses: ' + st.courses.length + ' • Sent Batches: ' + st.batches.length + '</div>',
       '</div>',
       '<div class="inu-dash-tabs">',
