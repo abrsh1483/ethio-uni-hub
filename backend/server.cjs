@@ -26,6 +26,72 @@ app.use(
 );
 app.use(express.json({ limit: "15mb" }));
 
+// === DIRECT_MYSQL_STAFF_TEACHER_LOGIN ===
+app.post("/api/staff/login", async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const code = String(
+      body.staffCode ||
+      body.staff_code ||
+      body.teacherCode ||
+      body.code ||
+      body.username ||
+      body.id ||
+      ""
+    ).trim();
+    const password = String(
+      body.password ||
+      body.pass ||
+      body.pin ||
+      ""
+    ).trim();
+
+    if (!code || typeof getAllActorMysqlPool !== "function") {
+      return next();
+    }
+
+    const pool = await getAllActorMysqlPool();
+    const [rows] = await pool.query(
+      "SELECT id, staff_code, full_name, department, password, registered_by_head FROM head_teachers WHERE LOWER(staff_code) = LOWER(?) LIMIT 1",
+      [code]
+    );
+
+    if (rows && rows.length > 0) {
+      const t = rows[0];
+      const storedPass = String(t.password || "").trim();
+      if (!password || storedPass === password) {
+        const chosenRole =
+          body.role && String(body.role).toLowerCase() !== "staff"
+            ? String(body.role)
+            : "Teacher";
+        return res.status(200).json({
+          success: true,
+          role: chosenRole,
+          token: "mysql-teacher-" + Buffer.from(t.staff_code).toString("base64"),
+          user: {
+            id: t.staff_code,
+            staff_code: t.staff_code,
+            staffCode: t.staff_code,
+            teacherCode: t.staff_code,
+            code: t.staff_code,
+            full_name: t.full_name,
+            fullName: t.full_name,
+            name: t.full_name,
+            department: t.department || "Information Technology",
+            role: chosenRole,
+            registeredByHead: true,
+          },
+        });
+      }
+      return res.status(401).json({ message: "Invalid staff credentials." });
+    }
+  } catch (err) {
+    console.error("Direct /api/staff/login MySQL error:", err.message);
+  }
+  return next();
+});
+
+
 const uploadsDir = path.join(__dirname, "uploads");
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
@@ -690,72 +756,6 @@ app.post("/api/auth/login", handleMysqlStudentLoginFallback);
 app.post("/api/students/login", handleMysqlStudentLoginFallback);
 
 
-// === FINAL_MYSQL_TEACHER_AND_ALL_ACTORS_AUTH ===
-app.post("/api/staff/login", async (req, res, next) => {
-  try {
-    const body = req.body || {};
-    const role = String(body.role || body.staffRole || body.type || "").trim();
-    const code = String(
-      body.staffCode ||
-      body.staff_code ||
-      body.teacherCode ||
-      body.code ||
-      body.username ||
-      body.id ||
-      ""
-    ).trim();
-    const secret = String(
-      body.password ||
-      body.pass ||
-      body.fullName ||
-      body.full_name ||
-      ""
-    ).trim();
-
-    if (!code || typeof getAllActorMysqlPool !== "function") {
-      return next();
-    }
-
-    const pool = await getAllActorMysqlPool();
-    const [rows] = await pool.query(
-      "SELECT id, staff_code, full_name, department, password, registered_by_head FROM head_teachers WHERE LOWER(staff_code) = LOWER(?) LIMIT 1",
-      [code]
-    );
-
-    if (rows && rows.length > 0) {
-      const t = rows[0];
-      const matchesSecret =
-        !secret ||
-        String(t.password || "") === secret ||
-        String(t.full_name || "").toLowerCase() === secret.toLowerCase();
-
-      if (matchesSecret) {
-        const teacherRole = role && role.toLowerCase() !== "staff" ? role : "Teacher";
-        return res.status(200).json({
-          success: true,
-          role: teacherRole,
-          token: "mysql-staff-" + Buffer.from(t.staff_code).toString("base64"),
-          user: {
-            id: t.staff_code,
-            staff_code: t.staff_code,
-            staffCode: t.staff_code,
-            teacherCode: t.staff_code,
-            code: t.staff_code,
-            full_name: t.full_name,
-            fullName: t.full_name,
-            name: t.full_name,
-            department: t.department || "Information Technology",
-            role: teacherRole,
-            registeredByHead: true,
-          },
-        });
-      }
-    }
-  } catch (err) {
-    console.error("MySQL /api/staff/login check error:", err.message);
-  }
-  return next();
-});
 
 app.get("/api/health", async (_req, res) => {
   try {
