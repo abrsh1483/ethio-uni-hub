@@ -848,15 +848,13 @@ const miniDeleteBtnStyle = {
 };
 
 const roleChipStyle = {
-  display: "inline-block",
-  padding: "3px 9px",
-  borderRadius: 999,
+  background: "#17355c",
+  color: "#f8fafc",
+  padding: "3px 8px",
+  borderRadius: 6,
   fontSize: 11,
   fontWeight: 700,
-  background: "rgba(56,189,248,0.16)",
-  color: "#7dd3fc",
-  border: "1px solid rgba(56,189,248,0.35)",
-  whiteSpace: "nowrap",
+  textTransform: "uppercase",
 };
 
 const newsItemStyle = {
@@ -877,28 +875,21 @@ const categoryTagStyle = {
 
 const tableStyle = {
   width: "100%",
-  minWidth: 520,
   borderCollapse: "collapse",
+  fontSize: 13,
 };
 
 const thStyle = {
   textAlign: "left",
-  padding: "10px 10px",
-  fontSize: 12,
-  fontWeight: 700,
-  color: "#94a3b8",
-  borderBottom: "1px solid rgba(148,163,184,0.2)",
-  whiteSpace: "nowrap",
+  padding: "8px 10px",
+  borderBottom: "1px solid #17355c",
+  color: "#facc15",
 };
 
 const tdStyle = {
-  padding: "11px 10px",
-  fontSize: 13,
+  padding: "8px 10px",
+  borderBottom: "1px solid #122947",
   color: "#e2e8f0",
-  borderBottom: "1px solid rgba(148,163,184,0.12)",
-  verticalAlign: "middle",
-  wordBreak: "normal",
-  overflowWrap: "break-word",
 };
 
 function tabBtnStyle(active) {

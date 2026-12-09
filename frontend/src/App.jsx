@@ -262,19 +262,22 @@ function App() {
 
   const refreshAllData = useCallback(async () => {
     try {
-      const [cData, aData, sData] = await Promise.all([
+      const [cRes, aRes, sRes] = await Promise.all([
         apiFetch("/api/courses").catch(() => null),
         apiFetch("/api/staff/authorities").catch(() => null),
-        apiFetch("/api/staff/students").catch(() => null),
+        apiFetch("/api/staff/students").catch(() => null)
       ]);
-      if (cData) {
-        setCourses(Array.isArray(cData.courses) ? cData.courses : Array.isArray(cData) ? cData : []);
+      if (cRes && cRes.ok) {
+        const d = await cRes.json().catch(() => ({}));
+        setCourses(Array.isArray(d.courses) ? d.courses : Array.isArray(d) ? d : []);
       }
-      if (aData) {
-        setAccounts(Array.isArray(aData.accounts) ? aData.accounts : Array.isArray(aData) ? aData : []);
+      if (aRes && aRes.ok) {
+        const d = await aRes.json().catch(() => ({}));
+        setAccounts(Array.isArray(d.accounts) ? d.accounts : Array.isArray(d) ? d : []);
       }
-      if (sData) {
-        setFreshmen(Array.isArray(sData.students) ? sData.students : Array.isArray(sData) ? sData : []);
+      if (sRes && sRes.ok) {
+        const d = await sRes.json().catch(() => ({}));
+        setFreshmen(Array.isArray(d.students) ? d.students : Array.isArray(d) ? d : []);
       }
     } catch {}
   }, []);
@@ -292,30 +295,34 @@ function App() {
 
   async function handleCreateAccount(payload) {
     try {
-      const data = await apiFetch("/api/staff/register-authority", {
+      const res = await apiFetch("/api/staff/authorities", {
         method: "POST",
-        body: JSON.stringify(payload),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
       });
-      alert(data?.message || data?.error || "Saved");
-      await refreshAllData();
-      return true;
-    } catch (err) {
-      alert((err && err.message) || t.netErr || "Failed to create account.");
+      const data = await res.json().catch(() => ({}));
+      alert(data.message || data.error || (res.ok ? "Saved" : "Failed"));
+      if (res.ok) { await refreshAllData(); return true; }
+      return false;
+    } catch {
+      alert(t.netErr);
       return false;
     }
   }
 
   async function handleUpdateAccount(idOrCode, payload) {
     try {
-      const data = await apiFetch(`/api/staff/authorities/${encodeURIComponent(idOrCode)}`, {
+      const res = await apiFetch(`/api/staff/authorities/${encodeURIComponent(idOrCode)}`, {
         method: "PUT",
-        body: JSON.stringify(payload),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
       });
-      alert(data?.message || data?.error || "Updated");
-      await refreshAllData();
-      return true;
-    } catch (err) {
-      alert((err && err.message) || t.netErr || "Failed to update account.");
+      const data = await res.json().catch(() => ({}));
+      alert(data.message || data.error || (res.ok ? "Updated" : "Failed"));
+      if (res.ok) { await refreshAllData(); return true; }
+      return false;
+    } catch {
+      alert(t.netErr);
       return false;
     }
   }
@@ -324,14 +331,13 @@ function App() {
     const target = code || idOrCode;
     if (!window.confirm(`Delete account ${target}?`)) return false;
     try {
-      const data = await apiFetch(`/api/staff/authorities/${encodeURIComponent(idOrCode)}`, {
-        method: "DELETE",
-      });
-      alert(data?.message || data?.error || "Deleted");
-      await refreshAllData();
-      return true;
-    } catch (err) {
-      alert((err && err.message) || t.netErr || "Failed to delete account.");
+      const res = await apiFetch(`/api/staff/authorities/${encodeURIComponent(idOrCode)}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      alert(data.message || data.error || (res.ok ? "Deleted" : "Failed"));
+      if (res.ok) { await refreshAllData(); return true; }
+      return false;
+    } catch {
+      alert(t.netErr);
       return false;
     }
   }
