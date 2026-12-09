@@ -365,3 +365,78 @@ if (typeof window !== 'undefined' && !window.__ROLE_DASHBOARDS_FULL_V55__) {
   window.addEventListener('load', syncRoleDashboards);
   setInterval(syncRoleDashboards, 500);
 }
+// DEAN_HEAD_FORM_V56
+if (typeof window !== 'undefined' && !window.__DEAN_HEAD_FORM_V56__) {
+  window.__DEAN_HEAD_FORM_V56__ = true;
+
+  const mountDeanHeadForm = () => {
+    try {
+      if (document.querySelector('input[type="password"]')) {
+        document.getElementById('inu-dean-head-box')?.remove();
+        return;
+      }
+      const txt = (document.body && document.body.innerText) || '';
+      const isDean = /Dean Dashboard|የዲን ዳሽቦርድ/i.test(txt) && !/Department Head \(/i.test(txt);
+      if (!isDean) {
+        document.getElementById('inu-dean-head-box')?.remove();
+        return;
+      }
+      if (document.getElementById('inu-dean-head-box')) return;
+
+      const mainEl = document.querySelector('main') || document.getElementById('root');
+      if (!mainEl) return;
+
+      const box = document.createElement('div');
+      box.id = 'inu-dean-head-box';
+      box.style.cssText = 'max-width:1140px;margin:16px auto 36px;padding:20px 24px;background:#091124;border:1px solid rgba(148,163,184,0.24);border-radius:12px;color:#f8fafc;font-family:system-ui,sans-serif;';
+      box.innerHTML = [
+        '<h3 style="margin:0 0 14px;font-size:19px;font-weight:700;color:#fff">Register Department Head (Role: head)</h3>',
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr)) auto;gap:10px;align-items:center">',
+        '  <input id="dh-code" placeholder="Head ID / Code (e.g. head_cs1)" style="background:#1e293b;color:#f8fafc;border:1px solid rgba(148,163,184,0.3);border-radius:8px;padding:10px 12px" />',
+        '  <input id="dh-name" placeholder="Head Full Name" style="background:#1e293b;color:#f8fafc;border:1px solid rgba(148,163,184,0.3);border-radius:8px;padding:10px 12px" />',
+        '  <input id="dh-dept" placeholder="Department (e.g. Computer Science)" style="background:#1e293b;color:#f8fafc;border:1px solid rgba(148,163,184,0.3);border-radius:8px;padding:10px 12px" />',
+        '  <input id="dh-college" placeholder="College (optional)" style="background:#1e293b;color:#f8fafc;border:1px solid rgba(148,163,184,0.3);border-radius:8px;padding:10px 12px" />',
+        '  <input id="dh-pass" type="password" placeholder="Password (e.g. head123)" style="background:#1e293b;color:#f8fafc;border:1px solid rgba(148,163,184,0.3);border-radius:8px;padding:10px 12px" />',
+        '  <button id="dh-submit" type="button" style="background:#16a34a;color:#fff;border:none;border-radius:8px;padding:10px 18px;font-weight:700;cursor:pointer">Save Head</button>',
+        '</div>',
+        '<div id="dh-status" style="margin-top:10px;font-size:13px;color:#86efac"></div>'
+      ].join('');
+
+      mainEl.appendChild(box);
+
+      document.getElementById('dh-submit')?.addEventListener('click', async () => {
+        const staff_code = (document.getElementById('dh-code')?.value || '').trim();
+        const full_name = (document.getElementById('dh-name')?.value || '').trim();
+        const department = (document.getElementById('dh-dept')?.value || '').trim();
+        const college = (document.getElementById('dh-college')?.value || '').trim();
+        const password = (document.getElementById('dh-pass')?.value || '').trim();
+        const statusEl = document.getElementById('dh-status');
+        if (!staff_code || !full_name || !department || !password) {
+          if (statusEl) { statusEl.style.color = '#fca5a5'; statusEl.textContent = 'Head ID, Full Name, Department, and Password are required.'; }
+          return;
+        }
+        const token = localStorage.getItem('token') || localStorage.getItem('authToken') || '';
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers['Authorization'] = 'Bearer ' + token;
+        try {
+          const res = await fetch('/api/register-authority', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ staff_code, full_name, department, college, password, role: 'head' })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            if (statusEl) { statusEl.style.color = '#fca5a5'; statusEl.textContent = data.error || ('Failed (' + res.status + ')'); }
+            return;
+          }
+          if (statusEl) { statusEl.style.color = '#86efac'; statusEl.textContent = data.message || ('HEAD "' + full_name + '" registered successfully!'); }
+        } catch (err) {
+          if (statusEl) { statusEl.style.color = '#fca5a5'; statusEl.textContent = err.message || 'Network error'; }
+        }
+      });
+    } catch (_) {}
+  };
+
+  window.addEventListener('load', mountDeanHeadForm);
+  setInterval(mountDeanHeadForm, 500);
+}
