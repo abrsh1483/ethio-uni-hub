@@ -2877,3 +2877,7 @@ const RENDER_PORT = Number(process.env.PORT || 10000);
 app.listen(RENDER_PORT, "0.0.0.0", () => {
   console.log("Server listening on port " + RENDER_PORT);
 });
+const FINAL_PORT = Number(process.env.PORT || 10000);
+app.listen(FINAL_PORT, "0.0.0.0", () => {
+  console.log("ethio-uni-hub backend listening on port " + FINAL_PORT);
+});
