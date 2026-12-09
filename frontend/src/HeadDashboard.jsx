@@ -91,6 +91,32 @@ async function sendStudentToRailwayDb(payload) {
   return { ok: false, duplicate: false, message: "Could not reach Railway MySQL API." };
 }
 
+
+function getRailwayBases() {
+  const envOrigin = String((import.meta && import.meta.env && import.meta.env.VITE_API_URL) || "").replace(/\/+$/, "");
+  return envOrigin ? [envOrigin, ""] : [""];
+}
+
+function getAuthHeaders() {
+  const token =
+    window.localStorage.getItem("token") ||
+    window.localStorage.getItem("authToken") ||
+    window.localStorage.getItem("ethio_uni_hub_token") ||
+    "";
+  return {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: "Bearer " + token } : {}),
+  };
+}
+
+function normalizeStudentId(st) {
+  return String(
+    (st && (st.studentId || st.student_id || st.institution_student_id || st.id)) || ""
+  )
+    .trim()
+    .toUpperCase();
+}
+
 export default function HeadDashboard({ user, onLogout }) {
   useEffect(() => {
     try {
@@ -261,29 +287,21 @@ export default function HeadDashboard({ user, onLogout }) {
           ? readJson(KEYS.TEACHERS, []).filter(belongsToHeadDept)
           : readJson(scopedStorageKey(KEYS.TEACHERS), []);
 
-      const nextS =
-        apiS !== null
-          ? apiS.filter(belongsToHeadDept)
-          : isItHead
-          ? readJson(KEYS.STUDENTS, []).filter(belongsToHeadDept)
-          : readJson(scopedStorageKey(KEYS.STUDENTS), []);
-
-      const nextC =
-        apiC !== null
-          ? apiC.filter(belongsToHeadDept)
-          : isItHead
-          ? readJson(KEYS.COURSES, []).filter(belongsToHeadDept)
-          : readJson(scopedStorageKey(KEYS.COURSES), []);
-
-      const nextB =
-        apiB !== null
-          ? apiB.filter(belongsToHeadDept)
-          : isItHead
-          ? readJson(KEYS.SENT_BATCHES, []).filter(belongsToHeadDept)
-          : readJson(scopedStorageKey(KEYS.SENT_BATCHES), []);
-
-      setTeachers(Array.isArray(nextT) ? nextT : []);
-      setStudents(Array.isArray(nextS) ? nextS : []);
+      const scopedKey = KEYS.STUDENTS + "::" + String(headUsername || "head").toLowerCase();
+      const localS = readJson(scopedKey, []);
+      const dbList = Array.isArray(apiS) ? apiS : [];
+      const mergedMap = new Map();
+      for (const item of (Array.isArray(localS) ? localS : [])) {
+        const sid = normalizeStudentId(item);
+        if (sid) mergedMap.set(sid, { ...item, studentId: sid, student_id: sid });
+      }
+      for (const item of dbList) {
+        const sid = normalizeStudentId(item);
+        if (sid) mergedMap.set(sid, { ...item, studentId: sid, student_id: sid, fullName: item.fullName || item.full_name || item.name || "" });
+      }
+      const nextS = Array.from(mergedMap.values());
+      writeJson(scopedKey, nextS);
+      setStudents(nextS);
       setCourses(Array.isArray(nextC) ? nextC : []);
       setSentBatches(Array.isArray(nextB) ? nextB : []);
     })();
