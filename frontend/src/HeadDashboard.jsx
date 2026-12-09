@@ -53,6 +53,25 @@ async function getApi(url) {
 }
 
 export default function HeadDashboard({ user, onLogout }) {
+  useEffect(() => {
+    try {
+      if (user && typeof user === "object") {
+        window.localStorage.setItem("ethio_uni_hub_active_head_v1", JSON.stringify(user));
+      }
+    } catch {}
+  }, [user]);
+
+  const effectiveUser = useMemo(() => {
+    if (user && typeof user === "object" && (user.username || user.staff_code || user.code || user.id)) {
+      return user;
+    }
+    try {
+      const saved = JSON.parse(window.localStorage.getItem("ethio_uni_hub_active_head_v1") || "null");
+      if (saved && typeof saved === "object") return saved;
+    } catch {}
+    return user || null;
+  }, [user]);
+
   const headUsername = (user && (user.staff_code || user.username || user.code || user.id)) || "head";
   const headDisplayName = (user && (user.full_name || user.fullName || user.name)) || "Department Head";
 
@@ -279,27 +298,89 @@ if (hasDigit.test(fullName)) {
     const studentId = sId.trim().toUpperCase();
     const fullName = sName.trim();
     const batch = (sBatch.trim() || "SEM2-BATCH-2").toUpperCase();
+    const hasDigit = new RegExp("[0-9]");
     if (!studentId || !fullName) {
       setStatusMsg("Enter Student ID and Full Name.");
       return;
     }
-const hasDigit = new RegExp("[0-9]");
     if (hasDigit.test(fullName)) {
       setStatusMsg("Numbers are not allowed in Full Name.");
       return;
     }
-    const rec = { studentId, fullName, year: sYear, sem: sSem, batch };
+    const alreadyExists = students.some((x) => {
+      const existingId = String((x && (x.studentId || x.student_id || x.institution_student_id || x.id)) || "")
+        .trim()
+        .toUpperCase();
+      return existingId === studentId;
+    });
+    if (alreadyExists) {
+      setStatusMsg("Student ID already exists: " + studentId + ". Duplicate IDs are not allowed.");
+      return;
+    }
+
+    const headDept = String((effectiveUser && (effectiveUser.department || effectiveUser.dept)) || "").trim();
+    const rec = {
+      studentId,
+      student_id: studentId,
+      institution_student_id: studentId,
+      fullName,
+      full_name: fullName,
+      year: sYear,
+      sem: sSem,
+      batch,
+      department: headDept || undefined,
+      head_code: headUsername,
+    };
+
+    const headKey = KEYS.STUDENTS + "::" + String(headUsername || "head").toLowerCase();
     setStudents((prev) => {
-      const updated = prev.some((x) => x.studentId === studentId)
-        ? prev.map((x) => (x.studentId === studentId ? rec : x))
-        : [...prev, rec];
-      writeJson(KEYS.STUDENTS, updated);
+      const baseList = Array.isArray(prev) ? prev : [];
+      if (
+        baseList.some(
+          (x) =>
+            String((x && (x.studentId || x.student_id || x.institution_student_id || x.id)) || "")
+              .trim()
+              .toUpperCase() === studentId
+        )
+      ) {
+        return baseList;
+      }
+      const updated = [...baseList, rec];
+      writeJson(headKey, updated);
       return updated;
     });
+
     setSId("");
     setSName("");
-    const ok = await postApi("/api/head/students", rec);
-    setStatusMsg(ok ? "Student saved to database: " + fullName + " (" + studentId + ")" : "Student saved: " + fullName + " (" + studentId + ")");
+
+    const token =
+      window.localStorage.getItem("token") ||
+      window.localStorage.getItem("authToken") ||
+      window.localStorage.getItem("ethio_uni_hub_token") ||
+      "";
+    let savedToDb = false;
+    for (const url of ["/api/head/students", "/api/students"]) {
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: "Bearer " + token } : {}),
+          },
+          body: JSON.stringify(rec),
+        });
+        if (res.ok) {
+          savedToDb = true;
+          break;
+        }
+      } catch {}
+    }
+
+    setStatusMsg(
+      savedToDb
+        ? "Student saved to database: " + fullName + " (" + studentId + ")"
+        : "Student saved locally: " + fullName + " (" + studentId + ")"
+    );
   }
 
   async function handleBulkStudents(e) {
@@ -427,12 +508,14 @@ const hasDigit = new RegExp("[0-9]");
   return (
     <div style={{ maxWidth: "1200px", margin: "20px auto", padding: "16px", color: "#f8fafc" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", padding: "16px 20px", borderRadius: "12px", background: "#0f172a", border: "1px solid #1e293b", marginBottom: "14px" }}>
-        <div>
-          <h2 style={{ margin: 0 }}>{headDisplayName} ({headUsername})</h2>
-          <div style={{ fontSize: "0.88rem", color: "#cbd5e1", marginTop: "4px" }}>
-            Teachers: {teachers.length} • Students: {students.length} • Courses: {courses.length} • Sent Batches: {sentBatches.length}
-          </div>
+        <div className="mb-4 rounded-xl border border-slate-700/60 bg-slate-900/80 p-5">
+        <h2 className="text-2xl font-extrabold text-white">
+          እንኳን ደህና መጡ {headDisplayName}
+        </h2>
+        <div className="mt-1 text-sm text-slate-300">
+          Teachers: {teachers.length} • Students: {students.length} • Courses: {courses.length} • Sent Batches: {sentBatches.length}
         </div>
+      </div>
         <div style={{ display: "flex", gap: "8px" }}>
           
           {typeof onLogout === "function" && (

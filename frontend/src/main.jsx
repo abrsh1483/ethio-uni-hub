@@ -147,7 +147,7 @@ if (typeof window !== 'undefined' && !window.__ROLE_DASHBOARDS_FULL_V55__) {
     wrap.className = 'inu-dash-wrap';
     wrap.innerHTML = [
       '<div class="inu-dash-banner">',
-      '  <h2>Department Head (' + (activeActor.code || 'Head') + (activeActor.dept ? ' • ' + activeActor.dept : '') + ')</h2>',
+      '  <h2>እንኳን ደህና መጡ ' + (activeActor.name || activeActor.code || 'Department Head') + (activeActor.dept ? ' • ' + activeActor.dept : '') + '</h2>',
       '  <div class="inu-dash-sub" id="head-summary-line">Teachers: ' + st.teachers.length + ' • Students: ' + st.students.length + ' • Courses: ' + st.courses.length + ' • Sent Batches: ' + st.batches.length + '</div>',
       '</div>',
       '<div class="inu-dash-tabs">',
