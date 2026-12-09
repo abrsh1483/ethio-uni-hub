@@ -11,6 +11,22 @@ function safeReadJson(key, fallback) {
   }
 }
 
+
+// DEAN_HEAD_HELPERS_START
+function getAuthTokenForDean() {
+  try {
+    return (
+      window.localStorage.getItem("token") ||
+      window.localStorage.getItem("authToken") ||
+      window.sessionStorage.getItem("token") ||
+      ""
+    );
+  } catch {
+    return "";
+  }
+}
+// DEAN_HEAD_HELPERS_END
+
 export default function DeanDashboard({ user, onLogout }) {
   const deanName =
     (user && (user.full_name || user.fullName || user.name || user.username)) ||
@@ -25,6 +41,13 @@ export default function DeanDashboard({ user, onLogout }) {
   const [grades, setGrades] = useState([]);
   const [exams, setExams] = useState([]);
   const [statusMsg, setStatusMsg] = useState("");
+  const [headStaffCode, setHeadStaffCode] = useState("");
+  const [headFullName, setHeadFullName] = useState("");
+  const [headDept, setHeadDept] = useState("");
+  const [headCollege, setHeadCollege] = useState((user && user.college) || "");
+  const [headPassword, setHeadPassword] = useState("");
+  const [headSubmitting, setHeadSubmitting] = useState(false);
+  const [createdHeads, setCreatedHeads] = useState([]);
 
   function syncDeanData() {
     const sentStudents = safeReadJson("ethio_uni_hub_sent_students_v1", []);
@@ -53,6 +76,57 @@ export default function DeanDashboard({ user, onLogout }) {
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
+
+  
+  async function handleRegisterHead(e) {
+    e.preventDefault();
+    if (!headStaffCode.trim() || !headFullName.trim() || !headDept.trim() || !headPassword.trim()) {
+      setStatusMsg("Head ID / Code, Full Name, Department, and Password are required.");
+      return;
+    }
+    setHeadSubmitting(true);
+    setStatusMsg("");
+    try {
+      const token = getAuthTokenForDean();
+      const headers = { "Content-Type": "application/json" };
+      if (token) headers["Authorization"] = "Bearer " + token;
+
+      const res = await fetch("/api/register-authority", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          staff_code: headStaffCode.trim(),
+          full_name: headFullName.trim(),
+          department: headDept.trim(),
+          college: (headCollege || (user && user.college) || "").trim(),
+          password: headPassword.trim(),
+          role: "head",
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setStatusMsg(data.error || "Failed to register Department Head (" + res.status + ").");
+        setHeadSubmitting(false);
+        return;
+      }
+      const newHead = {
+        staff_code: headStaffCode.trim(),
+        full_name: headFullName.trim(),
+        department: headDept.trim(),
+        college: (headCollege || (user && user.college) || "").trim(),
+      };
+      setCreatedHeads((prev) => [newHead, ...prev]);
+      setHeadStaffCode("");
+      setHeadFullName("");
+      setHeadDept("");
+      setHeadPassword("");
+      setStatusMsg(data.message || ('HEAD "' + newHead.full_name + '" registered successfully!'));
+    } catch (err) {
+      setStatusMsg((err && err.message) || "Network error while registering Department Head.");
+    } finally {
+      setHeadSubmitting(false);
+    }
+  }
 
   function handleAddDepartment(e) {
     e.preventDefault();
@@ -146,6 +220,69 @@ export default function DeanDashboard({ user, onLogout }) {
             : <div>Students: {students.length} • Grades: {grades.length} • Exams: {exams.length}</div>}
         </div>
       )}
-    </div>
+    
+      {/* DEAN_HEAD_FORM_START */}
+      <div style={{ marginTop: "18px", padding: "18px 20px", borderRadius: "12px", background: "#091124", border: "1px solid rgba(148,163,184,0.28)" }}>
+        <h3 style={{ margin: "0 0 12px", fontSize: "1.08rem", fontWeight: "700", color: "#ffffff" }}>
+          Register Department Head (Role: head)
+        </h3>
+        <form onSubmit={handleRegisterHead} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "10px", alignItems: "center" }}>
+          <input
+            type="text"
+            placeholder="Head ID / Code (e.g. head_cs1)"
+            value={headStaffCode}
+            onChange={(e) => setHeadStaffCode(e.target.value)}
+            style={{ background: "#1e293b", color: "#f8fafc", border: "1px solid rgba(148,163,184,0.35)", borderRadius: "8px", padding: "10px 12px" }}
+          />
+          <input
+            type="text"
+            placeholder="Head Full Name"
+            value={headFullName}
+            onChange={(e) => setHeadFullName(e.target.value)}
+            style={{ background: "#1e293b", color: "#f8fafc", border: "1px solid rgba(148,163,184,0.35)", borderRadius: "8px", padding: "10px 12px" }}
+          />
+          <input
+            type="text"
+            placeholder="Department (e.g. Computer Science)"
+            value={headDept}
+            onChange={(e) => setHeadDept(e.target.value)}
+            style={{ background: "#1e293b", color: "#f8fafc", border: "1px solid rgba(148,163,184,0.35)", borderRadius: "8px", padding: "10px 12px" }}
+          />
+          <input
+            type="text"
+            placeholder="College (optional)"
+            value={headCollege}
+            onChange={(e) => setHeadCollege(e.target.value)}
+            style={{ background: "#1e293b", color: "#f8fafc", border: "1px solid rgba(148,163,184,0.35)", borderRadius: "8px", padding: "10px 12px" }}
+          />
+          <input
+            type="password"
+            placeholder="Password (e.g. head123)"
+            value={headPassword}
+            onChange={(e) => setHeadPassword(e.target.value)}
+            style={{ background: "#1e293b", color: "#f8fafc", border: "1px solid rgba(148,163,184,0.35)", borderRadius: "8px", padding: "10px 12px" }}
+          />
+          <button
+            type="submit"
+            disabled={headSubmitting}
+            style={{ background: "#16a34a", color: "#ffffff", border: "none", borderRadius: "8px", padding: "10px 18px", fontWeight: "700", cursor: "pointer" }}
+          >
+            {headSubmitting ? "Saving..." : "Save Head"}
+          </button>
+        </form>
+        {createdHeads.length > 0 && (
+          <div style={{ marginTop: "14px", fontSize: "0.9rem", color: "#cbd5e1" }}>
+            <div style={{ fontWeight: "700", marginBottom: "6px", color: "#86efac" }}>Registered Department Heads ({createdHeads.length}):</div>
+            {createdHeads.map((h, idx) => (
+              <div key={idx} style={{ padding: "4px 0" }}>
+                • <strong>{h.full_name}</strong> ({h.staff_code}) — {h.department}{h.college ? " (" + h.college + ")" : ""}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      {/* DEAN_HEAD_FORM_END */}
+
+</div>
   );
 }
