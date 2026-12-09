@@ -53,7 +53,7 @@ async function getApi(url) {
 }
 
 export default function HeadDashboard({ user, onLogout }) {
-  const headUsername = (user && (user.username || user.code || user.id)) || "head123";
+  const headUsername = (user && (user.staff_code || user.username || user.code || user.id)) || "head";
   const headDisplayName = (user && (user.full_name || user.fullName || user.name)) || "Department Head";
 
   const [activeTab, setActiveTab] = useState("assign");
@@ -86,25 +86,120 @@ export default function HeadDashboard({ user, onLogout }) {
 
   useEffect(() => {
     let active = true;
+    const headDept = String((user && (user.department || user.dept || user.college)) || "")
+      .trim()
+      .toLowerCase();
+    const currentHeadKey = String(
+      (user && (user.staff_code || user.username || user.code || user.id)) || headUsername
+    )
+      .trim()
+      .toLowerCase();
+    const isItHead =
+      currentHeadKey === "head123" ||
+      headDept === "information technology" ||
+      headDept === "it";
+
+    // Clear previous head's data immediately when switching accounts
+    setTeachers([]);
+    setStudents([]);
+    setCourses([]);
+    setSentBatches([]);
+    setSelectedStudentIds([]);
+    setBatchFilter("ALL");
+    setYearFilter("ALL");
+    setSemFilter("ALL");
+
     (async () => {
+      const token =
+        window.localStorage.getItem("token") ||
+        window.localStorage.getItem("authToken") ||
+        window.localStorage.getItem("ethio_uni_hub_token") ||
+        "";
+      const headers = token ? { Authorization: "Bearer " + token } : {};
+
+      const fetchScoped = async (url) => {
+        try {
+          const res = await fetch(url, { headers });
+          if (!res.ok) return null;
+          const data = await res.json();
+          if (Array.isArray(data)) return data;
+          if (data && Array.isArray(data.items)) return data.items;
+          return null;
+        } catch {
+          return null;
+        }
+      };
+
       const [apiT, apiS, apiC, apiB] = await Promise.all([
-        getApi("/api/head/teachers"),
-        getApi("/api/head/students"),
-        getApi("/api/head/courses"),
-        getApi("/api/head/sent-batches"),
+        fetchScoped("/api/head/teachers"),
+        fetchScoped("/api/head/students"),
+        fetchScoped("/api/head/courses"),
+        fetchScoped("/api/head/sent-batches"),
       ]);
       if (!active) return;
-      const nextT = apiT !== null ? apiT : readJson(KEYS.TEACHERS, []);
-      const nextS = apiS !== null ? apiS : readJson(KEYS.STUDENTS, []);
-      const nextC = apiC !== null ? apiC : readJson(KEYS.COURSES, []);
-      const nextB = apiB !== null ? apiB : readJson(KEYS.SENT_BATCHES, []);
+
+      const belongsToHeadDept = (item) => {
+        if (!item) return false;
+        const itemDept = String(
+          item.department || item.dept || item.head_department || ""
+        )
+          .trim()
+          .toLowerCase();
+        const itemOwner = String(
+          item.head_code || item.headCode || item.created_by || item.owner || ""
+        )
+          .trim()
+          .toLowerCase();
+
+        if (itemOwner) {
+          return itemOwner === currentHeadKey || (headDept && itemDept === headDept);
+        }
+        if (headDept) {
+          return itemDept === headDept;
+        }
+        return isItHead;
+      };
+
+      const scopedStorageKey = (baseKey) => baseKey + "::" + currentHeadKey;
+
+      const nextT =
+        apiT !== null
+          ? apiT.filter(belongsToHeadDept)
+          : isItHead
+          ? readJson(KEYS.TEACHERS, []).filter(belongsToHeadDept)
+          : readJson(scopedStorageKey(KEYS.TEACHERS), []);
+
+      const nextS =
+        apiS !== null
+          ? apiS.filter(belongsToHeadDept)
+          : isItHead
+          ? readJson(KEYS.STUDENTS, []).filter(belongsToHeadDept)
+          : readJson(scopedStorageKey(KEYS.STUDENTS), []);
+
+      const nextC =
+        apiC !== null
+          ? apiC.filter(belongsToHeadDept)
+          : isItHead
+          ? readJson(KEYS.COURSES, []).filter(belongsToHeadDept)
+          : readJson(scopedStorageKey(KEYS.COURSES), []);
+
+      const nextB =
+        apiB !== null
+          ? apiB.filter(belongsToHeadDept)
+          : isItHead
+          ? readJson(KEYS.SENT_BATCHES, []).filter(belongsToHeadDept)
+          : readJson(scopedStorageKey(KEYS.SENT_BATCHES), []);
+
       setTeachers(Array.isArray(nextT) ? nextT : []);
       setStudents(Array.isArray(nextS) ? nextS : []);
       setCourses(Array.isArray(nextC) ? nextC : []);
       setSentBatches(Array.isArray(nextB) ? nextB : []);
     })();
-    return () => { active = false; };
-  }, []);
+
+    return () => {
+      active = false;
+    };
+  }, [user, headUsername]);
 
   useEffect(() => {
     if (!selectedTeacherCode && teachers.length > 0) {

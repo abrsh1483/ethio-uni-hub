@@ -12,7 +12,33 @@ createRoot(document.getElementById('root')).render(
 if (typeof window !== 'undefined' && !window.__ROLE_DASHBOARDS_FULL_V55__) {
   window.__ROLE_DASHBOARDS_FULL_V55__ = true;
 
-  const SHARED_KEY = 'inu_role_shared_state_v55';
+  const getActiveActor = () => {
+    try {
+      const candidates = [
+        localStorage.getItem("ethio_uni_hub_current_user"),
+        localStorage.getItem("currentUser"),
+        localStorage.getItem("user"),
+        localStorage.getItem("authUser"),
+        sessionStorage.getItem("currentUser"),
+        sessionStorage.getItem("user")
+      ];
+      for (const raw of candidates) {
+        if (!raw) continue;
+        const obj = JSON.parse(raw);
+        if (obj && typeof obj === "object") {
+          const code = String(obj.staff_code || obj.username || obj.code || obj.id || "").trim();
+          const role = String(obj.role || "").trim().toLowerCase();
+          const dept = String(obj.department || obj.dept || "").trim();
+          if (code) return { code, role, dept };
+        }
+      }
+    } catch (_) {}
+    return { code: "", role: "", dept: "" };
+  };
+  const activeActor = getActiveActor();
+  const actorKey = (activeActor.code || "guest").toLowerCase();
+  const isLegacyHead = actorKey === "head123" || activeActor.dept.toLowerCase() === "information technology";
+  const SHARED_KEY = "inu_role_shared_state_v55::" + actorKey;
   const defaultState = {
     students: [
       { id: 'INU1600702', name: 'ABRHAM MINALE BELETE', year: 'Year 3', sem: 'Sem 2', batch: '3RD-YR-SEM-2', grade: 'A' }
@@ -33,7 +59,7 @@ if (typeof window !== 'undefined' && !window.__ROLE_DASHBOARDS_FULL_V55__) {
   const loadState = () => {
     try {
       const raw = localStorage.getItem(SHARED_KEY);
-      if (!raw) return JSON.parse(JSON.stringify(defaultState));
+      if (!raw) return isLegacyHead ? JSON.parse(JSON.stringify(defaultState)) : { students: [], teachers: [], courses: [], batches: [] };
       const parsed = JSON.parse(raw);
       return {
         students: Array.isArray(parsed.students) ? parsed.students : defaultState.students,
@@ -121,7 +147,7 @@ if (typeof window !== 'undefined' && !window.__ROLE_DASHBOARDS_FULL_V55__) {
     wrap.className = 'inu-dash-wrap';
     wrap.innerHTML = [
       '<div class="inu-dash-banner">',
-      '  <h2>Department Head (head123)</h2>',
+      '  <h2>Department Head (' + (activeActor.code || 'Head') + (activeActor.dept ? ' • ' + activeActor.dept : '') + ')</h2>',
       '  <div class="inu-dash-sub" id="head-summary-line">Teachers: ' + st.teachers.length + ' • Students: ' + st.students.length + ' • Courses: ' + st.courses.length + ' • Sent Batches: ' + st.batches.length + '</div>',
       '</div>',
       '<div class="inu-dash-tabs">',
@@ -150,7 +176,7 @@ if (typeof window !== 'undefined' && !window.__ROLE_DASHBOARDS_FULL_V55__) {
       '  <div class="inu-grid-row">',
       '    <input id="h-tc-code" class="inu-in" placeholder="Teacher Code (e.g. teach101)" />',
       '    <input id="h-tc-name" class="inu-in" placeholder="Teacher Full Name" />',
-      '    <input id="h-tc-dept" class="inu-in" value="Information Technology" />',
+      '    <input id="h-tc-dept" class="inu-in" value="' + (activeActor.dept || (isLegacyHead ? 'Information Technology' : '')) + '" />',
       '    <button id="h-save-tc" class="inu-btn-green" type="button">Register Teacher</button>',
       '  </div>',
       '  <div id="h-msg-tc" class="inu-msg"></div>',
