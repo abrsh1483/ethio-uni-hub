@@ -1,3 +1,4 @@
+// STUDENT_SAFE_RENDER_GUARD
 import React, { useEffect, useRef, useState } from "react";
 import { DISTRIBUTED_SYSTEMS_EXAM_BANK, gradeExamSubmission } from "./distributedSystemsExamBank";
 
@@ -225,7 +226,7 @@ export default function StudentOnlineExamRunner({ student = null }) {
             </span>
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "4px", marginBottom: "10px" }}>
-            {exam.questions.map((item, i) => (
+            {(Array.isArray(exam.questions) ? exam.questions : []).map((item, i) => (
               <button
                 key={item.id || i}
                 type="button"
