@@ -8,28 +8,47 @@ createRoot(document.getElementById('root')).render(
     <App />
   </StrictMode>,
 )
-// HEAD_FULL_TABS_V53
-if (typeof window !== 'undefined' && !window.__HEAD_FULL_TABS_V53__) {
-  window.__HEAD_FULL_TABS_V53__ = true;
+// HEAD_LOGIN_SAFE_V54
+if (typeof window !== 'undefined' && !window.__HEAD_LOGIN_SAFE_V54__) {
+  window.__HEAD_LOGIN_SAFE_V54__ = true;
 
-  const isHeadPage = () => {
+  const isLoginScreen = () => {
     const txt = (document.body && document.body.innerText) || '';
-    return (
-      /DEPARTMENT HEAD/i.test(txt) ||
-      /የዲፓርትመንት ኃላፊ/i.test(txt) ||
-      /1-to-1 Courses/i.test(txt) ||
-      /Bulk Import/i.test(txt) ||
-      Boolean(document.getElementById('inu-head-exact-shell'))
-    );
+    const hasPasswordInput = Boolean(document.querySelector('input[type="password"]'));
+    const hasLoginWord = /\b(login|sign in|መግቢያ)\b/i.test(txt);
+    return hasPasswordInput || hasLoginWord;
+  };
+
+  const isAuthenticatedHeadDashboard = () => {
+    if (isLoginScreen()) return false;
+    const txt = (document.body && document.body.innerText) || '';
+    const hasLogout = /\b(logout|sign out|ውጣ)\b/i.test(txt);
+    const hasHeadRoleBanner = /DEPARTMENT HEAD|የዲፓርትመንት ኃላፊ|1-to-1 Courses/i.test(txt);
+    return hasLogout && hasHeadRoleBanner;
+  };
+
+  const removeInjectedHeadShellIfNotHead = () => {
+    if (!isAuthenticatedHeadDashboard()) {
+      document.getElementById('inu-head-full-shell')?.remove();
+      document.getElementById('inu-head-exact-shell')?.remove();
+      document.getElementById('inu-head-main-toggle-btn')?.remove();
+      const mainEl = document.querySelector('main') || document.getElementById('root');
+      if (mainEl) {
+        Array.from(mainEl.children).forEach((child) => {
+          if (child.style && child.style.display === 'none') {
+            child.style.display = '';
+          }
+        });
+      }
+      return false;
+    }
+    return true;
   };
 
   const buildHeadFullUi = () => {
     try {
-      if (!isHeadPage()) return;
+      if (!removeInjectedHeadShellIfNotHead()) return;
       if (document.getElementById('inu-head-full-shell')) return;
-
-      document.getElementById('inu-head-exact-shell')?.remove();
-      document.getElementById('inu-head-main-toggle-btn')?.remove();
 
       if (!document.getElementById('inu-head-full-style')) {
         const style = document.createElement('style');
@@ -245,5 +264,5 @@ if (typeof window !== 'undefined' && !window.__HEAD_FULL_TABS_V53__) {
   };
 
   window.addEventListener('load', buildHeadFullUi);
-  setInterval(buildHeadFullUi, 600);
+  setInterval(buildHeadFullUi, 400);
 }
