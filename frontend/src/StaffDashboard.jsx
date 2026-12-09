@@ -570,18 +570,7 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
 
       {(selectedSection === "overview" || selectedSection === "grades") && (
         <div style={{ background: "#0f172a", border: "1px solid #1e293b", borderRadius: 12, padding: 16, marginBottom: 14 }}>
-          <h3 style={{ margin: "0 0 10px", fontSize: 16, color: "#f8fafc" }}>
-            {isAm ? "ከ Department Head የተላኩ ኮርሶች እና የተማሪ ዝርዝር (ሙሉ ስም እና Student ID)" : "Courses & Students Sent by Department Head (Full Name & Student ID)"}
-          </h3>
-
-          <div style={{ marginBottom: 10, fontSize: 13, color: "#cbd5e1" }}>
-            <strong>{isAm ? "ኮርሶች:" : "Courses:"}</strong>{" "}
-            {filteredCourses.length
-              ? filteredCourses.map((c) => `${c.title} (${c.batch})`).join(" • ")
-              : isAm
-              ? "እስካሁን የተላከ ኮርስ የለም።"
-              : "No assigned courses sent yet."}
-          </div>
+          
 
           <div style={{ overflowX: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
