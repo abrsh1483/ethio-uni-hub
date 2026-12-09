@@ -91,96 +91,212 @@ function isExamTimeReached(exam) {
 }
 
 
-function BatchStudentSelectorPanel({ students = [], onSendSelected }) {
-  const batches = useMemo(() => {
-    const set = new Set();
-    for (const s of (Array.isArray(students) ? students : [])) {
-      const b = String((s && (s.batch || s.batchName || s.batch_name || s.semBatch || "")) || "").trim();
-      if (b) set.add(b);
+
+function BatchButtonSelector({ students = [], courses = [], onSendBatchStudents }) {
+  const normalizedStudents = useMemo(() => {
+    const rawList = Array.isArray(students) && students.length > 0 ? students : [];
+    const seen = new Set();
+    const out = [];
+
+    for (let i = 0; i < rawList.length; i++) {
+      const s = rawList[i];
+      if (!s) continue;
+      if (typeof s === "string" || typeof s === "number") continue;
+
+      const sid = String(
+        s.studentId || s.student_id || s.institution_student_id || s.sid || s.rollNo || s.code || ""
+      ).trim();
+      const name = String(
+        s.fullName || s.full_name || s.studentName || s.student_name || s.name || ""
+      ).trim();
+      const batch = String(
+        s.batch || s.batchName || s.batch_name || s.semBatch || s.section || "General Batch"
+      ).trim();
+      const course = String(
+        s.course || s.courseName || s.course_name || s.courseCode || s.subject || ""
+      ).trim();
+
+      if (!sid && !name) continue;
+      const key = (sid || name).toLowerCase() + "::" + batch.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+
+      out.push({
+        id: sid || ("STU-" + (i + 1)),
+        studentId: sid || ("STU-" + (i + 1)),
+        fullName: name || sid || ("Student " + (i + 1)),
+        batch,
+        course,
+      });
     }
-    return Array.from(set);
+
+    // Fallback to localStorage student collections only if props have no real named/ID students
+    if (out.length === 0 && typeof window !== "undefined") {
+      try {
+        for (let idx = 0; idx < window.localStorage.length; idx++) {
+          const k = window.localStorage.key(idx);
+          if (!k || !/student/i.test(k)) continue;
+          const parsed = JSON.parse(window.localStorage.getItem(k) || "null");
+          const arr = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.students) ? parsed.students : []);
+          for (let j = 0; j < arr.length; j++) {
+            const item = arr[j];
+            if (!item || typeof item !== "object") continue;
+            const sid = String(item.studentId || item.student_id || item.institution_student_id || item.id || "").trim();
+            const name = String(item.fullName || item.full_name || item.name || "").trim();
+            const batch = String(item.batch || item.batchName || item.batch_name || item.semBatch || "General Batch").trim();
+            if (!sid && !name) continue;
+            const uKey = (sid || name).toLowerCase() + "::" + batch.toLowerCase();
+            if (seen.has(uKey)) continue;
+            seen.add(uKey);
+            out.push({
+              id: sid || ("STU-" + (j + 1)),
+              studentId: sid || ("STU-" + (j + 1)),
+              fullName: name || sid,
+              batch,
+              course: String(item.course || item.courseName || "").trim(),
+            });
+          }
+        }
+      } catch (_) {}
+    }
+
+    return out;
   }, [students]);
 
-  const [selectedBatch, setSelectedBatch] = useState("");
-  const [selectedIds, setSelectedIds] = useState([]);
-
-  const visibleStudents = useMemo(() => {
-    const list = Array.isArray(students) ? students : [];
-    if (!selectedBatch) return list;
-    return list.filter((s) => {
-      const b = String((s && (s.batch || s.batchName || s.batch_name || s.semBatch || "")) || "").trim();
-      return b.toLowerCase() === selectedBatch.toLowerCase();
-    });
-  }, [students, selectedBatch]);
-
-  const getKey = (st, idx) =>
-    String((st && (st.studentId || st.student_id || st.institution_student_id || st.id)) || ("STU-" + (idx + 1))).trim();
-
-  const toggleOne = (key) => {
-    setSelectedIds((prev) => (prev.includes(key) ? prev.filter((x) => x !== key) : [...prev, key]));
-  };
-
-  const toggleAllVisible = () => {
-    const allKeys = visibleStudents.map((s, i) => getKey(s, i));
-    const allSelected = allKeys.length > 0 && allKeys.every((k) => selectedIds.includes(k));
-    setSelectedIds(allSelected ? [] : allKeys);
-  };
-
-  const handleSend = () => {
-    const chosen = visibleStudents.filter((s, i) => selectedIds.includes(getKey(s, i)));
-    if (typeof onSendSelected === "function") {
-      onSendSelected(chosen.length > 0 ? chosen : visibleStudents, selectedBatch || "All Batches");
+  const batchList = useMemo(() => {
+    const map = new Map();
+    for (const st of normalizedStudents) {
+      const b = st.batch || "General Batch";
+      map.set(b, (map.get(b) || 0) + 1);
     }
+    return Array.from(map.entries()).map(([batch, count]) => ({ batch, count }));
+  }, [normalizedStudents]);
+
+  const [activeBatch, setActiveBatch] = useState("");
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [sentNotice, setSentNotice] = useState("");
+
+  const filteredStudents = useMemo(() => {
+    if (!activeBatch) return normalizedStudents;
+    return normalizedStudents.filter((s) => s.batch.toLowerCase() === activeBatch.toLowerCase());
+  }, [normalizedStudents, activeBatch]);
+
+  const toggleStudent = (id) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const selectAllFiltered = () => {
+    const ids = filteredStudents.map((s) => s.id);
+    const allChosen = ids.length > 0 && ids.every((id) => selectedIds.includes(id));
+    setSelectedIds(allChosen ? [] : ids);
+  };
+
+  const handleSendToBatch = () => {
+    const chosen = filteredStudents.filter((s) => selectedIds.includes(s.id));
+    const finalList = chosen.length > 0 ? chosen : filteredStudents;
+    const targetLabel = activeBatch || "All Batches";
+    if (typeof onSendBatchStudents === "function") {
+      onSendBatchStudents(finalList, targetLabel);
+    }
+    setSentNotice("ለ " + targetLabel + " (" + finalList.length + " ተማሪ) ተልኳል።");
   };
 
   return (
-    <div style={{ border: "1px solid rgba(148,163,184,0.35)", borderRadius: 10, padding: 14, marginTop: 14, background: "rgba(15,23,42,0.55)" }}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-        <strong>ለተመረጠ Batch ተማሪ መርጦ መላክ (Batch Student Selection)</strong>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <select
-            value={selectedBatch}
-            onChange={(e) => {
-              setSelectedBatch(e.target.value);
+    <div style={{ marginTop: 18, padding: 14, borderRadius: 10, border: "1px solid rgba(148,163,184,0.35)", background: "rgba(15,23,42,0.65)" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
+        <strong>Batch በ Button ምረጥ እና የተማሪ ስም + ID ላክ</strong>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveBatch("");
               setSelectedIds([]);
+              setSentNotice("");
             }}
-            style={{ padding: "6px 10px", borderRadius: 6 }}
+            style={{
+              padding: "7px 12px",
+              borderRadius: 7,
+              cursor: "pointer",
+              fontWeight: activeBatch === "" ? 700 : 500,
+              border: activeBatch === "" ? "2px solid #38bdf8" : "1px solid #64748b",
+            }}
           >
-            <option value="">-- ሁሉም Batch --</option>
-            {batches.map((b) => (
-              <option key={b} value={b}>{b}</option>
-            ))}
-          </select>
-          <button type="button" onClick={toggleAllVisible} style={{ padding: "6px 10px", borderRadius: 6, cursor: "pointer" }}>
-            {visibleStudents.length > 0 && visibleStudents.every((s, i) => selectedIds.includes(getKey(s, i)))
-              ? "ሁሉንም አንሳ"
-              : "ሁሉንም ምረጥ (" + visibleStudents.length + ")"}
+            ሁሉም Batch ({normalizedStudents.length})
           </button>
-          <button type="button" onClick={handleSend} style={{ padding: "6px 12px", borderRadius: 6, cursor: "pointer", fontWeight: 600 }}>
-            የተመረጡትን ላክ ({selectedIds.length || visibleStudents.length})
-          </button>
+
+          {batchList.map((bItem) => {
+            const isSelected = activeBatch === bItem.batch;
+            return (
+              <button
+                key={bItem.batch}
+                type="button"
+                onClick={() => {
+                  setActiveBatch(bItem.batch);
+                  setSelectedIds([]);
+                  setSentNotice("");
+                }}
+                style={{
+                  padding: "7px 12px",
+                  borderRadius: 7,
+                  cursor: "pointer",
+                  fontWeight: isSelected ? 700 : 500,
+                  border: isSelected ? "2px solid #22c55e" : "1px solid #64748b",
+                }}
+              >
+                {bItem.batch} ({bItem.count})
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {visibleStudents.length === 0 ? (
-        <div style={{ fontSize: 13, opacity: 0.8 }}>በዚህ Batch የተመዘገበ ተማሪ የለም።</div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
+        <button type="button" onClick={selectAllFiltered} style={{ padding: "6px 12px", borderRadius: 6, cursor: "pointer" }}>
+          {filteredStudents.length > 0 && filteredStudents.every((s) => selectedIds.includes(s.id))
+            ? "ምርጫ አንሳ"
+            : "ተማሪዎችን ምረጥ (" + filteredStudents.length + ")"}
+        </button>
+        <button type="button" onClick={handleSendToBatch} style={{ padding: "6px 14px", borderRadius: 6, cursor: "pointer", fontWeight: 700 }}>
+          የተመረጡትን ወደ Batch ላክ ({selectedIds.length || filteredStudents.length})
+        </button>
+      </div>
+
+      {sentNotice && (
+        <div style={{ marginBottom: 10, padding: "8px 12px", borderRadius: 6, background: "rgba(34,197,94,0.18)", fontSize: 13 }}>
+          {sentNotice}
+        </div>
+      )}
+
+      {filteredStudents.length === 0 ? (
+        <div style={{ fontSize: 13, opacity: 0.85 }}>
+          በዚህ Batch የተመዘገቡ የተማሪ ስም እና ID records ገና አልተጫኑም።
+        </div>
       ) : (
-        <div style={{ maxHeight: 220, overflowY: "auto" }}>
-          {visibleStudents.map((st, idx) => {
-            const k = getKey(st, idx);
-            const fullName = String((st && (st.fullName || st.full_name || st.name)) || "").trim() || ("Student " + (idx + 1));
-            const batchLabel = String((st && (st.batch || st.batchName || st.batch_name || "")) || "-").trim();
-            return (
-              <label key={k + "-" + idx} style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 2px", cursor: "pointer" }}>
-                <input
-                  type="checkbox"
-                  checked={selectedIds.includes(k)}
-                  onChange={() => toggleOne(k)}
-                />
-                <span><strong>{k}</strong> — {fullName} <em style={{ opacity: 0.75 }}>({batchLabel})</em></span>
-              </label>
-            );
-          })}
+        <div style={{ maxHeight: 260, overflowY: "auto", display: "grid", gap: 6 }}>
+          {filteredStudents.map((st) => (
+            <label
+              key={st.id + "-" + st.batch}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "6px 8px",
+                borderRadius: 6,
+                border: "1px solid rgba(148,163,184,0.2)",
+                cursor: "pointer",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={selectedIds.includes(st.id)}
+                onChange={() => toggleStudent(st.id)}
+              />
+              <span>
+                <strong>ID: {st.studentId}</strong> — <strong>{st.fullName}</strong>{" "}
+                <span style={{ opacity: 0.8 }}>[{st.batch}{st.course ? " • " + st.course : ""}]</span>
+              </span>
+            </label>
+          ))}
         </div>
       )}
     </div>
@@ -1143,12 +1259,13 @@ export default function TeacherDashboard({
           {safeExams.length}
         </div>
       </div>
-    
-      <BatchStudentSelectorPanel
+
+      <BatchButtonSelector
         students={Array.isArray(students) ? students : []}
-        onSendSelected={(chosenList, batchName) => {
+        courses={Array.isArray(courses) ? courses : []}
+        onSendBatchStudents={(chosen, batchName) => {
           if (typeof setStatusMsg === "function") {
-            setStatusMsg("Sent " + chosenList.length + " student(s) for batch: " + batchName);
+            setStatusMsg("Sent " + chosen.length + " student(s) to " + batchName);
           }
         }}
       />
