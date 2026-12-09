@@ -365,23 +365,24 @@ if (typeof window !== 'undefined' && !window.__ROLE_DASHBOARDS_FULL_V55__) {
   window.addEventListener('load', syncRoleDashboards);
   setInterval(syncRoleDashboards, 500);
 }
-// DEAN_HEAD_FORM_V56
-if (typeof window !== 'undefined' && !window.__DEAN_HEAD_FORM_V56__) {
-  window.__DEAN_HEAD_FORM_V56__ = true;
+// DEAN_HEAD_FORM_V57
+if (typeof window !== 'undefined' && !window.__DEAN_HEAD_FORM_V57__) {
+  window.__DEAN_HEAD_FORM_V57__ = true;
 
-  const mountDeanHeadForm = () => {
+  const ensureDeanHeadBox = () => {
     try {
+      const existing = document.getElementById('inu-dean-head-box');
       if (document.querySelector('input[type="password"]')) {
-        document.getElementById('inu-dean-head-box')?.remove();
+        if (existing) existing.remove();
         return;
       }
       const txt = (document.body && document.body.innerText) || '';
       const isDean = /Dean Dashboard|የዲን ዳሽቦርድ/i.test(txt) && !/Department Head \(/i.test(txt);
       if (!isDean) {
-        document.getElementById('inu-dean-head-box')?.remove();
+        if (existing) existing.remove();
         return;
       }
-      if (document.getElementById('inu-dean-head-box')) return;
+      if (existing) return;
 
       const mainEl = document.querySelector('main') || document.getElementById('root');
       if (!mainEl) return;
@@ -437,6 +438,13 @@ if (typeof window !== 'undefined' && !window.__DEAN_HEAD_FORM_V56__) {
     } catch (_) {}
   };
 
-  window.addEventListener('load', mountDeanHeadForm);
-  setInterval(mountDeanHeadForm, 500);
+  const observer = new MutationObserver(() => { ensureDeanHeadBox(); });
+  window.addEventListener('DOMContentLoaded', () => {
+    ensureDeanHeadBox();
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+  window.addEventListener('load', () => {
+    ensureDeanHeadBox();
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
 }
