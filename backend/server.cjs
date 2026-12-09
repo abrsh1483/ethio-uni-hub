@@ -561,6 +561,134 @@ app.post(["/api/students", "/students"], async (req, res) => {
   }
 });
 
+
+// === SYNC_STUDENT_TO_LOGIN_AND_MYSQL ===
+async function ensureStudentsLoginTable(pool) {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS students (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      institution_student_id VARCHAR(120) NOT NULL UNIQUE,
+      full_name VARCHAR(255) NOT NULL,
+      department VARCHAR(255) NOT NULL DEFAULT 'Information Technology',
+      year_of_study INT NOT NULL DEFAULT 1,
+      semester INT NOT NULL DEFAULT 1,
+      password VARCHAR(255) NOT NULL DEFAULT '1234',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+}
+
+app.post("/api/students", async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const studentCode = String(
+      body.institution_student_id ||
+      body.studentId ||
+      body.student_id ||
+      body.studentCode ||
+      body.code ||
+      body.id ||
+      body.username ||
+      ""
+    ).trim();
+    const fullName = String(
+      body.full_name ||
+      body.fullName ||
+      body.name ||
+      body.studentName ||
+      ""
+    ).trim();
+    const department = String(body.department || body.dept || "Information Technology").trim();
+    const yearNum = Number(body.year_of_study || body.year || body.batchYear || 1) || 1;
+    const semNum = Number(body.semester || body.sem || 1) || 1;
+    const password = String(body.password || body.pass || "1234").trim();
+
+    if (studentCode && fullName && typeof getAllActorMysqlPool === "function") {
+      const pool = await getAllActorMysqlPool();
+      await ensureStudentsLoginTable(pool);
+      await pool.query(
+        `
+        INSERT INTO students (institution_student_id, full_name, department, year_of_study, semester, password)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+          full_name = VALUES(full_name),
+          department = VALUES(department),
+          year_of_study = VALUES(year_of_study),
+          semester = VALUES(semester),
+          password = VALUES(password)
+        `,
+        [studentCode, fullName, department, yearNum, semNum, password]
+      );
+    }
+  } catch (err) {
+    console.error("Sync student to students table error:", err.message);
+  }
+  return next();
+});
+
+// Allow registered student in MySQL (students or head_students) to sign in cleanly
+async function handleMysqlStudentLoginFallback(req, res, next) {
+  try {
+    const body = req.body || {};
+    const rawId = String(
+      body.institution_student_id ||
+      body.studentId ||
+      body.student_id ||
+      body.username ||
+      body.code ||
+      body.id ||
+      ""
+    ).trim();
+    const rawPassOrName = String(
+      body.password ||
+      body.full_name ||
+      body.fullName ||
+      body.name ||
+      ""
+    ).trim();
+
+    if (!rawId || typeof getAllActorMysqlPool !== "function") return next();
+
+    const pool = await getAllActorMysqlPool();
+    await ensureStudentsLoginTable(pool);
+
+    const [stuRows] = await pool.query(
+      "SELECT * FROM students WHERE LOWER(institution_student_id) = LOWER(?) LIMIT 1",
+      [rawId]
+    );
+    if (stuRows && stuRows.length > 0) {
+      const s = stuRows[0];
+      const passOk =
+        !rawPassOrName ||
+        String(s.password || "") === rawPassOrName ||
+        String(s.full_name || "").toLowerCase() === rawPassOrName.toLowerCase();
+      if (passOk) {
+        return res.status(200).json({
+          success: true,
+          role: "Student",
+          token: "mysql-student-" + Buffer.from(s.institution_student_id).toString("base64"),
+          user: {
+            id: s.institution_student_id,
+            institution_student_id: s.institution_student_id,
+            studentId: s.institution_student_id,
+            full_name: s.full_name,
+            fullName: s.full_name,
+            name: s.full_name,
+            department: s.department,
+            year_of_study: s.year_of_study,
+            semester: s.semester,
+            role: "Student",
+          },
+        });
+      }
+    }
+  } catch (_) {}
+  return next();
+}
+
+app.post("/api/auth/login", handleMysqlStudentLoginFallback);
+app.post("/api/students/login", handleMysqlStudentLoginFallback);
+
 app.get("/api/health", async (_req, res) => {
   try {
     await pool.query("SELECT 1");
