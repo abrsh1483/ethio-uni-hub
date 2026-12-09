@@ -89,6 +89,103 @@ function isExamTimeReached(exam) {
   return Date.now() >= startMs;
 }
 
+
+function BatchStudentSelectorPanel({ students = [], onSendSelected }) {
+  const batches = React.useMemo(() => {
+    const set = new Set();
+    for (const s of (Array.isArray(students) ? students : [])) {
+      const b = String((s && (s.batch || s.batchName || s.batch_name || s.semBatch || "")) || "").trim();
+      if (b) set.add(b);
+    }
+    return Array.from(set);
+  }, [students]);
+
+  const [selectedBatch, setSelectedBatch] = React.useState("");
+  const [selectedIds, setSelectedIds] = React.useState([]);
+
+  const visibleStudents = React.useMemo(() => {
+    const list = Array.isArray(students) ? students : [];
+    if (!selectedBatch) return list;
+    return list.filter((s) => {
+      const b = String((s && (s.batch || s.batchName || s.batch_name || s.semBatch || "")) || "").trim();
+      return b.toLowerCase() === selectedBatch.toLowerCase();
+    });
+  }, [students, selectedBatch]);
+
+  const getKey = (st, idx) =>
+    String((st && (st.studentId || st.student_id || st.institution_student_id || st.id)) || ("STU-" + (idx + 1))).trim();
+
+  const toggleOne = (key) => {
+    setSelectedIds((prev) => (prev.includes(key) ? prev.filter((x) => x !== key) : [...prev, key]));
+  };
+
+  const toggleAllVisible = () => {
+    const allKeys = visibleStudents.map((s, i) => getKey(s, i));
+    const allSelected = allKeys.length > 0 && allKeys.every((k) => selectedIds.includes(k));
+    setSelectedIds(allSelected ? [] : allKeys);
+  };
+
+  const handleSend = () => {
+    const chosen = visibleStudents.filter((s, i) => selectedIds.includes(getKey(s, i)));
+    if (typeof onSendSelected === "function") {
+      onSendSelected(chosen.length > 0 ? chosen : visibleStudents, selectedBatch || "All Batches");
+    }
+  };
+
+  return (
+    <div style={{ border: "1px solid rgba(148,163,184,0.35)", borderRadius: 10, padding: 14, marginTop: 14, background: "rgba(15,23,42,0.55)" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+        <strong>ለተመረጠ Batch ተማሪ መርጦ መላክ (Batch Student Selection)</strong>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <select
+            value={selectedBatch}
+            onChange={(e) => {
+              setSelectedBatch(e.target.value);
+              setSelectedIds([]);
+            }}
+            style={{ padding: "6px 10px", borderRadius: 6 }}
+          >
+            <option value="">-- ሁሉም Batch --</option>
+            {batches.map((b) => (
+              <option key={b} value={b}>{b}</option>
+            ))}
+          </select>
+          <button type="button" onClick={toggleAllVisible} style={{ padding: "6px 10px", borderRadius: 6, cursor: "pointer" }}>
+            {visibleStudents.length > 0 && visibleStudents.every((s, i) => selectedIds.includes(getKey(s, i)))
+              ? "ሁሉንም አንሳ"
+              : "ሁሉንም ምረጥ (" + visibleStudents.length + ")"}
+          </button>
+          <button type="button" onClick={handleSend} style={{ padding: "6px 12px", borderRadius: 6, cursor: "pointer", fontWeight: 600 }}>
+            የተመረጡትን ላክ ({selectedIds.length || visibleStudents.length})
+          </button>
+        </div>
+      </div>
+
+      {visibleStudents.length === 0 ? (
+        <div style={{ fontSize: 13, opacity: 0.8 }}>በዚህ Batch የተመዘገበ ተማሪ የለም።</div>
+      ) : (
+        <div style={{ maxHeight: 220, overflowY: "auto" }}>
+          {visibleStudents.map((st, idx) => {
+            const k = getKey(st, idx);
+            const fullName = String((st && (st.fullName || st.full_name || st.name)) || "").trim() || ("Student " + (idx + 1));
+            const batchLabel = String((st && (st.batch || st.batchName || st.batch_name || "")) || "-").trim();
+            return (
+              <label key={k + "-" + idx} style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 2px", cursor: "pointer" }}>
+                <input
+                  type="checkbox"
+                  checked={selectedIds.includes(k)}
+                  onChange={() => toggleOne(k)}
+                />
+                <span><strong>{k}</strong> — {fullName} <em style={{ opacity: 0.75 }}>({batchLabel})</em></span>
+              </label>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function TeacherDashboard({
   staffUser,
   courses = [],
@@ -1045,7 +1142,16 @@ export default function TeacherDashboard({
           {safeExams.length}
         </div>
       </div>
-    </div>
+    
+      <BatchStudentSelectorPanel
+        students={Array.isArray(students) ? students : []}
+        onSendSelected={(chosenList, batchName) => {
+          if (typeof setStatusMsg === "function") {
+            setStatusMsg("Sent " + chosenList.length + " student(s) for batch: " + batchName);
+          }
+        }}
+      />
+</div>
   );
 }
 
