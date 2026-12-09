@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { apiFetch } from "./api";
 
 function safeReadJson(key, fallback) {
   try {
@@ -14,33 +15,6 @@ function safeReadJson(key, fallback) {
 
 
 
-// DEAN_HEAD_HELPERS_START
-function getAuthTokenForDean() {
-  try {
-    return (
-      window.localStorage.getItem("token") ||
-      window.localStorage.getItem("authToken") ||
-      window.localStorage.getItem("inu_token") ||
-      window.sessionStorage.getItem("token") ||
-      ""
-    );
-  } catch {
-    return "";
-  }
-}
-
-function getDeanApiBase() {
-  try {
-    const envUrl = (typeof import.meta !== "undefined" && import.meta.env && (import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL)) || "";
-    const winUrl = window.API_BASE_URL || window.__API_BASE__ || "";
-    const fallbackUrl = "";
-    const raw = (envUrl || winUrl || fallbackUrl || "").trim().replace(/\/+$/, "");
-    return raw;
-  } catch {
-    return "";
-  }
-}
-// DEAN_HEAD_HELPERS_END
 
 export default function DeanDashboard({ user, onLogout }) {
   const deanName =
@@ -102,15 +76,8 @@ export default function DeanDashboard({ user, onLogout }) {
     setHeadSubmitting(true);
     setStatusMsg("");
     try {
-      const token = getAuthTokenForDean();
-      const headers = { "Content-Type": "application/json" };
-      if (token) headers["Authorization"] = "Bearer " + token;
-
-      const baseUrl = getDeanApiBase();
-      const endpoint = (baseUrl ? baseUrl : "") + "/api/register-authority";
-      const res = await fetch(endpoint, {
+const data = await apiFetch("/register-authority", {
         method: "POST",
-        headers,
         body: JSON.stringify({
           staff_code: headStaffCode.trim(),
           full_name: headFullName.trim(),
@@ -120,12 +87,6 @@ export default function DeanDashboard({ user, onLogout }) {
           role: "head",
         }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setStatusMsg(data.error || "Failed to register Department Head (" + res.status + ").");
-        setHeadSubmitting(false);
-        return;
-      }
       const newHead = {
         staff_code: headStaffCode.trim(),
         full_name: headFullName.trim(),
