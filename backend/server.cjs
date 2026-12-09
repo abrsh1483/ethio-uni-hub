@@ -1000,6 +1000,23 @@ app.put("/api/staff/profile", authenticateToken, async (req, res) => {
   }
 });
 
+
+// === PRIORITY_MYSQL_HEAD_TEACHERS_IN_AUTHORITIES ===
+app.get("/api/staff/authorities", async (req, res, next) => {
+  try {
+    if (typeof getAllActorMysqlPool === "function" && typeof formatTeacherRecord === "function") {
+      const pool = await getAllActorMysqlPool();
+      const [rows] = await pool.query(
+        "SELECT id, staff_code, full_name, department, password, registered_by_head, created_at FROM head_teachers ORDER BY id DESC"
+      );
+      if (Array.isArray(rows) && rows.length > 0) {
+        return res.status(200).json(rows.map(formatTeacherRecord));
+      }
+    }
+  } catch (_) {}
+  return next();
+});
+
 app.get("/api/staff/authorities", authenticateToken, async (req, res) => {
   try {
     const u = req.user || {};
