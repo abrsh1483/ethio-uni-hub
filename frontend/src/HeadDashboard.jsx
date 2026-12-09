@@ -117,6 +117,32 @@ function normalizeStudentId(st) {
     .toUpperCase();
 }
 
+
+function getHeadStrictScope(headUsername, deptValue) {
+  const uPart = String(headUsername || "head").trim().toLowerCase() || "head";
+  const dPart = String(deptValue || "").trim().toLowerCase();
+  return dPart ? (uPart + "__" + dPart) : uPart;
+}
+
+function belongsToHeadScope(item, headUsername, deptValue) {
+  if (!item || typeof item !== "object") return false;
+  const uPart = String(headUsername || "").trim().toLowerCase();
+  const dPart = String(deptValue || "").trim().toLowerCase();
+  const itemDept = String(item.department || item.dept || "").trim().toLowerCase();
+  const itemCreator = String(item.created_by || item.createdBy || item.head_code || item.headCode || item.owner || "").trim().toLowerCase();
+
+  if (dPart && itemDept) {
+    return itemDept === dPart;
+  }
+  if (dPart && !itemDept) {
+    return Boolean(uPart && itemCreator && itemCreator === uPart);
+  }
+  if (uPart && itemCreator) {
+    return itemCreator === uPart;
+  }
+  return false;
+}
+
 export default function HeadDashboard({ user, onLogout }) {
   useEffect(() => {
     try {
@@ -307,15 +333,19 @@ export default function HeadDashboard({ user, onLogout }) {
           ? readJson(KEYS.TEACHERS, []).filter(belongsToHeadDept)
           : readJson(scopedStorageKey(KEYS.TEACHERS), []);
 
-      const scopedKey = KEYS.STUDENTS + "::" + String(headUsername || "head").toLowerCase();
+      const activeDept = String((user && (user.department || user.dept)) || headDepartment || "").trim();
+      const strictScope = getHeadStrictScope(headUsername, activeDept);
+      const scopedKey = KEYS.STUDENTS + "::strict::" + strictScope;
       const localS = readJson(scopedKey, []);
       const dbList = Array.isArray(apiS) ? apiS : [];
       const mergedMap = new Map();
       for (const item of (Array.isArray(localS) ? localS : [])) {
+        if (!belongsToHeadScope(item, headUsername, activeDept)) continue;
         const sid = normalizeStudentId(item);
         if (sid) mergedMap.set(sid, { ...item, studentId: sid, student_id: sid });
       }
       for (const item of dbList) {
+        if (!belongsToHeadScope(item, headUsername, activeDept)) continue;
         const sid = normalizeStudentId(item);
         if (sid) mergedMap.set(sid, { ...item, studentId: sid, student_id: sid, fullName: item.fullName || item.full_name || item.name || "" });
       }

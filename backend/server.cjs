@@ -2224,6 +2224,155 @@ async function syncITStudentsInDB() {
 }
 
 
+
+// --- Department Head Students Railway MySQL Persistence ---
+app.get("/api/head/students", async (req, res) => {
+  try {
+    const deptFilter = String(req.query.department || req.query.dept || "").trim().toLowerCase();
+    const [cols] = await pool.query("SHOW COLUMNS FROM students");
+    const colSet = new Set(cols.map((c) => String(c.Field).toLowerCase()));
+
+    const selectCols = [
+      colSet.has("student_id") ? "student_id" : null,
+      colSet.has("institution_student_id") ? "institution_student_id" : null,
+      colSet.has("full_name") ? "full_name" : null,
+      colSet.has("gender") ? "gender" : null,
+      colSet.has("year_of_study") ? "year_of_study" : null,
+      colSet.has("semester") ? "semester" : null,
+      colSet.has("department") ? "department" : null,
+      colSet.has("modality") ? "modality" : null,
+      colSet.has("phone") ? "phone" : null,
+    ].filter(Boolean);
+
+    const [rows] = await pool.query(
+      `SELECT ${selectCols.join(", ")} FROM students ORDER BY student_id ASC`
+    );
+
+    const createdByFilter = String(req.query.created_by || req.query.head || "").trim().toLowerCase();
+    let filtered = rows.filter((r) => {
+      const rDept = String(r.department || "").trim().toLowerCase();
+      const rCreator = String(r.created_by || r.head_code || "").trim().toLowerCase();
+      if (deptFilter && createdByFilter) {
+        return rDept === deptFilter || (rDept === "" && rCreator === createdByFilter);
+      }
+      if (deptFilter) {
+        return rDept === deptFilter;
+      }
+      if (createdByFilter) {
+        return rCreator === createdByFilter;
+      }
+      return false;
+    });
+
+    const normalized = filtered.map((r) => ({
+      ...r,
+      id: r.student_id || r.institution_student_id,
+      student_id: r.student_id || r.institution_student_id,
+      studentId: r.student_id || r.institution_student_id,
+      full_name: r.full_name || "",
+      fullName: r.full_name || "",
+      year_of_study: r.year_of_study || "",
+      year: r.year_of_study || "",
+      semester: r.semester || "",
+      department: r.department || "",
+    }));
+
+    return res.json({ ok: true, students: normalized });
+  } catch (err) {
+    console.error("GET /api/head/students error:", err);
+    return res.status(500).json({ error: "Failed to load students from MySQL." });
+  }
+});
+
+app.post("/api/head/students", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const studentId = String(
+      body.student_id || body.studentId || body.institution_student_id || ""
+    )
+      .trim()
+      .toUpperCase();
+    const fullName = String(body.full_name || body.fullName || body.name || "").trim();
+    const yearOfStudy = String(body.year_of_study || body.year || "Year 2").trim();
+    const semester = String(body.semester || "Sem 2").trim();
+    const department = String(body.department || body.dept || "").trim();
+    const gender = String(body.gender || "").trim();
+    const modality = String(body.modality || "Regular").trim();
+    const phone = String(body.phone || "").trim();
+
+    if (!studentId || !fullName) {
+      return res.status(400).json({ error: "Student ID and Full Name are required." });
+    }
+
+    const [existing] = await pool.query(
+      "SELECT student_id FROM students WHERE UPPER(TRIM(student_id)) = ? OR UPPER(TRIM(COALESCE(institution_student_id, ''))) = ? LIMIT 1",
+      [studentId, studentId]
+    );
+    if (Array.isArray(existing) && existing.length > 0) {
+      return res.status(409).json({
+        error: `Student ID already exists: ${studentId}. Duplicate IDs are not allowed.`,
+      });
+    }
+
+    const [cols] = await pool.query("SHOW COLUMNS FROM students");
+    const colMap = new Map(cols.map((c) => [String(c.Field).toLowerCase(), c]));
+
+    const fields = [];
+    const placeholders = [];
+    const vals = [];
+
+    const addField = (colName, value) => {
+      if (!colMap.has(colName)) return;
+      fields.push(colName);
+      placeholders.push("?");
+      vals.push(value);
+    };
+
+    addField("student_id", studentId);
+    addField("institution_student_id", studentId);
+    addField("full_name", fullName);
+    if (gender) addField("gender", gender);
+    addField("year_of_study", yearOfStudy);
+    addField("semester", semester);
+    addField("department", department);
+    const createdBy = String(body.created_by || body.head_code || body.username || "").trim();
+    if (createdBy) addField("created_by", createdBy);
+    addField("modality", modality);
+    if (phone) addField("phone", phone);
+    if (colMap.has("password") && !colMap.get("password").Null) {
+      addField("password", studentId);
+    }
+
+    await pool.query(
+      `INSERT INTO students (${fields.join(", ")}) VALUES (${placeholders.join(", ")})`,
+      vals
+    );
+
+    return res.status(201).json({
+      ok: true,
+      student: {
+        id: studentId,
+        student_id: studentId,
+        studentId,
+        full_name: fullName,
+        fullName,
+        year_of_study: yearOfStudy,
+        year: yearOfStudy,
+        semester,
+        department,
+      },
+    });
+  } catch (err) {
+    if (err && (err.code === "ER_DUP_ENTRY" || err.errno === 1062)) {
+      return res.status(409).json({
+        error: "Student ID already exists in MySQL database. Duplicate IDs are not allowed.",
+      });
+    }
+    console.error("POST /api/head/students error:", err);
+    return res.status(500).json({ error: "Failed to save student to MySQL database." });
+  }
+});
+
 app.post("/api/head/sync-it-students", authenticateToken, async (req, res) => {
   try {
     await syncITStudentsInDB();
