@@ -139,37 +139,57 @@ export default function HeadDashboard({ user, onLogout }) {
 
   const headUsername = (user && (user.staff_code || user.username || user.code || user.id)) || "head";
   
-  const actualHeadName = useMemo(() => {
+    const actualHeadName = useMemo(() => {
     const u = effectiveUser || user || {};
-    const direct = String(
-      u.full_name || u.fullName || u.name || u.username || u.staff_code || u.code || ""
-    ).trim();
-    if (direct && direct.toLowerCase() !== "department head" && direct.toLowerCase() !== "head") {
-      return direct;
+    const activeCode = String(u.staff_code || u.username || u.code || u.id || headUsername || "")
+      .trim()
+      .toLowerCase();
+
+    // 1. Check direct fields on the logged-in head user object
+    const directName = String(u.full_name || u.fullName || u.name || "").trim();
+    if (
+      directName &&
+      directName.toLowerCase() !== "department head" &&
+      directName.toLowerCase() !== "head" &&
+      directName.toLowerCase() !== "abrham minale belete"
+    ) {
+      return directName;
     }
+
+    // 2. Look up the head registered by the Dean in localStorage by matching code/username
     try {
-      const keys = [
-        "ethio_uni_hub_current_user",
-        "currentUser",
-        "user",
-        "authUser",
-        "ethio_uni_hub_active_head_v1"
+      const headStoreKeys = [
+        "ethio_uni_hub_heads_v1",
+        "ethio_uni_hub_registered_heads_v1",
+        "ethio_uni_hub_staff_users_v1",
+        "staff_users",
+        "heads"
       ];
-      for (const k of keys) {
+      for (const k of headStoreKeys) {
         const raw = window.localStorage.getItem(k);
         if (!raw) continue;
         const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === "object") {
-          const cand = String(
-            parsed.full_name || parsed.fullName || parsed.name || parsed.username || parsed.staff_code || parsed.code || ""
-          ).trim();
-          if (cand && cand.toLowerCase() !== "department head" && cand.toLowerCase() !== "head") {
-            return cand;
+        const list = Array.isArray(parsed)
+          ? parsed
+          : parsed && typeof parsed === "object"
+          ? Object.values(parsed)
+          : [];
+        for (const item of list) {
+          if (!item || typeof item !== "object") continue;
+          const itemCode = String(item.staff_code || item.username || item.code || item.id || "")
+            .trim()
+            .toLowerCase();
+          const itemName = String(item.full_name || item.fullName || item.name || "").trim();
+          if (activeCode && itemCode === activeCode && itemName) {
+            return itemName;
           }
         }
       }
     } catch {}
-    return direct || headUsername || "Head";
+
+    // 3. Fallback to the head's own code/username (e.g. dawit)
+    const codeOnly = String(u.staff_code || u.username || u.code || headUsername || "").trim();
+    return codeOnly || "Head";
   }, [effectiveUser, user, headUsername]);
 
   const _prevHeadDisplayName = (user && (user.full_name || user.fullName || user.name)) || "Department Head";
