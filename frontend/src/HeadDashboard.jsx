@@ -50,6 +50,28 @@ function getStoredToken() {
 
 const HEAD123_SEED_TEACHERS = [];
 
+// === REFRESH_TEACHERS_FROM_BACKEND_ON_REGISTER ===
+async function fetchBackendTeachersList(baseUrl, token) {
+  const headers = token ? { Authorization: "Bearer " + token } : {};
+  for (const ep of ["/api/staff/teachers", "/api/staff/authorities"]) {
+    try {
+      const res = await fetch((baseUrl || "") + ep, { headers });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const arr = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.teachers)
+          ? data.teachers
+          : Array.isArray(data?.authorities)
+            ? data.authorities
+            : [];
+      if (Array.isArray(arr)) return arr;
+    } catch (_) {}
+  }
+  return [];
+}
+
+
 const HEAD123_SEED_COURSES = [
   { code: "ITec3102", course_code: "ITec3102", title: "Introduction to distributed system", course_name: "Introduction to distributed system", credits: 3, year_of_study: 3, semester: 2, department: "Information Technology", assigned_teacher_code: "T_AGERIE", assigned_teacher_name: "Agerie B.", owner_head_code: "head123" },
   { code: "ITec3058", course_code: "ITec3058", title: "Advanced programing", course_name: "Advanced programing", credits: 3, year_of_study: 3, semester: 2, department: "Information Technology", assigned_teacher_code: "T_NIGUSU", assigned_teacher_name: "Nigusu Y.", owner_head_code: "head123" },
@@ -287,12 +309,20 @@ export default function HeadDashboard({
   }, []);
 
   const teachers = useMemo(() => {
-    const list = Array.isArray(authorities) ? authorities : [];
-    return list.filter((u) => {
+    const fromAuth = Array.isArray(authorities) ? authorities : [];
+    const fromScoped = Array.isArray(headScopedTeachers) ? headScopedTeachers : [];
+    const combined = [...fromScoped, ...fromAuth];
+    const seen = new Set();
+    return combined.filter((u) => {
       const r = String(u?.role || u?.staff_role || u?.type || "").toLowerCase();
-      return !r || r === "teacher" || r === "staff";
+      if (r && r !== "teacher" && r !== "staff") return false;
+      const key = String(u?.staff_code || u?.staffCode || u?.teacherCode || u?.code || u?.id || "").trim().toLowerCase();
+      if (!key) return false;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
     });
-  }, [authorities]);
+  }, [authorities, headScopedTeachers]);
 
   const _unusedTeachers = useMemo(() => {
     const list = Array.isArray(authorities) ? authorities : [];
@@ -486,6 +516,20 @@ export default function HeadDashboard({
           password: teacherPassInput,
         }),
       });
+      try {
+        const latestTeachers = await fetchBackendTeachersList(API_BASE, token);
+        if (typeof setAuthorities === "function" && latestTeachers.length >= 0) {
+          setAuthorities((prev) => {
+            const nonTeachers = Array.isArray(prev)
+              ? prev.filter((u) => String(u?.role || u?.staff_role || "").toLowerCase() !== "teacher")
+              : [];
+            return [...latestTeachers, ...nonTeachers];
+          });
+        }
+        if (typeof setHeadScopedTeachers === "function") {
+          setHeadScopedTeachers(latestTeachers);
+        }
+      } catch (_) {}
       setTeacherCodeInput("");
       setTeacherNameInput("");
       setTeacherPassInput("");

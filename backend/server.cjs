@@ -2411,6 +2411,23 @@ app.post("/api/head/student-batches", authenticateToken, async (req, res) => {
 });
 
 
+
+// === INCLUDE_HEAD_TEACHERS_IN_STAFF_AUTHORITIES ===
+app.get("/api/staff/authorities", async (req, res, next) => {
+  try {
+    if (typeof getHeadMysqlPool === "function") {
+      const pool = await getHeadMysqlPool();
+      const [rows] = await pool.query(
+        "SELECT id, staff_code, full_name, department, registered_by_head, created_at FROM head_teachers ORDER BY id DESC"
+      );
+      if (rows && rows.length > 0) {
+        return res.status(200).json(rows.map(formatRegisteredTeacher));
+      }
+    }
+  } catch (_) {}
+  return next();
+});
+
 // === DIRECT_MYSQL_HEAD_REGISTRATIONS_AND_TEACHER_LOGIN ===
 const mysqlPromise = require("mysql2/promise");
 
