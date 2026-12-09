@@ -57,7 +57,6 @@ const pool = mysql.createPool({
   password: process.env.DB_PASSWORD || "",
   database: process.env.DB_NAME || "ethio_uni_hub",
   waitForConnections: true,
-  connectTimeout: 12000,
   connectionLimit: Number(process.env.DB_CONNECTION_LIMIT || 10),
   queueLimit: 0,
   decimalNumbers: true,
@@ -66,21 +65,6 @@ const pool = mysql.createPool({
     ? { ssl: { rejectUnauthorized: false } }
     : {}),
 });
-
-
-function queryWithTimeout(sql, params = [], timeoutMs = 10000) {
-  const queryPromise = pool.query(sql, params);
-  if (!timeoutMs || timeoutMs <= 0) return queryPromise;
-  let timer;
-  const timeoutPromise = new Promise((_, reject) => {
-    timer = setTimeout(() => {
-      const err = new Error("Database query timed out");
-      err.code = "DB_QUERY_TIMEOUT";
-      reject(err);
-    }, timeoutMs);
-  });
-  return Promise.race([queryPromise, timeoutPromise]).finally(() => clearTimeout(timer));
-}
 
 function normStr(val) {
   return String(val || "").trim().toLowerCase();
@@ -889,7 +873,7 @@ app.post("/api/staff/register-authority", authenticateToken, async (req, res) =>
       if (!finalDept) {
         return res.status(400).json({ error: "Department is required for a Department Head." });
       }
-      const [existingDeptHeads] = await queryWithTimeout(
+      const [existingDeptHeads] = await pool.query(
         "SELECT staff_id, full_name FROM staff_users WHERE LOWER(TRIM(role)) = 'head' AND LOWER(TRIM(department)) = LOWER(TRIM(?)) LIMIT 1",
         [finalDept]
       );
@@ -900,7 +884,7 @@ app.post("/api/staff/register-authority", authenticateToken, async (req, res) =>
       }
     }
 
-    const [existing] = await queryWithTimeout(
+    const [existing] = await pool.query(
       "SELECT staff_id FROM staff_users WHERE LOWER(TRIM(staff_code)) = LOWER(TRIM(?)) LIMIT 1",
       [staff_code]
     );
@@ -908,7 +892,7 @@ app.post("/api/staff/register-authority", authenticateToken, async (req, res) =>
       return res.status(409).json({ error: "Staff code already exists." });
     }
 
-    await queryWithTimeout(
+    await pool.query(
       `INSERT INTO staff_users
        (staff_code, full_name, role, department, college, password, created_by_staff_code)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -927,11 +911,8 @@ app.post("/api/staff/register-authority", authenticateToken, async (req, res) =>
       message: `${desiredRole.toUpperCase()} "${full_name}" registered successfully!`,
     });
   } catch (err) {
-    console.error("Register authority error:", err && err.message ? err.message : err);
-    if (err && err.code === "DB_QUERY_TIMEOUT") {
-      return res.status(503).json({ error: "Database response timed out. Check DB_HOST/connection in Render Environment." });
-    }
-    return res.status(500).json({ error: err && err.message ? err.message : "Failed to register authority." });
+    console.error("Register authority error:", err);
+    return res.status(500).json({ error: "Failed to register authority." });
   }
 });
 
@@ -1889,6 +1870,7 @@ app.get("/api/assessments/lookup", async (req, res) => {
 app.listen(PORT, "0.0.0.0", () => {
     console.log(`Server listening on port ${PORT}`);
     if (process.env.TELEGRAM_BOT_TOKEN && typeof startTelegramBot === "function") {
+      console.log("Starting Injibara University Telegram Bot...");
       startTelegramBot({ pool, defaultPassword: DEFAULT_STUDENT_PASSWORD, jwtSecret: JWT_SECRET });
     }
   });

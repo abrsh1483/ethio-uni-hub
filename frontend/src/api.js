@@ -34,7 +34,7 @@ export async function apiFetch(endpoint, options = {}) {
   const isFormData =
     typeof FormData !== "undefined" && options.body instanceof FormData;
 
-  const timeoutMs = Number(options.timeoutMs ?? 75000);
+  const timeoutMs = Number(options.timeoutMs ?? 25000);
   const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
   const timer =
     controller && timeoutMs > 0
