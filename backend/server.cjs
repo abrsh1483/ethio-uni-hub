@@ -2766,3 +2766,106 @@ app.get("/api/head/registrations", async (req, res) => {
     return res.status(500).json({ message: "Database error loading registrations", error: err.message });
   }
 });
+
+
+// === DIRECT_POST_API_STUDENTS_AND_ALL_ACTORS ===
+async function handleCreateStudentFlexible(req, res) {
+  try {
+    const body = req.body || {};
+    const studentCode = typeof pickFirst === "function"
+      ? pickFirst(body, ["studentId", "student_id", "studentCode", "student_code", "code", "id", "username"])
+      : String(body.studentId || body.student_id || body.code || body.id || "").trim();
+    const fullName = typeof pickFirst === "function"
+      ? pickFirst(body, ["fullName", "full_name", "name", "studentName", "student_name"])
+      : String(body.fullName || body.full_name || body.name || "").trim();
+    const department = typeof pickFirst === "function"
+      ? pickFirst(body, ["department", "dept"], "Information Technology")
+      : String(body.department || "Information Technology").trim();
+    const batchYear = typeof pickFirst === "function"
+      ? pickFirst(body, ["batchYear", "batch_year", "year", "academicYear", "yearLabel"], "")
+      : String(body.batchYear || body.year || "").trim();
+    const semester = typeof pickFirst === "function"
+      ? pickFirst(body, ["semester", "sem", "semesterLabel"], "")
+      : String(body.semester || "").trim();
+    const password = typeof pickFirst === "function"
+      ? pickFirst(body, ["password", "pass"], "1234")
+      : String(body.password || "1234").trim();
+
+    if (!studentCode || !fullName) {
+      return res.status(400).json({ message: "Student ID and full name are required" });
+    }
+
+    const pool = typeof getAllActorMysqlPool === "function" ? await getAllActorMysqlPool() : null;
+    if (pool) {
+      await pool.query(
+        `
+        INSERT INTO head_students (student_code, full_name, department, batch_year, extra_json)
+        VALUES (?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+          full_name = VALUES(full_name),
+          department = VALUES(department),
+          batch_year = VALUES(batch_year),
+          extra_json = VALUES(extra_json)
+        `,
+        [
+          studentCode,
+          fullName,
+          department,
+          [batchYear, semester].filter(Boolean).join(" / "),
+          JSON.stringify({ ...body, semester, password }),
+        ]
+      );
+    }
+
+    const studentObj = {
+      id: studentCode,
+      studentId: studentCode,
+      student_id: studentCode,
+      code: studentCode,
+      fullName,
+      full_name: fullName,
+      name: fullName,
+      department,
+      batchYear,
+      semester,
+    };
+
+    return res.status(201).json({
+      success: true,
+      message: "ተማሪ በትክክል ተመዝግቧል።",
+      student: studentObj,
+    });
+  } catch (err) {
+    console.error("POST /api/students error:", err.message);
+    return res.status(500).json({ message: "Database error saving student", error: err.message });
+  }
+}
+
+app.post("/api/students", handleCreateStudentFlexible);
+app.get("/api/students", async (req, res) => {
+  try {
+    if (typeof getAllActorMysqlPool === "function") {
+      const pool = await getAllActorMysqlPool();
+      const [rows] = await pool.query(
+        "SELECT id, student_code, full_name, department, batch_year, created_at FROM head_students ORDER BY id DESC"
+      );
+      return res.status(200).json(
+        rows.map((r) => ({
+          id: r.student_code,
+          studentId: r.student_code,
+          student_id: r.student_code,
+          code: r.student_code,
+          fullName: r.full_name,
+          full_name: r.full_name,
+          name: r.full_name,
+          department: r.department,
+          batchYear: r.batch_year,
+        }))
+      );
+    }
+    return res.status(200).json([]);
+  } catch (err) {
+    console.error("GET /api/students error:", err.message);
+    return res.status(500).json({ message: "Database error loading students", error: err.message });
+  }
+});
