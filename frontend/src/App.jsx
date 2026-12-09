@@ -8,6 +8,84 @@ import StaffDashboard from "./StaffDashboard";
 import StudentDashboard from "./StudentDashboard";
 import { apiFetch } from "./api";
 
+const ROSTER_BY_KEY = new Map();
+[
+  { student_id: 1, institution_student_id: "INU1600659", full_name: "ABEBAW YIHUN WORKNEH" },
+  { student_id: 2, institution_student_id: "INU1600700", full_name: "ABRHAM BIRHAN GETAHUN" },
+  { student_id: 3, institution_student_id: "INU1600702", full_name: "ABRHAM MINALE BELETE" },
+  { student_id: 4, institution_student_id: "INU1600723", full_name: "ADDISU AYNIE BEYENE" },
+  { student_id: 5, institution_student_id: "INU1600734", full_name: "ADDISU WOLELAW KASSAHUN" },
+  { student_id: 6, institution_student_id: "INU1600775", full_name: "ALEMNEH TECHANE KEBEDE" },
+  { student_id: 7, institution_student_id: "INU1600826", full_name: "ANTENEH TILAHUN ANILEY" },
+  { student_id: 8, institution_student_id: "INU1600918", full_name: "BELAYNEW NEGA DEMSSIE" },
+  { student_id: 9, institution_student_id: "INU1600969", full_name: "BIRHANAU WORKAYEHU TILAHUN" },
+  { student_id: 10, institution_student_id: "INU1601023", full_name: "DAMTIE ALEBACHEW CHERIE" },
+  { student_id: 11, institution_student_id: "INU1601026", full_name: "DANIEL BERIE TAREKEGN" },
+  { student_id: 12, institution_student_id: "INU1601071", full_name: "DEREJE GETACHEW AYALEW" },
+  { student_id: 13, institution_student_id: "INU1702047", full_name: "ELIAS HIMANOT MENGIST" },
+  { student_id: 14, institution_student_id: "INU1601118", full_name: "EMEBET MELESE MOLLA" },
+  { student_id: 15, institution_student_id: "INU1601150", full_name: "ESUBALEW AGEDEW AGAJE" },
+  { student_id: 16, institution_student_id: "INU1601187", full_name: "FIKADU WASIE ABEBE" },
+  { student_id: 17, institution_student_id: "INU1702046", full_name: "Getent Dessie Chekol" },
+  { student_id: 18, institution_student_id: "INU1601871", full_name: "GIRMAW BELAYNEH MULUALEM" },
+  { student_id: 19, institution_student_id: "INU1601269", full_name: "HABITAMU BELAY KEBEDE" },
+  { student_id: 20, institution_student_id: "INU1601305", full_name: "HANNA YENEW TSEDALU" },
+  { student_id: 21, institution_student_id: "INU1601478", full_name: "MOLLA TESSEMA KASSAHUN" },
+  { student_id: 22, institution_student_id: "INU1601498", full_name: "MULUSEW LAKE TEMESGEN" },
+  { student_id: 23, institution_student_id: "INU1601525", full_name: "NIGUSSIE BIRHAN ALEBEL" },
+  { student_id: 24, institution_student_id: "INU1601572", full_name: "SEWASEW ASSEFA WOLDE" },
+  { student_id: 25, institution_student_id: "INU1601587", full_name: "SIMR NEGA AKANAW" },
+  { student_id: 26, institution_student_id: "INU1601595", full_name: "SNEWERK YASAB MEKONEN" },
+  { student_id: 27, institution_student_id: "INU1601617", full_name: "TAYE YESHIWAS DAGNE" },
+  { student_id: 28, institution_student_id: "INU1601915", full_name: "TIRUDIL TADDESE KEBEDE" },
+  { student_id: 29, institution_student_id: "INU1601692", full_name: "TSION ABEL LULU" },
+  { student_id: 30, institution_student_id: "INU1601731", full_name: "YALEMTSEHAY ABEBE DEMEKE" },
+  { student_id: 31, institution_student_id: "INU1601921", full_name: "YESHALEM WORKNEH TEFERA" },
+  { student_id: 32, institution_student_id: "INU1601776", full_name: "YIBELTAL MELKAMU WUBALE" },
+  { student_id: 33, institution_student_id: "INU1601783", full_name: "YIGERMAL ALEMU MELESE" },
+  { student_id: 34, institution_student_id: "INU1601797", full_name: "YIRGALEM AGALU KASSIE" },
+  { student_id: 35, institution_student_id: "INU1601802", full_name: "YITAYAL MELAK MELESE" },
+  { student_id: 36, institution_student_id: "INU1601810", full_name: "YOHANNIS MELKAMU BELAY" },
+  { student_id: 37, institution_student_id: "INU1601856", full_name: "ZEWUDU DERSOLIGN GUADIE" },
+].forEach((item) => {
+  ROSTER_BY_KEY.set(String(item.student_id), item);
+  ROSTER_BY_KEY.set(String(item.institution_student_id).toUpperCase(), item);
+});
+
+function resolveStudentIdentity(entry, allStudents = []) {
+  if (entry && typeof entry === "object") {
+    const rawId = String(entry.institution_student_id || entry.student_code || entry.student_id || entry.id || "").trim();
+    const matchedProp = allStudents.find(
+      (st) => String(st.student_id) === String(entry.student_id) ||
+              String(st.institution_student_id || "").toUpperCase() === rawId.toUpperCase()
+    );
+    const matchedRoster = ROSTER_BY_KEY.get(String(entry.student_id)) || ROSTER_BY_KEY.get(rawId.toUpperCase());
+    const idText =
+      matchedProp?.institution_student_id ||
+      matchedRoster?.institution_student_id ||
+      entry.institution_student_id ||
+      rawId ||
+      "N/A";
+    const nameText =
+      entry.full_name ||
+      entry.student_name ||
+      entry.name ||
+      matchedProp?.full_name ||
+      matchedRoster?.full_name ||
+      "Student";
+    return { idText, nameText, label: `${idText} — ${nameText}` };
+  }
+  const keyStr = String(entry ?? "").trim();
+  const matchedProp = allStudents.find(
+    (st) => String(st.student_id) === keyStr || String(st.institution_student_id || "").toUpperCase() === keyStr.toUpperCase()
+  );
+  const matchedRoster = ROSTER_BY_KEY.get(keyStr) || ROSTER_BY_KEY.get(keyStr.toUpperCase());
+  const idText = matchedProp?.institution_student_id || matchedRoster?.institution_student_id || keyStr || "N/A";
+  const nameText = matchedProp?.full_name || matchedRoster?.full_name || "Student";
+  return { idText, nameText, label: `${idText} — ${nameText}` };
+}
+
+
 const TEXT = {
   am: {
     uniName: "\u12a5\u1295\u1305\u1263\u122b \u12e9\u1292\u1268\u122d\u1232\u1272",
@@ -262,22 +340,19 @@ function App() {
 
   const refreshAllData = useCallback(async () => {
     try {
-      const [cRes, aRes, sRes] = await Promise.all([
+      const [cData, aData, sData] = await Promise.all([
         apiFetch("/api/courses").catch(() => null),
         apiFetch("/api/staff/authorities").catch(() => null),
-        apiFetch("/api/staff/students").catch(() => null)
+        apiFetch("/api/staff/students").catch(() => null),
       ]);
-      if (cRes && cRes.ok) {
-        const d = await cRes.json().catch(() => ({}));
-        setCourses(Array.isArray(d.courses) ? d.courses : Array.isArray(d) ? d : []);
+      if (cData) {
+        setCourses(Array.isArray(cData.courses) ? cData.courses : Array.isArray(cData) ? cData : []);
       }
-      if (aRes && aRes.ok) {
-        const d = await aRes.json().catch(() => ({}));
-        setAccounts(Array.isArray(d.accounts) ? d.accounts : Array.isArray(d) ? d : []);
+      if (aData) {
+        setAccounts(Array.isArray(aData.accounts) ? aData.accounts : Array.isArray(aData) ? aData : []);
       }
-      if (sRes && sRes.ok) {
-        const d = await sRes.json().catch(() => ({}));
-        setFreshmen(Array.isArray(d.students) ? d.students : Array.isArray(d) ? d : []);
+      if (sData) {
+        setFreshmen(Array.isArray(sData.students) ? sData.students : Array.isArray(sData) ? sData : []);
       }
     } catch {}
   }, []);
@@ -295,34 +370,30 @@ function App() {
 
   async function handleCreateAccount(payload) {
     try {
-      const res = await apiFetch("/api/staff/authorities", {
+      const data = await apiFetch("/api/staff/register-authority", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
       });
-      const data = await res.json().catch(() => ({}));
-      alert(data.message || data.error || (res.ok ? "Saved" : "Failed"));
-      if (res.ok) { await refreshAllData(); return true; }
-      return false;
-    } catch {
-      alert(t.netErr);
+      alert(data?.message || data?.error || "Saved");
+      await refreshAllData();
+      return true;
+    } catch (err) {
+      alert((err && err.message) || t.netErr || "Failed to create account.");
       return false;
     }
   }
 
   async function handleUpdateAccount(idOrCode, payload) {
     try {
-      const res = await apiFetch(`/api/staff/authorities/${encodeURIComponent(idOrCode)}`, {
+      const data = await apiFetch(`/api/staff/authorities/${encodeURIComponent(idOrCode)}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
       });
-      const data = await res.json().catch(() => ({}));
-      alert(data.message || data.error || (res.ok ? "Updated" : "Failed"));
-      if (res.ok) { await refreshAllData(); return true; }
-      return false;
-    } catch {
-      alert(t.netErr);
+      alert(data?.message || data?.error || "Updated");
+      await refreshAllData();
+      return true;
+    } catch (err) {
+      alert((err && err.message) || t.netErr || "Failed to update account.");
       return false;
     }
   }
@@ -331,13 +402,14 @@ function App() {
     const target = code || idOrCode;
     if (!window.confirm(`Delete account ${target}?`)) return false;
     try {
-      const res = await apiFetch(`/api/staff/authorities/${encodeURIComponent(idOrCode)}`, { method: "DELETE" });
-      const data = await res.json().catch(() => ({}));
-      alert(data.message || data.error || (res.ok ? "Deleted" : "Failed"));
-      if (res.ok) { await refreshAllData(); return true; }
-      return false;
-    } catch {
-      alert(t.netErr);
+      const data = await apiFetch(`/api/staff/authorities/${encodeURIComponent(idOrCode)}`, {
+        method: "DELETE",
+      });
+      alert(data?.message || data?.error || "Deleted");
+      await refreshAllData();
+      return true;
+    } catch (err) {
+      alert((err && err.message) || t.netErr || "Failed to delete account.");
       return false;
     }
   }

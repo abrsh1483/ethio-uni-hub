@@ -18,12 +18,19 @@ function isAmharic(text) {
 
 async function telegramApi(token, method, payload) {
   const url = `https://api.telegram.org/bot${token}/${method}`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload || {}),
-  });
-  return res.json().catch(() => ({}));
+  const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload || {}),
+      ...(ctrl ? { signal: ctrl.signal } : {}),
+    });
+    return await res.json().catch(() => ({}));
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 async function sendMessage(token, chatId, text, extra = {}) {
@@ -85,7 +92,7 @@ async function fetchRegistrarGradeFrom172(username, password) {
   const baseUrl = String(process.env.INU_REGISTRAR_URL || "http://172.16.2.3").replace(/\/+$/, "");
   const gradePageUrl = `${baseUrl}/My-Grade`;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
+  const timer = setTimeout(() => controller.abort(), 30000);
 
   try {
     let res = await fetch(gradePageUrl, { method: "GET", redirect: "follow", signal: controller.signal });
@@ -417,7 +424,10 @@ function normalizeBotOptions(poolOrOptions, defaultPassword = "stud123") {
   return { pool: null, defaultPassword };
 }
 
+let botStarted = false;
 function startTelegramBot(poolOrOptions, defaultPassword = "stud123") {
+  if (botStarted) return;
+  botStarted = true;
   const token = getBotToken();
   if (!token) {
     console.warn("TELEGRAM_BOT_TOKEN not set ? Telegram bot disabled.");

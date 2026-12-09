@@ -92,7 +92,7 @@ async function fetchInuWebsiteSnapshot() {
   const out = [];
   for (const url of urls) {
     try {
-      const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (EthioUniHubBot/1.0)" }, signal: AbortSignal.timeout(8000) });
+      const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (EthioUniHubBot/1.0)" }, signal: AbortSignal.timeout(30000) });
       if (!res.ok) continue;
       const text = stripHtml(await res.text()).slice(0, 750);
       if (text) out.push("[" + url + "] " + text);
