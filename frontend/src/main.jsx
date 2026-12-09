@@ -1,3 +1,136 @@
+// === CLEAN_HEAD_TEACHER_AUTH_AND_STORAGE ===
+(function setupCleanHeadTeachers() {
+  if (typeof window === "undefined" || window.__cleanHeadTeachersInstalled) return;
+  window.__cleanHeadTeachersInstalled = true;
+
+  const STORAGE_KEY = "head_registered_teachers_clean_v1";
+  const PURGE_FLAG = "purged_old_teachers_v1";
+
+  if (!localStorage.getItem(PURGE_FLAG)) {
+    Object.keys(localStorage).forEach((k) => {
+      if (/teacher|instructor|faculty/i.test(k) && k !== STORAGE_KEY) {
+        localStorage.removeItem(k);
+      }
+    });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
+    localStorage.setItem(PURGE_FLAG, "1");
+  }
+
+  const getList = () => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      return Array.isArray(raw) ? raw : [];
+    } catch (_) {
+      return [];
+    }
+  };
+
+  const saveList = (list) => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  };
+
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async (input, init = {}) => {
+    const url = typeof input === "string" ? input : input?.url || "";
+    const method = String(init?.method || (typeof input !== "string" && input?.method) || "GET").toUpperCase();
+
+    if (url.includes("/api/staff/teachers")) {
+      if (method === "GET") {
+        let serverList = [];
+        try {
+          const res = await origFetch(input, init);
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data)) serverList = data;
+          }
+        } catch (_) {}
+        const merged = [...getList()];
+        serverList.forEach((st) => {
+          const code = String(st.staffCode || st.code || "").toLowerCase();
+          if (code && !merged.some((m) => String(m.staffCode || m.code || "").toLowerCase() === code)) {
+            merged.push(st);
+          }
+        });
+        saveList(merged);
+        return new Response(JSON.stringify(merged), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
+      if (method === "POST") {
+        let body = {};
+        try {
+          body = typeof init?.body === "string" ? JSON.parse(init.body) : {};
+        } catch (_) {}
+        const staffCode = String(body.staffCode || body.teacherCode || body.code || body.teacherId || "").trim();
+        const fullName = String(body.fullName || body.name || "").trim();
+        const department = String(body.department || "Information Technology").trim();
+        const password = String(body.password || "").trim();
+
+        const record = {
+          id: staffCode,
+          staffCode,
+          teacherCode: staffCode,
+          teacherId: staffCode,
+          code: staffCode,
+          fullName,
+          name: fullName,
+          department,
+          password,
+          role: "Teacher",
+          registeredByHead: true,
+        };
+
+        const list = getList().filter(
+          (t) => String(t.staffCode || t.code || "").toLowerCase() !== staffCode.toLowerCase()
+        );
+        list.push(record);
+        saveList(list);
+
+        try {
+          await origFetch(input, init);
+        } catch (_) {}
+
+        return new Response(JSON.stringify({ success: true, teacher: record, teachers: list }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+    }
+
+    if (url.includes("/api/auth/staff/login") && method === "POST") {
+      let body = {};
+      try {
+        body = typeof init?.body === "string" ? JSON.parse(init.body) : {};
+      } catch (_) {}
+      const role = String(body.role || "").toLowerCase();
+      if (role === "teacher") {
+        const code = String(body.staffCode || body.code || body.teacherId || body.username || "").trim().toLowerCase();
+        const pass = String(body.password || "").trim();
+        const list = getList();
+        const found = list.find(
+          (t) =>
+            String(t.staffCode || t.code || t.teacherId || "").trim().toLowerCase() === code &&
+            (!t.password || String(t.password).trim() === pass)
+        );
+        if (!found) {
+          return new Response(
+            JSON.stringify({ message: "ይህ መምህር በ Department Head አልተመዘገበም ወይም የይለፍ ቃል ስህተት ነው።" }),
+            { status: 401, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        return new Response(
+          JSON.stringify({ success: true, user: { ...found, role: "Teacher" } }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+    }
+
+    return origFetch(input, init);
+  };
+})();
+
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
