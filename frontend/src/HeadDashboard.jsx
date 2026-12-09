@@ -50,6 +50,29 @@ function getStoredToken() {
 
 const HEAD123_SEED_TEACHERS = [];
 
+// === DIRECT_BACKEND_TEACHER_LIST_SYNC ===
+function normalizeTeacherItem(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const code = String(
+    raw.staff_code || raw.staffCode || raw.teacherCode || raw.teacherId || raw.code || raw.id || ""
+  ).trim();
+  const fullName = String(
+    raw.full_name || raw.fullName || raw.name || raw.teacherName || ""
+  ).trim();
+  if (!code && !fullName) return null;
+  return {
+    ...raw,
+    id: code || raw.id,
+    staff_code: code,
+    staffCode: code,
+    full_name: fullName,
+    fullName: fullName,
+    department: raw.department || "Information Technology",
+    role: "Teacher",
+  };
+}
+
+
 // === REFRESH_TEACHERS_FROM_BACKEND_ON_REGISTER ===
 async function fetchBackendTeachersList(baseUrl, token) {
   const headers = token ? { Authorization: "Bearer " + token } : {};
@@ -311,14 +334,15 @@ export default function HeadDashboard({
   const teachers = useMemo(() => {
     const fromAuth = Array.isArray(authorities) ? authorities : [];
     const fromScoped = Array.isArray(headScopedTeachers) ? headScopedTeachers : [];
-    const combined = [...fromScoped, ...fromAuth];
+    const merged = [...fromScoped, ...fromAuth]
+      .map(normalizeTeacherItem)
+      .filter(Boolean);
     const seen = new Set();
-    return combined.filter((u) => {
-      const r = String(u?.role || u?.staff_role || u?.type || "").toLowerCase();
+    return merged.filter((t) => {
+      const r = String(t?.role || t?.staff_role || t?.type || "").toLowerCase();
       if (r && r !== "teacher" && r !== "staff") return false;
-      const key = String(u?.staff_code || u?.staffCode || u?.teacherCode || u?.code || u?.id || "").trim().toLowerCase();
-      if (!key) return false;
-      if (seen.has(key)) return false;
+      const key = String(t.staff_code || t.full_name).trim().toLowerCase();
+      if (!key || seen.has(key)) return false;
       seen.add(key);
       return true;
     });

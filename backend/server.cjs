@@ -2412,26 +2412,12 @@ app.post("/api/head/student-batches", authenticateToken, async (req, res) => {
 
 
 
-// === INCLUDE_HEAD_TEACHERS_IN_STAFF_AUTHORITIES ===
-app.get("/api/staff/authorities", async (req, res, next) => {
-  try {
-    if (typeof getHeadMysqlPool === "function") {
-      const pool = await getHeadMysqlPool();
-      const [rows] = await pool.query(
-        "SELECT id, staff_code, full_name, department, registered_by_head, created_at FROM head_teachers ORDER BY id DESC"
-      );
-      if (rows && rows.length > 0) {
-        return res.status(200).json(rows.map(formatRegisteredTeacher));
-      }
-    }
-  } catch (_) {}
-  return next();
-});
+
 
 // === DIRECT_MYSQL_HEAD_REGISTRATIONS_AND_TEACHER_LOGIN ===
-const mysqlPromise = require("mysql2/promise");
+const mysqlAllActors = require("mysql2/promise");
 
-const headMysqlConfig = {
+const allActorDbConfig = {
   host: process.env.DB_HOST || process.env.MYSQLHOST || process.env.MYSQL_HOST || "tokaido.proxy.rlwy.net",
   port: Number(process.env.DB_PORT || process.env.MYSQLPORT || process.env.MYSQL_PORT || 57147),
   user: process.env.DB_USER || process.env.MYSQLUSER || process.env.MYSQL_USER || "root",
@@ -2446,13 +2432,13 @@ const headMysqlConfig = {
       : undefined,
 };
 
-let headMysqlPool = null;
+let allActorPool = null;
 
-async function getHeadMysqlPool() {
-  if (!headMysqlPool) {
-    headMysqlPool = mysqlPromise.createPool(headMysqlConfig);
+async function getAllActorMysqlPool() {
+  if (!allActorPool) {
+    allActorPool = mysqlAllActors.createPool(allActorDbConfig);
   }
-  const conn = await headMysqlPool.getConnection();
+  const conn = await allActorPool.getConnection();
   try {
     await conn.query(`
       CREATE TABLE IF NOT EXISTS head_teachers (
@@ -2460,8 +2446,31 @@ async function getHeadMysqlPool() {
         staff_code VARCHAR(100) NOT NULL UNIQUE,
         full_name VARCHAR(255) NOT NULL,
         department VARCHAR(255) NOT NULL DEFAULT 'Information Technology',
-        password VARCHAR(255) NOT NULL,
+        password VARCHAR(255) NOT NULL DEFAULT '1234',
         registered_by_head TINYINT(1) NOT NULL DEFAULT 1,
+        extra_json LONGTEXT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS head_students (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        student_code VARCHAR(100) NOT NULL UNIQUE,
+        full_name VARCHAR(255) NOT NULL,
+        department VARCHAR(255) NOT NULL DEFAULT 'Information Technology',
+        batch_year VARCHAR(100) NULL,
+        extra_json LONGTEXT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS head_courses (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        course_code VARCHAR(100) NOT NULL UNIQUE,
+        course_title VARCHAR(255) NOT NULL,
+        department VARCHAR(255) NOT NULL DEFAULT 'Information Technology',
+        credit_hour VARCHAR(50) NULL,
+        extra_json LONGTEXT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )
     `);
@@ -2469,7 +2478,7 @@ async function getHeadMysqlPool() {
       CREATE TABLE IF NOT EXISTS head_registrations (
         id INT AUTO_INCREMENT PRIMARY KEY,
         reg_type VARCHAR(100) NOT NULL,
-        reg_key VARCHAR(150) NOT NULL UNIQUE,
+        reg_key VARCHAR(190) NOT NULL UNIQUE,
         payload_json LONGTEXT NOT NULL,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
       )
@@ -2477,10 +2486,20 @@ async function getHeadMysqlPool() {
   } finally {
     conn.release();
   }
-  return headMysqlPool;
+  return allActorPool;
 }
 
-function formatRegisteredTeacher(row) {
+function pickFirst(obj, keys, fallback = "") {
+  if (!obj || typeof obj !== "object") return fallback;
+  for (const k of keys) {
+    if (obj[k] !== undefined && obj[k] !== null && String(obj[k]).trim() !== "") {
+      return String(obj[k]).trim();
+    }
+  }
+  return fallback;
+}
+
+function formatTeacherRecord(row) {
   return {
     id: row.staff_code,
     staff_code: row.staff_code,
@@ -2494,80 +2513,208 @@ function formatRegisteredTeacher(row) {
     department: row.department || "Information Technology",
     role: "Teacher",
     registeredByHead: true,
+    created_at: row.created_at,
   };
 }
 
+// --- Teachers (Department Head -> MySQL) ---
 app.get("/api/staff/teachers", async (req, res) => {
   try {
-    const pool = await getHeadMysqlPool();
+    const pool = await getAllActorMysqlPool();
     const [rows] = await pool.query(
-      "SELECT id, staff_code, full_name, department, registered_by_head, created_at FROM head_teachers ORDER BY id DESC"
+      "SELECT id, staff_code, full_name, department, password, registered_by_head, created_at FROM head_teachers ORDER BY id DESC"
     );
-    return res.status(200).json(rows.map(formatRegisteredTeacher));
+    return res.status(200).json(rows.map(formatTeacherRecord));
   } catch (err) {
     console.error("GET /api/staff/teachers error:", err.message);
-    return res.status(500).json({ message: "MySQL error loading head_teachers", error: err.message });
+    return res.status(500).json({ message: "Database error loading teachers", error: err.message });
   }
 });
 
 app.post("/api/staff/teachers", async (req, res) => {
   try {
     const body = req.body || {};
-    const staffCode = String(
-      body.staffCode || body.staff_code || body.teacherCode || body.code || body.teacherId || body.id || ""
-    ).trim();
-    const fullName = String(
-      body.fullName || body.full_name || body.name || body.teacherName || ""
-    ).trim();
-    const department = String(body.department || "Information Technology").trim();
-    const password = String(body.password || "").trim() || "1234";
+    const staffCode = pickFirst(body, ["staffCode", "staff_code", "teacherCode", "teacher_code", "code", "teacherId", "id", "username"]);
+    const fullName = pickFirst(body, ["fullName", "full_name", "name", "teacherName", "teacher_name"]);
+    const department = pickFirst(body, ["department", "dept", "departmentName"], "Information Technology");
+    const password = pickFirst(body, ["password", "pass"], "1234");
 
     if (!staffCode || !fullName) {
       return res.status(400).json({ message: "Staff code and full name are required" });
     }
 
-    const pool = await getHeadMysqlPool();
+    const pool = await getAllActorMysqlPool();
     await pool.query(
       `
-      INSERT INTO head_teachers (staff_code, full_name, department, password, registered_by_head)
-      VALUES (?, ?, ?, ?, 1)
+      INSERT INTO head_teachers (staff_code, full_name, department, password, registered_by_head, extra_json)
+      VALUES (?, ?, ?, ?, 1, ?)
       ON DUPLICATE KEY UPDATE
         full_name = VALUES(full_name),
         department = VALUES(department),
         password = VALUES(password),
-        registered_by_head = 1
+        registered_by_head = 1,
+        extra_json = VALUES(extra_json)
       `,
-      [staffCode, fullName, department, password]
+      [staffCode, fullName, department, password, JSON.stringify(body)]
     );
 
     const [rows] = await pool.query(
-      "SELECT id, staff_code, full_name, department, registered_by_head, created_at FROM head_teachers ORDER BY id DESC"
+      "SELECT id, staff_code, full_name, department, password, registered_by_head, created_at FROM head_teachers ORDER BY id DESC"
     );
-    const teachers = rows.map(formatRegisteredTeacher);
-    const created = teachers.find((t) => String(t.staffCode).toLowerCase() === staffCode.toLowerCase());
+    const teachers = rows.map(formatTeacherRecord);
+    const teacher = teachers.find((t) => String(t.staffCode).toLowerCase() === staffCode.toLowerCase()) || formatTeacherRecord({
+      staff_code: staffCode,
+      full_name: fullName,
+      department,
+    });
 
     return res.status(201).json({
       success: true,
-      message: "መምህር በቀጥታ በ MySQL ተመዝግቧል።",
-      teacher: created,
+      message: "መምህር በትክክል ተመዝግቧል።",
+      teacher,
       teachers,
     });
   } catch (err) {
     console.error("POST /api/staff/teachers error:", err.message);
-    return res.status(500).json({ message: "MySQL error saving teacher", error: err.message });
+    return res.status(500).json({ message: "Database error saving teacher", error: err.message });
   }
 });
 
+// --- Students (Department Head / Registrar -> MySQL) ---
+app.get("/api/head/students", async (req, res) => {
+  try {
+    const pool = await getAllActorMysqlPool();
+    const [rows] = await pool.query(
+      "SELECT id, student_code, full_name, department, batch_year, created_at FROM head_students ORDER BY id DESC"
+    );
+    return res.status(200).json(rows.map((r) => ({
+      id: r.student_code,
+      studentId: r.student_code,
+      student_id: r.student_code,
+      code: r.student_code,
+      fullName: r.full_name,
+      full_name: r.full_name,
+      name: r.full_name,
+      department: r.department,
+      batchYear: r.batch_year,
+    })));
+  } catch (err) {
+    console.error("GET /api/head/students error:", err.message);
+    return res.status(500).json({ message: "Database error loading head students", error: err.message });
+  }
+});
+
+app.post("/api/head/students", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const studentCode = pickFirst(body, ["studentId", "student_id", "studentCode", "student_code", "code", "id"]);
+    const fullName = pickFirst(body, ["fullName", "full_name", "name", "studentName"]);
+    const department = pickFirst(body, ["department", "dept"], "Information Technology");
+    const batchYear = pickFirst(body, ["batchYear", "batch_year", "year", "semester"], "");
+
+    if (!studentCode || !fullName) {
+      return res.status(400).json({ message: "Student ID and full name are required" });
+    }
+
+    const pool = await getAllActorMysqlPool();
+    await pool.query(
+      `
+      INSERT INTO head_students (student_code, full_name, department, batch_year, extra_json)
+      VALUES (?, ?, ?, ?, ?)
+      ON DUPLICATE KEY UPDATE
+        full_name = VALUES(full_name),
+        department = VALUES(department),
+        batch_year = VALUES(batch_year),
+        extra_json = VALUES(extra_json)
+      `,
+      [studentCode, fullName, department, batchYear, JSON.stringify(body)]
+    );
+
+    return res.status(201).json({
+      success: true,
+      message: "ተማሪ በትክክል ተመዝግቧል።",
+      student: { id: studentCode, studentId: studentCode, fullName, department, batchYear },
+    });
+  } catch (err) {
+    console.error("POST /api/head/students error:", err.message);
+    return res.status(500).json({ message: "Database error saving student", error: err.message });
+  }
+});
+
+// --- Courses (Department Head -> MySQL) ---
+app.get("/api/head/courses", async (req, res) => {
+  try {
+    const pool = await getAllActorMysqlPool();
+    const [rows] = await pool.query(
+      "SELECT id, course_code, course_title, department, credit_hour, created_at FROM head_courses ORDER BY id DESC"
+    );
+    return res.status(200).json(rows.map((r) => ({
+      id: r.course_code,
+      courseCode: r.course_code,
+      course_code: r.course_code,
+      code: r.course_code,
+      title: r.course_title,
+      courseName: r.course_title,
+      course_name: r.course_title,
+      name: r.course_title,
+      department: r.department,
+      creditHour: r.credit_hour,
+    })));
+  } catch (err) {
+    console.error("GET /api/head/courses error:", err.message);
+    return res.status(500).json({ message: "Database error loading head courses", error: err.message });
+  }
+});
+
+app.post("/api/head/courses", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const courseCode = pickFirst(body, ["courseCode", "course_code", "code", "id"]);
+    const courseTitle = pickFirst(body, ["courseName", "course_name", "title", "name", "courseTitle"]);
+    const department = pickFirst(body, ["department", "dept"], "Information Technology");
+    const creditHour = pickFirst(body, ["creditHour", "credit_hour", "credits", "credit"], "");
+
+    if (!courseCode || !courseTitle) {
+      return res.status(400).json({ message: "Course code and title are required" });
+    }
+
+    const pool = await getAllActorMysqlPool();
+    await pool.query(
+      `
+      INSERT INTO head_courses (course_code, course_title, department, credit_hour, extra_json)
+      VALUES (?, ?, ?, ?, ?)
+      ON DUPLICATE KEY UPDATE
+        course_title = VALUES(course_title),
+        department = VALUES(department),
+        credit_hour = VALUES(credit_hour),
+        extra_json = VALUES(extra_json)
+      `,
+      [courseCode, courseTitle, department, creditHour, JSON.stringify(body)]
+    );
+
+    return res.status(201).json({
+      success: true,
+      message: "ኮርስ በትክክል ተመዝግቧል።",
+      course: { id: courseCode, courseCode, title: courseTitle, department, creditHour },
+    });
+  } catch (err) {
+    console.error("POST /api/head/courses error:", err.message);
+    return res.status(500).json({ message: "Database error saving course", error: err.message });
+  }
+});
+
+// --- Generic All-Actor / Head Registrations (Assignments, Grades, etc. -> MySQL) ---
 app.post("/api/head/registrations", async (req, res) => {
   try {
     const body = req.body || {};
-    const regType = String(body.type || body.regType || "general").trim();
-    const regKey = String(body.key || body.regKey || body.code || body.id || "").trim();
-    if (!regKey) {
-      return res.status(400).json({ message: "Registration key/code is required" });
-    }
-    const pool = await getHeadMysqlPool();
-    const serialized = JSON.stringify(body.data || body);
+    const regType = pickFirst(body, ["type", "regType", "category", "action"], "general");
+    const regKey = pickFirst(
+      body,
+      ["key", "regKey", "code", "staffCode", "studentId", "courseCode", "id"],
+      regType + "_" + Date.now()
+    );
+    const pool = await getAllActorMysqlPool();
+    const payload = body.data && typeof body.data === "object" ? body.data : body;
     await pool.query(
       `
       INSERT INTO head_registrations (reg_type, reg_key, payload_json)
@@ -2576,44 +2723,29 @@ app.post("/api/head/registrations", async (req, res) => {
         reg_type = VALUES(reg_type),
         payload_json = VALUES(payload_json)
       `,
-      [regType, regKey, serialized]
+      [regType, regKey, JSON.stringify(payload)]
     );
-    return res.status(201).json({ success: true, regType, regKey, data: body.data || body });
+    return res.status(201).json({ success: true, regType, regKey, data: payload });
   } catch (err) {
     console.error("POST /api/head/registrations error:", err.message);
-    return res.status(500).json({ message: "MySQL error saving head registration", error: err.message });
+    return res.status(500).json({ message: "Database error saving registration", error: err.message });
   }
 });
 
 app.get("/api/head/registrations", async (req, res) => {
   try {
-    const pool = await getHeadMysqlPool();
+    const pool = await getAllActorMysqlPool();
     const typeFilter = String(req.query.type || "").trim();
     const [rows] = typeFilter
       ? await pool.query("SELECT id, reg_type, reg_key, payload_json, updated_at FROM head_registrations WHERE reg_type = ? ORDER BY id DESC", [typeFilter])
       : await pool.query("SELECT id, reg_type, reg_key, payload_json, updated_at FROM head_registrations ORDER BY id DESC");
-    const items = rows.map((r) => {
-      let parsed = {};
-      try { parsed = JSON.parse(r.payload_json); } catch (_) {}
-      return { id: r.id, type: r.reg_type, key: r.reg_key, data: parsed, updatedAt: r.updated_at };
-    });
-    return res.status(200).json(items);
+    return res.status(200).json(rows.map((r) => {
+      let data = {};
+      try { data = JSON.parse(r.payload_json); } catch (_) {}
+      return { id: r.id, type: r.reg_type, key: r.reg_key, data, updatedAt: r.updated_at };
+    }));
   } catch (err) {
     console.error("GET /api/head/registrations error:", err.message);
-    return res.status(500).json({ message: "MySQL error loading head registrations", error: err.message });
+    return res.status(500).json({ message: "Database error loading registrations", error: err.message });
   }
 });
-
-app.listen(PORT, "0.0.0.0", () => {
-  syncITStudentsInDB();
-    pool.query("SELECT 1")
-      .then(() => console.log("[db-startup-check] MySQL connected successfully"))
-      .catch((e) => console.error("[db-startup-check] MySQL failed:", e && (e.code || e.message) ? (e.code ? e.code + ": " + e.message : e.message) : e));
-    console.log(`Server listening on port ${PORT}`);
-    if (process.env.TELEGRAM_BOT_TOKEN && typeof startTelegramBot === "function") {
-      startTelegramBot({ pool, defaultPassword: DEFAULT_STUDENT_PASSWORD, jwtSecret: JWT_SECRET });
-    }
-  });
-}
-
-startServer();
