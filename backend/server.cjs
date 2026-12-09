@@ -471,6 +471,96 @@ async function seedDefaultStaffUsers() {
   }
 }
 
+
+// === GUARANTEED_POST_STUDENTS_ROUTE ===
+app.post(["/api/students", "/students"], async (req, res) => {
+  try {
+    const body = req.body || {};
+    const studentCode = String(
+      body.institution_student_id ||
+      body.studentId ||
+      body.student_id ||
+      body.studentCode ||
+      body.student_code ||
+      body.code ||
+      body.id ||
+      body.username ||
+      ""
+    ).trim();
+    const fullName = String(
+      body.full_name ||
+      body.fullName ||
+      body.name ||
+      body.studentName ||
+      body.student_name ||
+      ""
+    ).trim();
+    const department = String(body.department || body.dept || "Information Technology").trim();
+    const yearVal = String(
+      body.year_of_study ||
+      body.batchYear ||
+      body.batch_year ||
+      body.year ||
+      body.academicYear ||
+      body.yearLabel ||
+      ""
+    ).trim();
+    const semVal = String(body.semester || body.sem || body.semesterLabel || "").trim();
+    const password = String(body.password || body.pass || "1234").trim();
+
+    if (!studentCode || !fullName) {
+      return res.status(400).json({ message: "Student ID and full name are required" });
+    }
+
+    if (typeof getAllActorMysqlPool === "function") {
+      const pool = await getAllActorMysqlPool();
+      await pool.query(
+        `
+        INSERT INTO head_students (student_code, full_name, department, batch_year, extra_json)
+        VALUES (?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+          full_name = VALUES(full_name),
+          department = VALUES(department),
+          batch_year = VALUES(batch_year),
+          extra_json = VALUES(extra_json)
+        `,
+        [
+          studentCode,
+          fullName,
+          department,
+          [yearVal, semVal].filter(Boolean).join(" / "),
+          JSON.stringify({ ...body, institution_student_id: studentCode, year_of_study: yearVal, semester: semVal, password }),
+        ]
+      );
+    }
+
+    const student = {
+      id: studentCode,
+      institution_student_id: studentCode,
+      studentId: studentCode,
+      student_id: studentCode,
+      code: studentCode,
+      fullName,
+      full_name: fullName,
+      name: fullName,
+      department,
+      year_of_study: yearVal,
+      year: yearVal,
+      semester: semVal,
+      batchYear: [yearVal, semVal].filter(Boolean).join(" / "),
+    };
+
+    return res.status(201).json({
+      success: true,
+      message: "ተማሪ በትክክል ተመዝግቧል።",
+      student,
+    });
+  } catch (err) {
+    console.error("POST /api/students error:", err.message);
+    return res.status(500).json({ message: "Database error saving student", error: err.message });
+  }
+});
+
 app.get("/api/health", async (_req, res) => {
   try {
     await pool.query("SELECT 1");
