@@ -1,3 +1,26 @@
+
+// === ENFORCE_HEAD_REGISTERED_TEACHERS_ONLY ===
+function isTeacherRegisteredByHead(codeOrUser) {
+  try {
+    const rawCode = typeof codeOrUser === "string" ? codeOrUser : (codeOrUser?.teacherId || codeOrUser?.code || codeOrUser?.id || codeOrUser?.username || "");
+    const target = String(rawCode || "").trim().toLowerCase();
+    if (!target) return false;
+    const keys = ["head_teachers", "department_head_teachers", "registeredTeachers", "teachers", "headTeachers"];
+    for (const k of keys) {
+      const raw = localStorage.getItem(k);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.teachers) ? parsed.teachers : []);
+      if (arr.some((t) => {
+        const c = String(typeof t === "string" ? t : (t?.teacherId || t?.code || t?.id || t?.username || "")).trim().toLowerCase();
+        return c === target;
+      })) return true;
+    }
+    return false;
+  } catch (_) {
+    return false;
+  }
+}
 import React, { useCallback, useEffect, useState } from "react";
 import "./index.css";
 import AdminDashboard from "./AdminDashboard";
