@@ -76,7 +76,7 @@ export default function DeanDashboard({ user, onLogout }) {
     setHeadSubmitting(true);
     setStatusMsg("");
     try {
-const data = await apiFetch("/register-authority", {
+const data = await apiFetch("/api/staff/register-authority", {
         method: "POST",
         body: JSON.stringify({
           staff_code: headStaffCode.trim(),
