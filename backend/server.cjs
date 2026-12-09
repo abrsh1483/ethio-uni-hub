@@ -2869,3 +2869,5 @@ app.get("/api/students", async (req, res) => {
     return res.status(500).json({ message: "Database error loading students", error: err.message });
   }
 });
+
+}
