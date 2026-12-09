@@ -12,15 +12,30 @@ function safeReadJson(key, fallback) {
 }
 
 
+
+
 // DEAN_HEAD_HELPERS_START
 function getAuthTokenForDean() {
   try {
     return (
       window.localStorage.getItem("token") ||
       window.localStorage.getItem("authToken") ||
+      window.localStorage.getItem("inu_token") ||
       window.sessionStorage.getItem("token") ||
       ""
     );
+  } catch {
+    return "";
+  }
+}
+
+function getDeanApiBase() {
+  try {
+    const envUrl = (typeof import.meta !== "undefined" && import.meta.env && (import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL)) || "";
+    const winUrl = window.API_BASE_URL || window.__API_BASE__ || "";
+    const fallbackUrl = "";
+    const raw = (envUrl || winUrl || fallbackUrl || "").trim().replace(/\/+$/, "");
+    return raw;
   } catch {
     return "";
   }
@@ -91,7 +106,9 @@ export default function DeanDashboard({ user, onLogout }) {
       const headers = { "Content-Type": "application/json" };
       if (token) headers["Authorization"] = "Bearer " + token;
 
-      const res = await fetch("/api/register-authority", {
+      const baseUrl = getDeanApiBase();
+      const endpoint = (baseUrl ? baseUrl : "") + "/api/register-authority";
+      const res = await fetch(endpoint, {
         method: "POST",
         headers,
         body: JSON.stringify({
