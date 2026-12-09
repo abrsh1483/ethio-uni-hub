@@ -1,3 +1,20 @@
+// === SAFE_FETCH_LOCAL_FALLBACK ===
+async function safeApiFetch(url, options = {}, fallbackData = null) {
+  try {
+    const res = await fetch(url, options);
+    if (!res.ok) return fallbackData;
+    const text = await res.text();
+    if (!text) return fallbackData;
+    try {
+      return JSON.parse(text);
+    } catch (_) {
+      return fallbackData;
+    }
+  } catch (_) {
+    return fallbackData;
+  }
+}
+
 const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 
 const API_BASE = ENV_ORIGIN

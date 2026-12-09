@@ -1,3 +1,20 @@
+// === SAFE_FETCH_LOCAL_FALLBACK ===
+async function safeApiFetch(url, options = {}, fallbackData = null) {
+  try {
+    const res = await fetch(url, options);
+    if (!res.ok) return fallbackData;
+    const text = await res.text();
+    if (!text) return fallbackData;
+    try {
+      return JSON.parse(text);
+    } catch (_) {
+      return fallbackData;
+    }
+  } catch (_) {
+    return fallbackData;
+  }
+}
+
 // STUDENT_SAFE_RENDER_GUARD
 import React, { useEffect, useRef, useState } from "react";
 import { DISTRIBUTED_SYSTEMS_EXAM_BANK, gradeExamSubmission } from "./distributedSystemsExamBank";

@@ -1,3 +1,20 @@
+// === SAFE_FETCH_LOCAL_FALLBACK ===
+async function safeApiFetch(url, options = {}, fallbackData = null) {
+  try {
+    const res = await fetch(url, options);
+    if (!res.ok) return fallbackData;
+    const text = await res.text();
+    if (!text) return fallbackData;
+    try {
+      return JSON.parse(text);
+    } catch (_) {
+      return fallbackData;
+    }
+  } catch (_) {
+    return fallbackData;
+  }
+}
+
 import { useEffect, useState } from "react";
 import * as apiModule from "../api";
 
