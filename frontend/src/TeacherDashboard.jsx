@@ -1,6 +1,20 @@
 import React from "react";
 import { useEffect, useMemo, useState } from "react";
 
+function __enforceNumbersOnly(val, allowDecimal = true) {
+  const raw = String(val ?? "");
+  if (!allowDecimal) return raw.replace(/[^0-9]/g, "");
+  const cleaned = raw.replace(/[^0-9.]/g, "");
+  const parts = cleaned.split(".");
+  return parts.length > 1 ? parts[0] + "." + parts.slice(1).join("") : cleaned;
+}
+
+function __enforceLettersOnly(val) {
+  const raw = String(val ?? "");
+  // Allow Latin letters, Ethiopic letters, spaces, apostrophes, and hyphens; block digits
+  return raw.replace(/[0-9]/g, "").replace(/[^A-Za-zሀ-፿s'-]/g, "");
+}
+
 const ENV_ORIGIN = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 const API_BASE = ENV_ORIGIN
   ? ENV_ORIGIN.endsWith("/api")
@@ -117,6 +131,7 @@ function BatchButtonSelector({ students = [], courses = [], onSendBatchStudents 
       ).trim();
 
       if (!sid && !name) continue;
+      if (/^[A-Za-zሀ-፿]{1,2}$/.test(name)) continue;
       const key = (sid || name).toLowerCase() + "::" + batch.toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
@@ -145,6 +160,7 @@ function BatchButtonSelector({ students = [], courses = [], onSendBatchStudents 
             const name = String(item.fullName || item.full_name || item.name || "").trim();
             const batch = String(item.batch || item.batchName || item.batch_name || item.semBatch || "General Batch").trim();
             if (!sid && !name) continue;
+      if (/^[A-Za-zሀ-፿]{1,2}$/.test(name)) continue;
             const uKey = (sid || name).toLowerCase() + "::" + batch.toLowerCase();
             if (seen.has(uKey)) continue;
             seen.add(uKey);
@@ -301,6 +317,49 @@ function BatchButtonSelector({ students = [], courses = [], onSendBatchStudents 
       )}
     </div>
   );
+}
+
+
+if (typeof window !== "undefined" && !window.__FIELD_TYPE_GUARDS_INSTALLED__) {
+  window.__FIELD_TYPE_GUARDS_INSTALLED__ = true;
+  document.addEventListener("input", (e) => {
+    const el = e.target;
+    if (!el || (el.tagName !== "INPUT" && el.tagName !== "TEXTAREA")) return;
+    if (el.type === "password" || el.type === "checkbox" || el.type === "radio" || el.type === "file") return;
+
+    const meta = [
+      el.name || "",
+      el.id || "",
+      el.placeholder || "",
+      el.getAttribute("aria-label") || "",
+      (el.closest && el.closest("label") ? el.closest("label").textContent : "") || "",
+      (el.parentElement ? el.parentElement.textContent : "") || "",
+    ].join(" ").toLowerCase();
+
+    const isScoreOrNumber =
+      el.type === "number" ||
+      el.inputMode === "numeric" ||
+      el.inputMode === "decimal" ||
+      /\b(mid|assignment|asg|final|score|mark|grade|total|min|minutes|count|age|phone|tel|qty|quantity|amount|price|year|semester|sem|verification)\b/.test(meta);
+
+    const isNameField =
+      !isScoreOrNumber &&
+      /\b(name|fullname|full_name|studentname|teachername|headname|ስም|ሙሉ ስም)\b/.test(meta);
+
+    if (isScoreOrNumber) {
+      const next = __enforceNumbersOnly(el.value, !/\b(min|minutes|year|semester|sem|count|qty|age)\b/.test(meta));
+      if (next !== el.value) {
+        el.value = next;
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    } else if (isNameField) {
+      const next = __enforceLettersOnly(el.value);
+      if (next !== el.value) {
+        el.value = next;
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+  }, true);
 }
 
 export default function TeacherDashboard({

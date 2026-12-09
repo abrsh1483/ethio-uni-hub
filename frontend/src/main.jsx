@@ -3,6 +3,20 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
 
+function __enforceNumbersOnly(val, allowDecimal = true) {
+  const raw = String(val ?? "");
+  if (!allowDecimal) return raw.replace(/[^0-9]/g, "");
+  const cleaned = raw.replace(/[^0-9.]/g, "");
+  const parts = cleaned.split(".");
+  return parts.length > 1 ? parts[0] + "." + parts.slice(1).join("") : cleaned;
+}
+
+function __enforceLettersOnly(val) {
+  const raw = String(val ?? "");
+  // Allow Latin letters, Ethiopic letters, spaces, apostrophes, and hyphens; block digits
+  return raw.replace(/[0-9]/g, "").replace(/[^A-Za-zሀ-፿s'-]/g, "");
+}
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <App />

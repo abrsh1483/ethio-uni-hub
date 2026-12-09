@@ -2,6 +2,20 @@
 import React, { useEffect, useRef, useState } from "react";
 import { DISTRIBUTED_SYSTEMS_EXAM_BANK, gradeExamSubmission } from "./distributedSystemsExamBank";
 
+function __enforceNumbersOnly(val, allowDecimal = true) {
+  const raw = String(val ?? "");
+  if (!allowDecimal) return raw.replace(/[^0-9]/g, "");
+  const cleaned = raw.replace(/[^0-9.]/g, "");
+  const parts = cleaned.split(".");
+  return parts.length > 1 ? parts[0] + "." + parts.slice(1).join("") : cleaned;
+}
+
+function __enforceLettersOnly(val) {
+  const raw = String(val ?? "");
+  // Allow Latin letters, Ethiopic letters, spaces, apostrophes, and hyphens; block digits
+  return raw.replace(/[0-9]/g, "").replace(/[^A-Za-zሀ-፿s'-]/g, "");
+}
+
 const EXAMS_KEY = "ethio_uni_hub_published_exams_v1";
 const AVAIL_EXAMS_KEY = "ethio_uni_hub_student_available_exams_v1";
 const SUBS_KEY = "ethio_uni_hub_exam_submissions_v1";
