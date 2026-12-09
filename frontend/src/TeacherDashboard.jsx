@@ -7,11 +7,23 @@ const PUBLISHED_EXAMS_KEY = "ethio_uni_hub_published_exams_v1";
 const TEACHER_QUESTIONS_KEY = "ethio_uni_hub_teacher_questions_v1";
 const TEACHER_UPLOADS_KEY = "ethio_uni_hub_teacher_uploads_v1";
 const TEACHER_GRADES_KEY = "ethio_uni_hub_teacher_grades_v1";
+const CLEAN_STUDENTS_KEY = "ethio_uni_hub_clean_students_v1";
 
-const DEFAULT_HEAD_BATCH_STUDENTS = [
+const KNOWN_TEACHER_NAME_PATTERNS = [
+  /^dr\.?\s/i,
+  /agerie/i,
+  /nigusu/i,
+  /bitew/i,
+  /anteneh/i,
+  /simachew/i,
+  /yirga/i,
+  /t_/i
+];
+
+const DEFAULT_CLEAN_STUDENTS = [
   {
     batch: "SEM2-BATCH-2",
-    course: "ITec3102 - Introduction to distributed system",
+    course: "ITEC3102",
     studentId: "INU1600659",
     fullName: "ABEBAW YIHUN WORKNEH",
     teacher: "Agerie B. (T_AGERIE)",
@@ -46,6 +58,18 @@ function safeWriteJson(key, value) {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch {}
+}
+
+function isLikelyTeacherEntry(studentId, fullName) {
+  const idStr = String(studentId || "").trim();
+  const nameStr = String(fullName || "").trim();
+  if (!idStr || idStr.toUpperCase() === "N/A") return true;
+  for (const pat of KNOWN_TEACHER_NAME_PATTERNS) {
+    if (pat.test(nameStr) || pat.test(idStr)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function allowOnlyNumberKeyDown(e) {
@@ -179,12 +203,12 @@ function extractStudentsDeep(val, inheritedMeta, outList) {
     ""
   ).trim();
 
-  if (sid || fname) {
+  if (sid && fname && !isLikelyTeacherEntry(sid, fname)) {
     outList.push({
       batch: nextMeta.batch || "SEM2-BATCH-2",
-      course: nextMeta.course || "ITec3102 - Introduction to distributed system",
-      studentId: sid || "N/A",
-      fullName: fname || sid,
+      course: nextMeta.course || "ITEC3102",
+      studentId: sid,
+      fullName: fname,
       teacher: nextMeta.teacher,
     });
   }
@@ -197,11 +221,12 @@ function extractStudentsDeep(val, inheritedMeta, outList) {
   }
 }
 
-function dedupeStudents(list) {
+function cleanAndDedupeStudents(list) {
   const seen = new Set();
   return list.filter((s) => {
-    if (!s || (!s.studentId && !s.fullName)) return false;
-    const key = (s.batch || "") + "|" + (s.course || "") + "|" + (s.studentId || "") + "|" + (s.fullName || "");
+    if (!s || !s.studentId || !s.fullName) return false;
+    if (isLikelyTeacherEntry(s.studentId, s.fullName)) return false;
+    const key = (s.batch || "") + "|" + s.studentId.toUpperCase() + "|" + s.fullName.toUpperCase();
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -225,7 +250,7 @@ function readStudentsFromWebStorages() {
       }
     } catch {}
   }
-  return dedupeStudents(collected);
+  return cleanAndDedupeStudents(collected);
 }
 
 async function fetchStudentsFromBackendApi() {
@@ -245,13 +270,13 @@ async function fetchStudentsFromBackendApi() {
       }
     } catch {}
   }
-  return dedupeStudents(collected);
+  return cleanAndDedupeStudents(collected);
 }
 
 function resolveInitialStudentList() {
   const stored = readStudentsFromWebStorages();
   if (stored.length > 0) return stored;
-  return DEFAULT_HEAD_BATCH_STUDENTS;
+  return DEFAULT_CLEAN_STUDENTS;
 }
 
 function buildInitialQuestionBank() {
@@ -290,6 +315,7 @@ export default function TeacherDashboard({ user, onLogout }) {
   const [selectedStudentId, setSelectedStudentId] = useState("INU1600659");
   const [courseCodeInput, setCourseCodeInput] = useState("ITEC3102");
   const [gradeCourseSlot, setGradeCourseSlot] = useState("");
+  const [cleanNoticeMsg, setCleanNoticeMsg] = useState("");
 
   const [midScoreInput, setMidScoreInput] = useState("");
   const [assignmentScoreInput, setAssignmentScoreInput] = useState("");
@@ -350,14 +376,38 @@ export default function TeacherDashboard({ user, onLogout }) {
   async function syncAllSentStudents() {
     const storageStudents = readStudentsFromWebStorages();
     const apiStudents = await fetchStudentsFromBackendApi();
-    const merged = dedupeStudents([...storageStudents, ...apiStudents]);
+    const merged = cleanAndDedupeStudents([...storageStudents, ...apiStudents]);
     if (merged.length > 0) {
       setStudentList(merged);
+      safeWriteJson(CLEAN_STUDENTS_KEY, merged);
       setSelectedStudentId((prev) => prev || merged[0].studentId);
       setGradeBatchCode((prev) => prev || merged[0].batch || "SEM2-BATCH-2");
       return;
     }
-    setStudentList(DEFAULT_HEAD_BATCH_STUDENTS);
+    setStudentList(DEFAULT_CLEAN_STUDENTS);
+    safeWriteJson(CLEAN_STUDENTS_KEY, DEFAULT_CLEAN_STUDENTS);
+  }
+
+  function handlePurgeOldTeachersAndPolluted() {
+    try {
+      const keysToRemove = [];
+      for (let i = 0; i < window.localStorage.length; i += 1) {
+        const k = window.localStorage.key(i);
+        if (!k) continue;
+        const lk = k.toLowerCase();
+        if (lk.includes("batch") || lk.includes("student") || lk.includes("assign") || lk.includes("head")) {
+          keysToRemove.push(k);
+        }
+      }
+      for (const k of keysToRemove) {
+        window.localStorage.removeItem(k);
+      }
+    } catch {}
+    setStudentList(DEFAULT_CLEAN_STUDENTS);
+    safeWriteJson(CLEAN_STUDENTS_KEY, DEFAULT_CLEAN_STUDENTS);
+    setSelectedStudentId("INU1600659");
+    setGradeBatchCode("SEM2-BATCH-2");
+    setCleanNoticeMsg("ቀድሞ የገቡ የመምህር ስሞች እና የተቀላቀሉ ዝርዝሮች ጸድተዋል።");
   }
 
   useEffect(() => {
@@ -679,6 +729,13 @@ export default function TeacherDashboard({ user, onLogout }) {
           >
             አድስ
           </button>
+          <button
+            type="button"
+            onClick={handlePurgeOldTeachersAndPolluted}
+            style={{ padding: "9px 14px", borderRadius: "8px", background: "#d97706", color: "#fff", border: "none", cursor: "pointer", fontWeight: "700" }}
+          >
+            የቆዩትን አጽዳ
+          </button>
           {typeof onLogout === "function" && (
             <button type="button" onClick={onLogout} style={{ padding: "9px 14px", borderRadius: "8px", background: "#dc2626", color: "#fff", border: "none", cursor: "pointer", fontWeight: "600" }}>
               ውጣ
@@ -686,6 +743,12 @@ export default function TeacherDashboard({ user, onLogout }) {
           )}
         </div>
       </div>
+
+      {cleanNoticeMsg && (
+        <div style={{ marginTop: "10px", padding: "10px 14px", borderRadius: "8px", background: "rgba(217,119,6,0.2)", border: "1px solid #d97706", color: "#fde68a", fontSize: "0.9rem", fontWeight: "600" }}>
+          {cleanNoticeMsg}
+        </div>
+      )}
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "10px", marginTop: "14px" }}>
         {navItems.map((item) => {
