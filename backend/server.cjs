@@ -1416,7 +1416,7 @@ app.get("/api/staff/students", authenticateToken, async (req, res) => {
         return res.json([]);
       }
       const deptFiltered = rows.filter((s) => s.department && sameDept(s.department, myDept));
-      const finalList = deptFiltered.length > 0 ? deptFiltered : IT_2ND_II_STUDENTS;
+      const finalList = deptFiltered;
       return res.json(
         finalList.map((s, idx) => ({
           ...s,
