@@ -48,10 +48,7 @@ app.post("/api/staff/login", async (req, res, next) => {
 
     if (!code || typeof getAllActorMysqlPool !== "function") {
       return next();
-    } catch (err) {
-    return next();
-  }
-}
+    }
 
     const pool = await getAllActorMysqlPool();
     const [rows] = await pool.query(
@@ -86,9 +83,12 @@ app.post("/api/staff/login", async (req, res, next) => {
           },
         });
       }
-      return next();
+    }
+    return next();
+  } catch (err) {
+    return next();
   }
-}
+});
 
 function optionalStudentFromReq(req) {
   const authHeader = req.headers["authorization"] || "";
