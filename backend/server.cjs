@@ -827,7 +827,7 @@ app.post("/api/auth/login", handleStudentLogin);
 
 const IT_STUDENT_ROSTER = [
   {
-    {},
+    
   {
     "institution_student_id": "INU1600700",
     "full_name": "ABRHAM BIRHAN GETAHUN"
@@ -2242,7 +2242,7 @@ app.post("/api/student/exams/:examId/submit", authenticateToken, async (req, res
       return res.status(403).json({ error: "Only students can submit exams." });
     }
     const examId = Number(req.params.examId);
-    const { answers = {}, tab_exit_count = 0, auto_submitted = false } = req.body || {};
+    const { answers =  tab_exit_count = 0, auto_submitted = false } = req.body || {};
 
     const [rows] = await pool.query("SELECT * FROM exams WHERE exam_id = ? LIMIT 1", [examId]);
     const exam = rows[0];
