@@ -757,6 +757,131 @@ app.post("/api/students/login", handleMysqlStudentLoginFallback);
 
 
 
+
+// === MYSQL_HEAD_COURSES_ROUTES ===
+async function ensureHeadCoursesTable(pool) {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS head_courses (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      course_code VARCHAR(120) NOT NULL UNIQUE,
+      course_title VARCHAR(255) NOT NULL,
+      department VARCHAR(255) NOT NULL DEFAULT 'Information Technology',
+      year_label VARCHAR(60) NOT NULL DEFAULT '1',
+      semester_label VARCHAR(60) NOT NULL DEFAULT '1',
+      extra_json LONGTEXT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+}
+
+function formatHeadCourse(r) {
+  const yearVal = r.year_label || "1";
+  const semVal = r.semester_label || "1";
+  return {
+    id: r.course_code,
+    courseCode: r.course_code,
+    course_code: r.course_code,
+    code: r.course_code,
+    title: r.course_title,
+    courseTitle: r.course_title,
+    course_title: r.course_title,
+    name: r.course_title,
+    department: r.department || "Information Technology",
+    year: yearVal,
+    year_of_study: yearVal,
+    semester: semVal,
+    yearSemester: yearVal + " / " + semVal,
+    created_at: r.created_at,
+  };
+}
+
+app.get("/api/courses", async (req, res, next) => {
+  try {
+    if (typeof getAllActorMysqlPool === "function") {
+      const pool = await getAllActorMysqlPool();
+      await ensureHeadCoursesTable(pool);
+      const [rows] = await pool.query(
+        "SELECT id, course_code, course_title, department, year_label, semester_label, created_at FROM head_courses ORDER BY id DESC"
+      );
+      if (Array.isArray(rows) && rows.length > 0) {
+        return res.status(200).json(rows.map(formatHeadCourse));
+      }
+    }
+  } catch (err) {
+    console.error("GET /api/courses MySQL error:", err.message);
+  }
+  return next();
+});
+
+app.post("/api/courses", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const courseCode = String(
+      body.courseCode || body.course_code || body.code || body.id || ""
+    ).trim();
+    const courseTitle = String(
+      body.courseTitle || body.course_title || body.title || body.courseName || body.course_name || body.name || ""
+    ).trim();
+    const department = String(
+      body.department || body.dept || body.departmentName || "Information Technology"
+    ).trim();
+    const yearLabel = String(
+      body.year || body.year_of_study || body.yearLabel || body.batchYear || "1"
+    ).trim();
+    const semesterLabel = String(
+      body.semester || body.sem || body.semesterLabel || "1"
+    ).trim();
+
+    if (!courseCode || !courseTitle) {
+      return res.status(400).json({ message: "Course code and course title are required" });
+    }
+
+    if (typeof getAllActorMysqlPool === "function") {
+      const pool = await getAllActorMysqlPool();
+      await ensureHeadCoursesTable(pool);
+      await pool.query(
+        `
+        INSERT INTO head_courses (course_code, course_title, department, year_label, semester_label, extra_json)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+          course_title = VALUES(course_title),
+          department = VALUES(department),
+          year_label = VALUES(year_label),
+          semester_label = VALUES(semester_label),
+          extra_json = VALUES(extra_json)
+        `,
+        [courseCode, courseTitle, department, yearLabel, semesterLabel, JSON.stringify(body)]
+      );
+
+      const [rows] = await pool.query(
+        "SELECT id, course_code, course_title, department, year_label, semester_label, created_at FROM head_courses ORDER BY id DESC"
+      );
+      const courses = rows.map(formatHeadCourse);
+      const course =
+        courses.find((c) => String(c.courseCode).toLowerCase() === courseCode.toLowerCase()) ||
+        formatHeadCourse({
+          course_code: courseCode,
+          course_title: courseTitle,
+          department,
+          year_label: yearLabel,
+          semester_label: semesterLabel,
+        });
+
+      return res.status(201).json({
+        success: true,
+        message: "ኮርስ በትክክል ተመዝግቧል።",
+        course,
+        courses,
+      });
+    }
+
+    return res.status(503).json({ message: "Database pool unavailable" });
+  } catch (err) {
+    console.error("POST /api/courses error:", err.message);
+    return res.status(500).json({ message: "Database error saving course", error: err.message });
+  }
+});
+
 app.get("/api/health", async (_req, res) => {
   try {
     await pool.query("SELECT 1");
