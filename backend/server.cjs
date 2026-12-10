@@ -24,6 +24,20 @@ app.use(
     credentials: true,
   })
 );
+
+function authenticateToken(req, res, next) {
+  try {
+    const authHeader = req.headers["authorization"] || "";
+    const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+    if (token) {
+      try {
+        req.user = jwt.verify(token, JWT_SECRET);
+      } catch (_) {}
+    }
+  } catch (_) {}
+  return next();
+}
+
 app.use(express.json({ limit: "15mb" }));
 
 // === DIRECT_MYSQL_STAFF_TEACHER_LOGIN ===
