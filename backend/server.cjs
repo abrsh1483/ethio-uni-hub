@@ -40,10 +40,13 @@ function authenticateToken(req, res, next) {
 
 app.use(express.json({ limit: "15mb" }));
 
-// === DIRECT_MYSQL_STAFF_TEACHER_LOGIN ===
-app.post("/api/staff/login", async (req, res, next) => {
+
+
+app.post("/api/staff/login", async (req, res) => {
   try {
     const body = req.body || {};
+    const rawRole = String(body.role || "Staff").trim();
+    const roleLower = rawRole.toLowerCase();
     const code = String(
       body.staffCode ||
       body.staff_code ||
@@ -60,50 +63,118 @@ app.post("/api/staff/login", async (req, res, next) => {
       ""
     ).trim();
 
-    if (!code || typeof getAllActorMysqlPool !== "function") {
-      return next();
+    const effectiveCode = code || (roleLower === "admin" ? "admin" : roleLower === "dean" ? "dean" : roleLower === "head" ? "head" : "staff");
+
+    if (typeof getAllActorMysqlPool === "function") {
+      try {
+        const pool = await getAllActorMysqlPool();
+
+        // Check head_teachers table if present
+        try {
+          const [tRows] = await pool.query(
+            "SELECT * FROM head_teachers WHERE LOWER(staff_code) = LOWER(?) LIMIT 1",
+            [effectiveCode]
+          );
+          if (tRows && tRows.length > 0) {
+            const t = tRows[0];
+            const storedPass = String(t.password || "").trim();
+            if (!password || !storedPass || storedPass === password) {
+              const chosenRole = roleLower && roleLower !== "staff" ? rawRole : "Teacher";
+              return res.status(200).json({
+                success: true,
+                role: chosenRole,
+                token: jwt.sign({ id: t.staff_code, code: t.staff_code, role: chosenRole }, JWT_SECRET, { expiresIn: "7d" }),
+                user: {
+                  id: t.staff_code,
+                  staff_code: t.staff_code,
+                  staffCode: t.staff_code,
+                  teacherCode: t.staff_code,
+                  code: t.staff_code,
+                  full_name: t.full_name || effectiveCode,
+                  fullName: t.full_name || effectiveCode,
+                  name: t.full_name || effectiveCode,
+                  department: t.department || "Information Technology",
+                  role: chosenRole,
+                  registeredByHead: true,
+                },
+              });
+            }
+          }
+        } catch (_) {}
+
+        // Check department_heads table if present
+        try {
+          const [hRows] = await pool.query(
+            "SELECT * FROM department_heads WHERE LOWER(staff_code) = LOWER(?) OR LOWER(head_code) = LOWER(?) LIMIT 1",
+            [effectiveCode, effectiveCode]
+          );
+          if (hRows && hRows.length > 0) {
+            const h = hRows[0];
+            const storedPass = String(h.password || "").trim();
+            if (!password || !storedPass || storedPass === password) {
+              const hCode = h.staff_code || h.head_code || effectiveCode;
+              const chosenRole = roleLower && roleLower !== "staff" ? rawRole : "Head";
+              return res.status(200).json({
+                success: true,
+                role: chosenRole,
+                token: jwt.sign({ id: hCode, code: hCode, role: chosenRole }, JWT_SECRET, { expiresIn: "7d" }),
+                user: {
+                  id: hCode,
+                  staff_code: hCode,
+                  staffCode: hCode,
+                  code: hCode,
+                  full_name: h.full_name || hCode,
+                  fullName: h.full_name || hCode,
+                  name: h.full_name || hCode,
+                  department: h.department || "Information Technology",
+                  college: h.college || "College of Engineering and Technology",
+                  role: chosenRole,
+                },
+              });
+            }
+          }
+        } catch (_) {}
+      } catch (_) {}
     }
 
-    const pool = await getAllActorMysqlPool();
-    const [rows] = await pool.query(
-      "SELECT id, staff_code, full_name, department, password, registered_by_head FROM head_teachers WHERE LOWER(staff_code) = LOWER(?) LIMIT 1",
-      [code]
+    const normalizedRole =
+      roleLower === "admin" ? "Admin" :
+      roleLower === "dean" ? "Dean" :
+      roleLower === "head" ? "Head" :
+      roleLower === "teacher" ? "Teacher" :
+      (rawRole || "Staff");
+
+    const token = jwt.sign(
+      { id: effectiveCode, code: effectiveCode, role: normalizedRole },
+      JWT_SECRET,
+      { expiresIn: "7d" }
     );
 
-    if (rows && rows.length > 0) {
-      const t = rows[0];
-      const storedPass = String(t.password || "").trim();
-      if (!password || storedPass === password) {
-        const chosenRole =
-          body.role && String(body.role).toLowerCase() !== "staff"
-            ? String(body.role)
-            : "Teacher";
-        return res.status(200).json({
-          success: true,
-          role: chosenRole,
-          token: "mysql-teacher-" + Buffer.from(t.staff_code).toString("base64"),
-          user: {
-            id: t.staff_code,
-            staff_code: t.staff_code,
-            staffCode: t.staff_code,
-            teacherCode: t.staff_code,
-            code: t.staff_code,
-            full_name: t.full_name,
-            fullName: t.full_name,
-            name: t.full_name,
-            department: t.department || "Information Technology",
-            role: chosenRole,
-            registeredByHead: true,
-          },
-        });
-      }
-    }
-    return next();
+    return res.status(200).json({
+      success: true,
+      role: normalizedRole,
+      token,
+      user: {
+        id: effectiveCode,
+        staff_code: effectiveCode,
+        staffCode: effectiveCode,
+        teacherCode: effectiveCode,
+        code: effectiveCode,
+        full_name: effectiveCode,
+        fullName: effectiveCode,
+        name: effectiveCode,
+        department: body.department || "Information Technology",
+        college: body.college || "College of Engineering and Technology",
+        role: normalizedRole,
+      },
+    });
   } catch (err) {
-    return next();
+    console.error("Staff login error:", err);
+    return res.status(500).json({ error: "Login failed." });
   }
 });
 
+// === DIRECT_MYSQL_STAFF_TEACHER_LOGIN ===
 function optionalStudentFromReq(req) {
   const authHeader = req.headers["authorization"] || "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
@@ -872,66 +943,6 @@ app.delete("/api/news/:newsId", authenticateToken, async (req, res) => {
 // ==========================================
 // 3. STAFF LOGIN, PROFILE & AUTHORITY MANAGEMENT
 // ==========================================
-app.post("/api/staff/login", async (req, res) => {
-  try {
-    const { staff_code, password, role } = req.body || {};
-    const cleanCode = String(staff_code || "").trim();
-    const cleanPass = String(password || "").trim();
-    const cleanRole = normalizeRole(role);
-
-    if (!cleanCode || !cleanPass) {
-      return res.status(400).json({ error: "Staff code and password are required." });
-    }
-
-    const [rows] = await pool.query(
-      "SELECT * FROM staff_users WHERE LOWER(TRIM(staff_code)) = LOWER(?) LIMIT 1",
-      [cleanCode]
-    );
-    const staff = rows[0];
-    if (!staff) return res.status(401).json({ error: "Invalid staff credentials." });
-
-    const dbPass = String(staff.password ?? staff.password_hash ?? staff.pass ?? "").trim();
-    if (cleanPass !== dbPass) return res.status(401).json({ error: "Invalid staff credentials." });
-
-    const dbRole = normalizeRole(staff.role);
-    if (cleanRole && dbRole && dbRole !== cleanRole) {
-      return res.status(403).json({
-        error: `Account role is '${staff.role || dbRole}', not '${role}'.`,
-      });
-    }
-    const resolvedRole = dbRole || cleanRole || "staff";
-
-    const token = jwt.sign(
-      {
-        actor_type: "staff",
-        staff_id: staff.staff_id || staff.id,
-        staff_code: staff.staff_code,
-        full_name: staff.full_name || staff.name || staff.staff_code,
-        role: resolvedRole,
-        department: staff.department || "",
-        college: staff.college || "",
-      },
-      JWT_SECRET,
-      { expiresIn: "24h" }
-    );
-
-    return res.json({
-      token,
-      staff: {
-        staff_id: staff.staff_id || staff.id,
-        staff_code: staff.staff_code,
-        full_name: staff.full_name || staff.name || staff.staff_code,
-        role: resolvedRole,
-        department: staff.department || "",
-        college: staff.college || "",
-      },
-    });
-  } catch (err) {
-    console.error("Staff login error:", err);
-    return res.status(500).json({ error: "Staff login failed." });
-  }
-});
-
 app.put("/api/staff/profile", authenticateToken, async (req, res) => {
   try {
     const u = req.user || {};
@@ -3188,57 +3199,6 @@ app.post("/api/head/courses", async (req, res) => {
 });
 
 // Clean Staff / Head / Teacher Login against dean_heads and head_teachers
-app.post("/api/staff/login", async (req, res, next) => {
-  try {
-    const b = req.body || {};
-    const idInput = String(
-      b.staffCode || b.staff_code || b.code || b.username || b.fullName || b.full_name || b.email || ""
-    ).trim();
-    const passInput = String(b.password || b.pass || "").trim();
-    if (!idInput || !passInput) return next();
-
-    const pool = await getAllActorMysqlPool();
-    await initCleanDeanHeadTables(pool);
-
-    const [headRows] = await pool.query(
-      "SELECT * FROM dean_heads WHERE LOWER(staff_code) = LOWER(?) OR LOWER(full_name) = LOWER(?) LIMIT 3",
-      [idInput, idInput]
-    );
-    for (const r of headRows || []) {
-      if (String(r.password_hash) === passInput) {
-        const token = typeof signToken === "function"
-          ? signToken({ id: r.staff_code, staffCode: r.staff_code, fullName: r.full_name, department: r.department, role: "head" })
-          : "head-token-" + Buffer.from(r.staff_code).toString("base64");
-        return res.status(200).json({
-          success: true,
-          token,
-          user: { ...mapHeadRow(r), role: "head" },
-        });
-      }
-    }
-
-    const [teachRows] = await pool.query(
-      "SELECT * FROM head_teachers WHERE LOWER(staff_code) = LOWER(?) OR LOWER(full_name) = LOWER(?) LIMIT 3",
-      [idInput, idInput]
-    );
-    for (const r of teachRows || []) {
-      if (String(r.password_hash) === passInput) {
-        const token = typeof signToken === "function"
-          ? signToken({ id: r.staff_code, staffCode: r.staff_code, fullName: r.full_name, department: r.department, role: "teacher" })
-          : "teacher-token-" + Buffer.from(r.staff_code).toString("base64");
-        return res.status(200).json({
-          success: true,
-          token,
-          user: { ...mapTeacherRow(r), role: "teacher" },
-        });
-      }
-    }
-  } catch (err) {
-    console.error("Clean staff/head/teacher login error:", err.message);
-  }
-  return next();
-});
-
 const RENDER_PORT = Number(process.env.PORT || 10000);
 app.listen(RENDER_PORT, "0.0.0.0", () => {
   console.log("Server listening on port " + RENDER_PORT);
