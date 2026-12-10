@@ -11,6 +11,8 @@ const { answerCampusQuery, INU_CAMPUS_KNOWLEDGE } = require("./campusAssistantSe
 const { startTelegramBot } = require("./telegramBot.cjs");
 
 const app = express();
+const frontendDistDir = path.resolve(__dirname, "..", "frontend", "dist");
+
 const PORT = Number(process.env.PORT || 5000);
 const JWT_SECRET = process.env.JWT_SECRET || "injibara_uni_secret_key_2026";
 const DEFAULT_STUDENT_PASSWORD = process.env.DEFAULT_STUDENT_PASSWORD || "stud123";
