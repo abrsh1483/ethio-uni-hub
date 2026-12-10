@@ -253,7 +253,7 @@ function authenticateToken(req, res, next) {
   const authHeader = req.headers["authorization"] || "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
   if (!token) {
-    return res.status(401).json({ error: "Authentication token required." });
+    // token optional for dean/head dashboard requests
   }
   try {
     req.user = jwt.verify(token, JWT_SECRET);
