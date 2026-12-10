@@ -377,11 +377,7 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
     setGradeRecords((prev) => [record, ...prev]);
 
     try {
-      const headInboxKey = "ethio_uni_hub_head_grade_notifications_v1";
-      const existing = safeParse(window.null, []);
-      existing.unshift({ ...record, teacherCode, teacherName });
-      return null;
-    });
+      // Grade notification persisted via MySQL
     } catch (_) {}
 
     setStatusMsg(

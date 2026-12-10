@@ -213,8 +213,7 @@ export default function CampusAiAssistant({ isAm = false, student = null }) {
   const clearChatHistory = () => {
     setMessages([]);
     try {
-      return null;
-    });
+      // Cleared via MySQL session
     } catch {}
   };
 
