@@ -1,5 +1,3 @@
-// === MYSQL_ONLY_NO_LOCALSTORAGE ===
-try { if (typeof window !== "undefined" && window.localStorage) { window.localStorage; } } catch (_) {}
 
 // === ENFORCE_HEAD_REGISTERED_TEACHERS_ONLY ===
 function isTeacherRegisteredByHead(codeOrUser) {
@@ -947,7 +945,7 @@ class InuErrorBoundary extends React.Component {
           {
             type: "button",
             onClick: () => {
-              try { void 0; sessionStorage.clear(); } catch (e) {}
+              try { null; sessionStorage.clear(); } catch (e) {}
               window.location.href = "/";
             },
             style: { padding: "10px 18px", background: "#0284c7", color: "#fff", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "bold", marginTop: "12px" }

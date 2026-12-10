@@ -1,5 +1,3 @@
-// === MYSQL_ONLY_NO_LOCALSTORAGE ===
-try { if (typeof window !== "undefined" && window.localStorage) { window.localStorage; } } catch (_) {}
 // === SAFE_FETCH_LOCAL_FALLBACK ===
 async function safeApiFetch(url, options = {}, fallbackData = null) {
   try {
@@ -208,14 +206,14 @@ export default function CampusAiAssistant({ isAm = false, student = null }) {
 
   useEffect(() => {
     try {
-      void 0, JSON.stringify(messages));
+      null, JSON.stringify(messages));
     } catch {}
   }, [messages, student?.institution_student_id, student?.student_id, student?.id]);
 
   const clearChatHistory = () => {
     setMessages([]);
     try {
-      void 0);
+      null);
     } catch {}
   };
 

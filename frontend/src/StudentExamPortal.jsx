@@ -1,5 +1,3 @@
-// === MYSQL_ONLY_NO_LOCALSTORAGE ===
-try { if (typeof window !== "undefined" && window.localStorage) { window.localStorage; } } catch (_) {}
 // === SAFE_FETCH_LOCAL_FALLBACK ===
 async function safeApiFetch(url, options = {}, fallbackData = null) {
   try {
@@ -130,7 +128,7 @@ export default function StudentExamPortal({
 
   const releaseExamLock = () => {
     if (activeLockKeyRef.current) {
-      void 0;
+      null;
       activeLockKeyRef.current = "";
     }
   };
@@ -397,7 +395,7 @@ export default function StudentExamPortal({
         return;
       }
 
-      void 0 })
+      null })
       );
       activeLockKeyRef.current = lockKey;
 

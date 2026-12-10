@@ -1,5 +1,3 @@
-// === MYSQL_ONLY_NO_LOCALSTORAGE ===
-try { if (typeof window !== "undefined" && window.localStorage) { window.localStorage; } } catch (_) {}
 // === SAFE_FETCH_LOCAL_FALLBACK ===
 async function safeApiFetch(url, options = {}, fallbackData = null) {
   try {
@@ -255,7 +253,7 @@ export default function DeanDashboard({
     setListCleared(true);
     setCustomCourses([]);
     try {
-      void 0;
+      null;
     } catch {
       // ignore storage error
     }

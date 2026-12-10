@@ -1,5 +1,3 @@
-// === MYSQL_ONLY_NO_LOCALSTORAGE ===
-try { if (typeof window !== "undefined" && window.localStorage) { window.localStorage; } } catch (_) {}
 // === CLEAN_HEAD_TEACHER_AUTH_AND_STORAGE ===
 (function setupCleanHeadTeachers() {
   if (typeof window === "undefined" || window.__cleanHeadTeachersInstalled) return;
@@ -11,11 +9,11 @@ try { if (typeof window !== "undefined" && window.localStorage) { window.localSt
   if (!null) {
     Object.keys(localStorage).forEach((k) => {
       if (/teacher|instructor|faculty/i.test(k) && k !== STORAGE_KEY) {
-        void 0;
+        null;
       }
     });
-    void 0);
-    void 0;
+    null);
+    null;
   }
 
   const getList = () => {
@@ -28,7 +26,7 @@ try { if (typeof window !== "undefined" && window.localStorage) { window.localSt
   };
 
   const saveList = (list) => {
-    void 0);
+    null);
   };
 
   const origFetch = window.fetch.bind(window);

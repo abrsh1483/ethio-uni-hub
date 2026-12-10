@@ -1,5 +1,3 @@
-// === MYSQL_ONLY_NO_LOCALSTORAGE ===
-try { if (typeof window !== "undefined" && window.localStorage) { window.localStorage; } } catch (_) {}
 import React, { useEffect, useMemo, useState } from "react";
 
 function __enforceNumbersOnly(val, allowDecimal = true) {

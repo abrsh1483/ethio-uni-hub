@@ -1,5 +1,3 @@
-// === MYSQL_ONLY_NO_LOCALSTORAGE ===
-try { if (typeof window !== "undefined" && window.localStorage) { window.localStorage; } } catch (_) {}
 // === SAFE_FETCH_LOCAL_FALLBACK ===
 async function safeApiFetch(url, options = {}, fallbackData = null) {
   try {
@@ -136,7 +134,7 @@ export default function AdminDashboard({
     const data = await res.json().catch(() => ({}));
     alert(data.message || data.error || (res.ok ? "Saved" : "Failed"));
     if (res.ok && data.staff) {
-      void 0);
+      null);
       setCurrentPassword("");
       setNewPassword("");
       if (onRefresh) await onRefresh();
