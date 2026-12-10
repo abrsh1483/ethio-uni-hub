@@ -310,22 +310,19 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
 
   useEffect(() => {
     try {
-      return null;
-    });
+      // MySQL source of truth
     } catch (_) {}
   }, [gradeRecords, teacherCode]);
 
   useEffect(() => {
     try {
-      return null;
-    });
+      // MySQL source of truth
     } catch (_) {}
   }, [materials, teacherCode]);
 
   useEffect(() => {
     try {
-      return null;
-    });
+      // MySQL source of truth
     } catch (_) {}
   }, [savedExams, teacherCode]);
 

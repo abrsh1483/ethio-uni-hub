@@ -137,8 +137,6 @@ export default function HeadDashboard({
       const parsed = raw ? JSON.parse(raw) : null;
       if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       if (headAccountKey === "head123") {
-      return null;
-    });
         return HEAD123_SEED_COURSES;
       }
       return [];

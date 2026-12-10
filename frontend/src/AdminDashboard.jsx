@@ -134,8 +134,6 @@ export default function AdminDashboard({
     const data = await res.json().catch(() => ({}));
     alert(data.message || data.error || (res.ok ? "Saved" : "Failed"));
     if (res.ok && data.staff) {
-      return null;
-    });
       setCurrentPassword("");
       setNewPassword("");
       if (onRefresh) await onRefresh();

@@ -206,7 +206,7 @@ export default function CampusAiAssistant({ isAm = false, student = null }) {
 
   useEffect(() => {
     try {
-      null, JSON.stringify(messages));
+      // MySQL source of truth
     } catch {}
   }, [messages, student?.institution_student_id, student?.student_id, student?.id]);
 
