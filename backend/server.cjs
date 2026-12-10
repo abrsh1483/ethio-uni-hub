@@ -758,139 +758,6 @@ app.post("/api/students/login", handleMysqlStudentLoginFallback);
 
 
 
-// === MYSQL_HEAD_COURSES_ROUTES ===
-async function ensureHeadCoursesTable(pool) {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS head_courses (
-      id INT AUTO_INCREMENT PRIMARY KEY,
-      course_code VARCHAR(120) NOT NULL UNIQUE,
-      course_title VARCHAR(255) NOT NULL,
-      department VARCHAR(255) NOT NULL DEFAULT 'Information Technology',
-      year_label VARCHAR(60) NOT NULL DEFAULT '1',
-      semester_label VARCHAR(60) NOT NULL DEFAULT '1',
-      extra_json LONGTEXT NULL,
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )
-  `);
-}
-
-function formatHeadCourse(r) {
-  const yearVal = r.year_label || "1";
-  const semVal = r.semester_label || "1";
-  return {
-    id: r.course_code,
-    courseCode: r.course_code,
-    course_code: r.course_code,
-    code: r.course_code,
-    title: r.course_title,
-    courseTitle: r.course_title,
-    course_title: r.course_title,
-    name: r.course_title,
-    department: r.department || "Information Technology",
-    year: yearVal,
-    year_of_study: yearVal,
-    semester: semVal,
-    yearSemester: yearVal + " / " + semVal,
-    created_at: r.created_at,
-  };
-}
-
-app.get("/api/courses", async (req, res, next) => {
-  try {
-    if (typeof getAllActorMysqlPool === "function") {
-      const pool = await getAllActorMysqlPool();
-      await ensureHeadCoursesTable(pool);
-      const [rows] = await pool.query(
-        "SELECT id, course_code, course_title, department, year_label, semester_label, created_at FROM head_courses ORDER BY id DESC"
-      );
-      if (Array.isArray(rows) && rows.length > 0) {
-        return res.status(200).json(rows.map(formatHeadCourse));
-      }
-    }
-  } catch (err) {
-    console.error("GET /api/courses MySQL error:", err.message);
-  }
-  return next();
-});
-
-app.post("/api/courses", async (req, res) => {
-  try {
-    const body = req.body || {};
-    const courseCode = String(
-      body.courseCode || body.course_code || body.code || body.id || ""
-    ).trim();
-    const courseTitle = String(
-      body.courseTitle || body.course_title || body.title || body.courseName || body.course_name || body.name || ""
-    ).trim();
-    const department = String(
-      body.department || body.dept || body.departmentName || "Information Technology"
-    ).trim();
-    const yearLabel = String(
-      body.year || body.year_of_study || body.yearLabel || body.batchYear || "1"
-    ).trim();
-    const semesterLabel = String(
-      body.semester || body.sem || body.semesterLabel || "1"
-    ).trim();
-
-    if (!courseCode || !courseTitle) {
-      return res.status(400).json({ message: "Course code and course title are required" });
-    }
-
-    if (typeof getAllActorMysqlPool === "function") {
-      const pool = await getAllActorMysqlPool();
-      await ensureHeadCoursesTable(pool);
-      await pool.query(
-        `
-        INSERT INTO head_courses (course_code, course_title, department, year_label, semester_label, extra_json)
-        VALUES (?, ?, ?, ?, ?, ?)
-        ON DUPLICATE KEY UPDATE
-          course_title = VALUES(course_title),
-          department = VALUES(department),
-          year_label = VALUES(year_label),
-          semester_label = VALUES(semester_label),
-          extra_json = VALUES(extra_json)
-        `,
-        [courseCode, courseTitle, department, yearLabel, semesterLabel, JSON.stringify(body)]
-      );
-
-      const [rows] = await pool.query(
-        "SELECT id, course_code, course_title, department, year_label, semester_label, created_at FROM head_courses ORDER BY id DESC"
-      );
-      const courses = rows.map(formatHeadCourse);
-      const course =
-        courses.find((c) => String(c.courseCode).toLowerCase() === courseCode.toLowerCase()) ||
-        formatHeadCourse({
-          course_code: courseCode,
-          course_title: courseTitle,
-          department,
-          year_label: yearLabel,
-          semester_label: semesterLabel,
-        });
-
-      return res.status(201).json({
-        success: true,
-        message: "ኮርስ በትክክል ተመዝግቧል።",
-        course,
-        courses,
-      });
-    }
-
-    return res.status(503).json({ message: "Database pool unavailable" });
-  } catch (err) {
-    console.error("POST /api/courses error:", err.message);
-    return res.status(500).json({ message: "Database error saving course", error: err.message });
-  }
-});
-
-app.get("/api/health", async (_req, res) => {
-  try {
-    await pool.query("SELECT 1");
-    return res.json({ ok: true, status: "healthy" });
-  } catch (err) {
-    return res.status(500).json({ ok: false, error: err.message });
-  }
-});
-
 // ==========================================
 // 1. STUDENT AUTHENTICATION & PASSWORD CHANGE
 // ==========================================
@@ -3283,6 +3150,405 @@ app.get("/api/students", async (req, res) => {
 
 }
 
+
+
+// === CLEAN_DEAN_HEAD_MYSQL_SCRATCH ===
+let __cleanDeanHeadInitialized = false;
+
+async function initCleanDeanHeadTables(pool) {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS dean_heads (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      staff_code VARCHAR(120) NOT NULL UNIQUE,
+      full_name VARCHAR(255) NOT NULL,
+      department VARCHAR(255) NOT NULL DEFAULT 'Computer Science',
+      college VARCHAR(255) NOT NULL DEFAULT 'College of Engineering and Technology',
+      email VARCHAR(255) NULL,
+      password_hash VARCHAR(255) NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS head_teachers (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      staff_code VARCHAR(120) NOT NULL UNIQUE,
+      full_name VARCHAR(255) NOT NULL,
+      department VARCHAR(255) NOT NULL DEFAULT 'Computer Science',
+      password_hash VARCHAR(255) NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS head_students (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      student_code VARCHAR(120) NOT NULL UNIQUE,
+      full_name VARCHAR(255) NOT NULL,
+      department VARCHAR(255) NOT NULL DEFAULT 'Computer Science',
+      batch_year VARCHAR(60) NOT NULL DEFAULT '1',
+      semester VARCHAR(60) NOT NULL DEFAULT '1',
+      password_hash VARCHAR(255) NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS head_courses (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      course_code VARCHAR(120) NOT NULL UNIQUE,
+      course_title VARCHAR(255) NOT NULL,
+      department VARCHAR(255) NOT NULL DEFAULT 'Computer Science',
+      year_label VARCHAR(60) NOT NULL DEFAULT '1',
+      semester_label VARCHAR(60) NOT NULL DEFAULT '1',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  if (!__cleanDeanHeadInitialized) {
+    __cleanDeanHeadInitialized = true;
+    await pool.query("DELETE FROM head_courses");
+    await pool.query("DELETE FROM head_students");
+    await pool.query("DELETE FROM head_teachers");
+    await pool.query("DELETE FROM dean_heads");
+    try { await pool.query("DELETE FROM courses"); } catch (_) {}
+  }
+}
+
+function mapHeadRow(r) {
+  return {
+    id: r.staff_code,
+    staffCode: r.staff_code,
+    staff_code: r.staff_code,
+    code: r.staff_code,
+    fullName: r.full_name,
+    full_name: r.full_name,
+    name: r.full_name,
+    department: r.department,
+    college: r.college,
+    email: r.email || "",
+  };
+}
+
+function mapTeacherRow(r) {
+  return {
+    id: r.staff_code,
+    staffCode: r.staff_code,
+    staff_code: r.staff_code,
+    code: r.staff_code,
+    fullName: r.full_name,
+    full_name: r.full_name,
+    name: r.full_name,
+    department: r.department,
+  };
+}
+
+function mapStudentRow(r) {
+  return {
+    id: r.student_code,
+    studentId: r.student_code,
+    student_id: r.student_code,
+    institution_student_id: r.student_code,
+    code: r.student_code,
+    fullName: r.full_name,
+    full_name: r.full_name,
+    name: r.full_name,
+    department: r.department,
+    year: r.batch_year,
+    year_of_study: r.batch_year,
+    batchYear: r.batch_year,
+    semester: r.semester,
+  };
+}
+
+function mapCourseRow(r) {
+  return {
+    id: r.course_code,
+    courseCode: r.course_code,
+    course_code: r.course_code,
+    code: r.course_code,
+    title: r.course_title,
+    courseTitle: r.course_title,
+    course_title: r.course_title,
+    name: r.course_title,
+    department: r.department,
+    year: r.year_label,
+    year_of_study: r.year_label,
+    semester: r.semester_label,
+    yearSemester: r.year_label + " / " + r.semester_label,
+  };
+}
+
+// Reset all previous Dean/Head/Teacher/Student/Course records cleanly
+app.post("/api/dean-head/reset", async (_req, res) => {
+  try {
+    if (typeof getAllActorMysqlPool !== "function") {
+      return res.status(503).json({ message: "MySQL pool not available" });
+    }
+    const pool = await getAllActorMysqlPool();
+    __cleanDeanHeadInitialized = true;
+    await initCleanDeanHeadTables(pool);
+    await pool.query("DELETE FROM head_courses");
+    await pool.query("DELETE FROM head_students");
+    await pool.query("DELETE FROM head_teachers");
+    await pool.query("DELETE FROM dean_heads");
+    try { await pool.query("DELETE FROM courses"); } catch (_) {}
+    return res.status(200).json({ success: true, message: "ሁሉም የቀድሞ ሄድ፣ መምህር፣ ተማሪ እና ኮርስ ዳታ ተሰርዟል።" });
+  } catch (err) {
+    return res.status(500).json({ message: "Reset failed", error: err.message });
+  }
+});
+
+// DEAN -> HEADS CRUD
+app.get("/api/dean/heads", async (_req, res) => {
+  try {
+    const pool = await getAllActorMysqlPool();
+    await initCleanDeanHeadTables(pool);
+    const [rows] = await pool.query("SELECT * FROM dean_heads ORDER BY id DESC");
+    return res.status(200).json(rows.map(mapHeadRow));
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+});
+
+app.post("/api/dean/heads", async (req, res) => {
+  try {
+    const b = req.body || {};
+    const staffCode = String(b.staffCode || b.staff_code || b.code || "").trim();
+    const fullName = String(b.fullName || b.full_name || b.name || "").trim();
+    const department = String(b.department || b.dept || "Computer Science").trim();
+    const college = String(b.college || "College of Engineering and Technology").trim();
+    const email = String(b.email || "").trim();
+    const password = String(b.password || "123456").trim();
+    if (!staffCode || !fullName) {
+      return res.status(400).json({ message: "Staff code and full name are required" });
+    }
+    const pool = await getAllActorMysqlPool();
+    await initCleanDeanHeadTables(pool);
+    await pool.query(
+      `INSERT INTO dean_heads (staff_code, full_name, department, college, email, password_hash)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), department = VALUES(department), college = VALUES(college), email = VALUES(email), password_hash = VALUES(password_hash)`,
+      [staffCode, fullName, department, college, email, password]
+    );
+    const [rows] = await pool.query("SELECT * FROM dean_heads ORDER BY id DESC");
+    return res.status(201).json({ success: true, heads: rows.map(mapHeadRow) });
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+});
+
+app.put("/api/dean/heads/:staffCode", async (req, res) => {
+  try {
+    const code = String(req.params.staffCode || "").trim();
+    const b = req.body || {};
+    const fullName = String(b.fullName || b.full_name || b.name || "").trim();
+    const department = String(b.department || b.dept || "Computer Science").trim();
+    const college = String(b.college || "College of Engineering and Technology").trim();
+    const email = String(b.email || "").trim();
+    const password = String(b.password || "").trim();
+    const pool = await getAllActorMysqlPool();
+    await initCleanDeanHeadTables(pool);
+    if (password) {
+      await pool.query(
+        "UPDATE dean_heads SET full_name = ?, department = ?, college = ?, email = ?, password_hash = ? WHERE staff_code = ?",
+        [fullName, department, college, email, password, code]
+      );
+    } else {
+      await pool.query(
+        "UPDATE dean_heads SET full_name = ?, department = ?, college = ?, email = ? WHERE staff_code = ?",
+        [fullName, department, college, email, code]
+      );
+    }
+    const [rows] = await pool.query("SELECT * FROM dean_heads ORDER BY id DESC");
+    return res.status(200).json({ success: true, heads: rows.map(mapHeadRow) });
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+});
+
+app.delete("/api/dean/heads/:staffCode", async (req, res) => {
+  try {
+    const code = String(req.params.staffCode || "").trim();
+    const pool = await getAllActorMysqlPool();
+    await initCleanDeanHeadTables(pool);
+    await pool.query("DELETE FROM dean_heads WHERE staff_code = ?", [code]);
+    const [rows] = await pool.query("SELECT * FROM dean_heads ORDER BY id DESC");
+    return res.status(200).json({ success: true, heads: rows.map(mapHeadRow) });
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+});
+
+// HEAD -> TEACHERS
+app.get("/api/head/teachers", async (_req, res) => {
+  try {
+    const pool = await getAllActorMysqlPool();
+    await initCleanDeanHeadTables(pool);
+    const [rows] = await pool.query("SELECT * FROM head_teachers ORDER BY id DESC");
+    return res.status(200).json(rows.map(mapTeacherRow));
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+});
+
+app.post("/api/head/teachers", async (req, res) => {
+  try {
+    const b = req.body || {};
+    const staffCode = String(b.staffCode || b.staff_code || b.code || b.id || "").trim();
+    const fullName = String(b.fullName || b.full_name || b.name || b.teacherName || "").trim();
+    const department = String(b.department || b.dept || "Computer Science").trim();
+    const password = String(b.password || "123456").trim();
+    if (!staffCode || !fullName) {
+      return res.status(400).json({ message: "Teacher code and full name are required" });
+    }
+    const pool = await getAllActorMysqlPool();
+    await initCleanDeanHeadTables(pool);
+    await pool.query(
+      `INSERT INTO head_teachers (staff_code, full_name, department, password_hash)
+       VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), department = VALUES(department), password_hash = VALUES(password_hash)`,
+      [staffCode, fullName, department, password]
+    );
+    const [rows] = await pool.query("SELECT * FROM head_teachers ORDER BY id DESC");
+    return res.status(201).json({ success: true, teachers: rows.map(mapTeacherRow) });
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+});
+
+// HEAD -> STUDENTS
+app.get("/api/head/students", async (_req, res) => {
+  try {
+    const pool = await getAllActorMysqlPool();
+    await initCleanDeanHeadTables(pool);
+    const [rows] = await pool.query("SELECT * FROM head_students ORDER BY id DESC");
+    return res.status(200).json(rows.map(mapStudentRow));
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+});
+
+app.post("/api/head/students", async (req, res) => {
+  try {
+    const b = req.body || {};
+    const studentCode = String(
+      b.institution_student_id || b.studentId || b.student_id || b.code || b.id || ""
+    ).trim();
+    const fullName = String(b.full_name || b.fullName || b.name || b.studentName || "").trim();
+    const department = String(b.department || b.dept || "Computer Science").trim();
+    const batchYear = String(b.year_of_study || b.year || b.batchYear || "1").trim();
+    const semester = String(b.semester || b.sem || "1").trim();
+    const password = String(b.password || "123456").trim();
+    if (!studentCode || !fullName) {
+      return res.status(400).json({ message: "Student ID and full name are required" });
+    }
+    const pool = await getAllActorMysqlPool();
+    await initCleanDeanHeadTables(pool);
+    await pool.query(
+      `INSERT INTO head_students (student_code, full_name, department, batch_year, semester, password_hash)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), department = VALUES(department), batch_year = VALUES(batch_year), semester = VALUES(semester), password_hash = VALUES(password_hash)`,
+      [studentCode, fullName, department, batchYear, semester, password]
+    );
+    const [rows] = await pool.query("SELECT * FROM head_students ORDER BY id DESC");
+    return res.status(201).json({ success: true, students: rows.map(mapStudentRow) });
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+});
+
+// HEAD -> COURSES
+app.get("/api/head/courses", async (_req, res) => {
+  try {
+    const pool = await getAllActorMysqlPool();
+    await initCleanDeanHeadTables(pool);
+    const [rows] = await pool.query("SELECT * FROM head_courses ORDER BY id DESC");
+    return res.status(200).json(rows.map(mapCourseRow));
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+});
+
+app.post("/api/head/courses", async (req, res) => {
+  try {
+    const b = req.body || {};
+    const courseCode = String(b.courseCode || b.course_code || b.code || b.id || "").trim();
+    const courseTitle = String(
+      b.courseTitle || b.course_title || b.title || b.courseName || b.course_name || b.name || ""
+    ).trim();
+    const department = String(b.department || b.dept || "Computer Science").trim();
+    const yearLabel = String(b.year || b.year_of_study || b.yearLabel || "1").trim();
+    const semesterLabel = String(b.semester || b.sem || b.semesterLabel || "1").trim();
+    if (!courseCode || !courseTitle) {
+      return res.status(400).json({ message: "Course code and title are required" });
+    }
+    const pool = await getAllActorMysqlPool();
+    await initCleanDeanHeadTables(pool);
+    await pool.query(
+      `INSERT INTO head_courses (course_code, course_title, department, year_label, semester_label)
+       VALUES (?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE course_title = VALUES(course_title), department = VALUES(department), year_label = VALUES(year_label), semester_label = VALUES(semester_label)`,
+      [courseCode, courseTitle, department, yearLabel, semesterLabel]
+    );
+    const [rows] = await pool.query("SELECT * FROM head_courses ORDER BY id DESC");
+    return res.status(201).json({ success: true, courses: rows.map(mapCourseRow) });
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+});
+
+// Clean Staff / Head / Teacher Login against dean_heads and head_teachers
+app.post("/api/staff/login", async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const idInput = String(
+      b.staffCode || b.staff_code || b.code || b.username || b.fullName || b.full_name || b.email || ""
+    ).trim();
+    const passInput = String(b.password || b.pass || "").trim();
+    if (!idInput || !passInput) return next();
+
+    const pool = await getAllActorMysqlPool();
+    await initCleanDeanHeadTables(pool);
+
+    const [headRows] = await pool.query(
+      "SELECT * FROM dean_heads WHERE LOWER(staff_code) = LOWER(?) OR LOWER(full_name) = LOWER(?) LIMIT 3",
+      [idInput, idInput]
+    );
+    for (const r of headRows || []) {
+      if (String(r.password_hash) === passInput) {
+        const token = typeof signToken === "function"
+          ? signToken({ id: r.staff_code, staffCode: r.staff_code, fullName: r.full_name, department: r.department, role: "head" })
+          : "head-token-" + Buffer.from(r.staff_code).toString("base64");
+        return res.status(200).json({
+          success: true,
+          token,
+          user: { ...mapHeadRow(r), role: "head" },
+        });
+      }
+    }
+
+    const [teachRows] = await pool.query(
+      "SELECT * FROM head_teachers WHERE LOWER(staff_code) = LOWER(?) OR LOWER(full_name) = LOWER(?) LIMIT 3",
+      [idInput, idInput]
+    );
+    for (const r of teachRows || []) {
+      if (String(r.password_hash) === passInput) {
+        const token = typeof signToken === "function"
+          ? signToken({ id: r.staff_code, staffCode: r.staff_code, fullName: r.full_name, department: r.department, role: "teacher" })
+          : "teacher-token-" + Buffer.from(r.staff_code).toString("base64");
+        return res.status(200).json({
+          success: true,
+          token,
+          user: { ...mapTeacherRow(r), role: "teacher" },
+        });
+      }
+    }
+  } catch (err) {
+    console.error("Clean staff/head/teacher login error:", err.message);
+  }
+  return next();
+});
 
 const RENDER_PORT = Number(process.env.PORT || 10000);
 app.listen(RENDER_PORT, "0.0.0.0", () => {
