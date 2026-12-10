@@ -1,776 +1,588 @@
-import React, { useCallback, useEffect, useState, useRef } from "react";
-import CampusAiAssistant from "./CampusAiAssistant.jsx";
-import { apiFetch } from "./api";
+import React, { useState } from "react";
 
-function __enforceNumbersOnly(val, allowDecimal = true) {
-  const raw = String(val ?? "");
-  if (!allowDecimal) return raw.replace(/[^0-9]/g, "");
-  const cleaned = raw.replace(/[^0-9.]/g, "");
-  const parts = cleaned.split(".");
-  return parts.length > 1 ? parts[0] + "." + parts.slice(1).join("") : cleaned;
-}
+const API_BASE = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.VITE_API_BASE) || "https://ethio-uni-hub.onrender.com/api";
 
-function __enforceLettersOnly(val) {
-  const raw = String(val ?? "");
-  // Allow Latin letters, Ethiopic letters, spaces, apostrophes, and hyphens; block digits
-  return raw.replace(/[0-9]/g, "").replace(/[^A-Za-zሀ-፿s'-]/g, "");
-}
-function countFGrades(results = []) {
-  if (!Array.isArray(results)) return 0;
-  return results.filter((r) => {
-    const gr = String(r?.grade || r?.letter_grade || "").trim().toUpperCase();
-    const numScore = Number(r?.score);
-    return gr === "F" || (!Number.isNaN(numScore) && numScore > 0 && numScore < 40 && !gr);
-  }).length;
-}
+export default function StudentDashboard({ user, token, lang = "am", onLogout }) {
+  const isAm = lang !== "en";
 
-export default function StudentDashboard({
-  user,
-  onLogout,
-  onOpenRegistrarForm,
-  lang = "am",
-}) {
-const isAm = lang === "am";
+  // Login state using ONLY Student ID and Password when not yet authenticated
+  const [sessionUser, setSessionUser] = useState(user || null);
+  const [sessionToken, setSessionToken] = useState(token || "");
+  const [loginId, setLoginId] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState("");
 
-  const [tab, setTab] = useState("results");
+  // Active dashboard section: grades | exam | ai | telegram
+  const [activeTab, setActiveTab] = useState("grades");
 
-  const [regPhoto, setRegPhoto] = useState("");
-  const [regSubmitted, setRegSubmitted] = useState(false);
-  const [regForm, setRegForm] = useState({
-    fullName: (user && (user.full_name || user.name)) || "",
-    identityNo: (user && (user.institution_student_id || user.student_id)) || "",
-    sex: "Male",
-    nationality: "Ethiopian",
-    dobDay: "",
-    dobMonth: "",
-    dobYear: "",
-    motherFullName: "",
-    region: "Amhara",
-    zone: "",
-    woreda: "",
-    kebele: "",
-    cityTown: "Injibara",
-    houseNo: "",
-    phoneNo: "",
-    poBox: "",
-    preparatorySchool: "",
-    prepCompletedDate: "",
-    collegeFaculty: "Engineering and Technology",
-    department: (user && user.department) || "Information Technology",
-    entranceYear: "",
-    studyYear: (user && user.year) || "2",
-    semester: (user && user.semester) || "1",
-    academicYear: "2026/2027",
-    classification: "Regular",
-    program: "Degree",
-    servicePaymentMode: "In kind",
-    serviceChoice: "Food and Boarding",
-    advisorName: "",
-    courses: [
-      { title: "", code: "", cp: "", lec: "", lab: "", tut: "", hs: "", category: "Major Course", option: "Compulsory" }
-    ]
-  });
-
-  const handleRegPhotoChange = (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => setRegPhoto(String(reader.result || ""));
-    reader.readAsDataURL(file);
-  };
-
-  const updateRegCourse = (idx, field, val) => {
-    setRegForm((prev) => {
-      const next = [...prev.courses];
-      next[idx] = { ...next[idx], [field]: val };
-      return { ...prev, courses: next };
-    });
-  };
-
-  const addRegCourseRow = () => {
-    setRegForm((prev) => ({
-      ...prev,
-      courses: [
-        ...prev.courses,
-        { title: "", code: "", cp: "", lec: "", lab: "", tut: "", hs: "", category: "Major Course", option: "Compulsory" }
-      ]
-    }));
-  };
-
-const [moreMenuOpen, setMoreMenuOpen] = useState(false);
-  const moreMenuRef = React.useRef(() => null);
-  React.useEffect(() => {
-    if (!moreMenuOpen) return;
-    const onDocClick = (e) => {
-      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target)) {
-        setMoreMenuOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, [moreMenuOpen]);
-  const [courses, setCourses] = useState([]);
-  const [registrations, setRegistrations] = useState([]);
-  const [resultsData, setResultsData] = useState({
-    released: false,
-    results: [],
-    message: "",
-  });
-  const [exams, setExams] = useState([]);
-  const [activeExam, setActiveExam] = useState(() => null);
-  const [verifyCode, setVerifyCode] = useState("");
-  const [answers, setAnswers] = useState({});
-  const [tabExits, setTabExits] = useState(0);
-  const [aiPrompt, setAiPrompt] = useState("");
-  const [aiReply, setAiReply] = useState("");
-  const [passwords, setPasswords] = useState({
-    current_password: "",
-    new_password: "",
-  });
-  const [msg, setMsg] = useState("");
-  const [err, setErr] = useState("");
-
-  const loadAll = useCallback(async () => {
-    setErr("");
-    try {
-      const [cData, rData, eData] = await Promise.all([
-        apiFetch("/api/courses"),
-        apiFetch("/api/results").catch(() => ({
-          released: false,
-          results: [],
-          message: "",
-        })),
-        apiFetch("/api/exams").catch(() => []),
-      ]);
-      setCourses(Array.isArray(cData?.courses) ? cData.courses : []);
-      setRegistrations(Array.isArray(cData?.registrations) ? cData.registrations : []);
-      setResultsData(rData || { released: false, results: [], message: "" });
-      setExams(Array.isArray(eData) ? eData : []);
-    } catch (e) {
-      setErr(e.message || (isAm ? "መረጃ መጫን አልተቻለም።" : "Failed to load user data."));
-    }
-  }, [isAm]);
-
-  React.useEffect(() => {
-    loadAll();
-  }, [loadAll]);
-
-  const submitExam = useCallback(
-    async (auto = false, exits = tabExits) => {
-      if (!activeExam) return;
-      const currentExamId = activeExam.exam_id;
-      try {
-        const res = await apiFetch(`/api/user/exams/${currentExamId}/submit`, {
-          method: "POST",
-          body: JSON.stringify({
-            answers,
-            tab_exit_count: exits,
-            auto_submitted: auto,
-          }),
-        });
-        setMsg(
-          `${res.message || (isAm ? "ፈተና ተልኳል።" : "Exam submitted.")} Score: ${
-            res.score ?? "-"
-          }/${res.total_questions ?? "-"}`
-        );
-      } catch (e) {
-        setErr(e.message || (isAm ? "ፈተና ማስረከብ አልተቻለም።" : "Failed to submit exam."));
-      } finally {
-        setActiveExam(() => null);
-        setAnswers({});
-        setTabExits(0);
-      }
-    },
-    [activeExam, answers, tabExits, isAm]
+  // View Mid / Final / Assignment using ONLY Course Code & Student ID
+  const [lookupCourseCode, setLookupCourseCode] = useState("");
+  const [lookupStudentId, setLookupStudentId] = useState(
+    user?.studentId || user?.student_id || user?.institution_student_id || ""
   );
+  const [gradeTypeFilter, setGradeTypeFilter] = useState("ALL");
+  const [gradeRecords, setGradeRecords] = useState([]);
+  const [gradeLoading, setGradeLoading] = useState(false);
+  const [gradeMsg, setGradeMsg] = useState("");
 
-  React.useEffect(() => {
-    if (!activeExam) return;
-    const handleVisibility = () => {
-      if (document.hidden) {
-        setTabExits((prev) => {
-          const next = prev + 1;
-          if (next >= 3) {
-            submitExam(true, next);
-          }
-          return next;
-        });
+  // Take Online Exam using ONLY Exam Code & Course Code
+  const [examCode, setExamCode] = useState("");
+  const [examCourseCode, setExamCourseCode] = useState("");
+  const [examStarted, setExamStarted] = useState(false);
+  const [examAnswers, setExamAnswers] = useState({ q1: "", q2: "" });
+  const [examResult, setExamResult] = useState("");
+  const [examLoading, setExamLoading] = useState(false);
+
+  // AI Chat state
+  const [aiInput, setAiInput] = useState("");
+  const [aiMessages, setAiMessages] = useState([]);
+  const [aiLoading, setAiLoading] = useState(false);
+
+  // Telegram Chat state
+  const [tgInput, setTgInput] = useState("");
+  const [tgMessages, setTgMessages] = useState([]);
+  const [tgLoading, setTgLoading] = useState(false);
+
+  const activeStudentId =
+    sessionUser?.studentId ||
+    sessionUser?.student_id ||
+    sessionUser?.institution_student_id ||
+    lookupStudentId ||
+    "";
+
+  const headers = {
+    "Content-Type": "application/json",
+    ...(sessionToken ? { Authorization: "Bearer " + sessionToken } : {}),
+  };
+
+  // Login with ONLY ID and Password
+  async function handleIdPasswordLogin(e) {
+    e.preventDefault();
+    setAuthError("");
+    const sid = loginId.trim();
+    const pw = loginPassword.trim();
+    if (!sid || !pw) {
+      setAuthError(isAm ? "እባክዎ Student ID እና Password ያስገቡ።" : "Enter Student ID and Password.");
+      return;
+    }
+
+    setAuthLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId: sid,
+          student_id: sid,
+          id: sid,
+          password: pw,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setAuthError(data.message || (isAm ? "መግባት አልተቻለም።" : "Invalid ID or password."));
+        return;
       }
-    };
-    document.addEventListener("visibilitychange", handleVisibility);
-    return () => document.removeEventListener("visibilitychange", handleVisibility);
-  }, [activeExam, submitExam]);
 
-  const isYear1Sem1 =
-    Number(user?.year_of_study) === 1 && Number(user?.semester) === 1;
-  const fCount = countFGrades(resultsData?.results || []);
-  const hasThreeOrMoreF = fCount >= 3;
-
-  
-
-  async function startExam(examId) {
-    setMsg("");
-    setErr("");
-    try {
-      const res = await apiFetch(`/api/user/exams/${examId}/start`, {
-        method: "POST",
-        body: JSON.stringify({ verification_code: verifyCode }),
-      });
-      setActiveExam(res.exam);
-      setAnswers({});
-      setTabExits(0);
-    } catch (e) {
-      setErr(e.message || (isAm ? "ፈተና መጀመር አልተቻለም።" : "Failed to start exam."));
+      const loggedUser = data.user || data.student || { studentId: sid, fullName: sid };
+      setSessionUser(loggedUser);
+      if (data.token) setSessionToken(data.token);
+      setLookupStudentId(sid);
+      setLoginPassword("");
+    } catch (err) {
+      setAuthError(err.message || (isAm ? "የኔትወርክ ስህተት።" : "Network error."));
+    } finally {
+      setAuthLoading(false);
     }
   }
 
-  async function askAi(e) {
+  // View Mid, Final, or Assignment using ONLY Course Code and Student ID
+  async function handleLookupGrades(e) {
     e.preventDefault();
-    setErr("");
-    if (!aiPrompt.trim()) return;
+    setGradeMsg("");
+    setGradeRecords([]);
+
+    const cCode = lookupCourseCode.trim();
+    const sId = (lookupStudentId || activeStudentId).trim();
+    if (!cCode || !sId) {
+      setGradeMsg(isAm ? "Course Code እና Student ID ያስገቡ።" : "Enter Course Code and Student ID.");
+      return;
+    }
+
+    setGradeLoading(true);
     try {
-      const res = await apiFetch("/api/ai/chat", {
-        method: "POST",
-        body: JSON.stringify({ message: aiPrompt }),
-      });
-      setAiReply(res.reply || res.answer || "");
-    } catch (e) {
-      setErr(e.message || (isAm ? "ከAI ረዳት መልስ ማግኘት አልተቻለም።" : "Failed to get AI response."));
+      const url = `${API_BASE}/student/grades?courseCode=${encodeURIComponent(cCode)}&studentId=${encodeURIComponent(sId)}`;
+      const res = await fetch(url, { headers });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        setGradeMsg(data.message || (isAm ? "ውጤት ማግኘት አልተቻለም።" : "No grades found."));
+        return;
+      }
+
+      const rawList = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.grades)
+          ? data.grades
+          : Array.isArray(data?.results)
+            ? data.results
+            : [];
+
+      const filtered =
+        gradeTypeFilter === "ALL"
+          ? rawList
+          : rawList.filter((item) => {
+              const kind = String(item.componentName || item.type || item.assessment || "").toLowerCase();
+              return kind.includes(gradeTypeFilter.toLowerCase());
+            });
+
+      setGradeRecords(filtered);
+      if (filtered.length === 0) {
+        setGradeMsg(isAm ? "ለዚህ ኮርስ እና ID ውጤት አልተገኘም (0)።" : "No matching records found (0).");
+      }
+    } catch (err) {
+      setGradeMsg(err.message || (isAm ? "የኔትወርክ ስህተት።" : "Network error."));
+    } finally {
+      setGradeLoading(false);
     }
   }
 
-  async function changePassword(e) {
+  // Start Online Exam using ONLY Exam Code and Course Code
+  async function handleStartExam(e) {
     e.preventDefault();
-    setMsg("");
-    setErr("");
-    try {
-      const res = await apiFetch("/api/user/password", {
-        method: "PUT",
-        body: JSON.stringify(passwords),
-      });
-      setMsg(res.message || (isAm ? "የይለፍ ቃል ተቀይሯል።" : "Password updated."));
-      setPasswords({ current_password: "", new_password: "" });
-    } catch (e) {
-      setErr(e.message || (isAm ? "የይለፍ ቃል መቀየር አልተቻለም።" : "Failed to update password."));
+    setExamResult("");
+    const eCode = examCode.trim();
+    const cCode = examCourseCode.trim();
+    if (!eCode || !cCode) {
+      setExamResult(isAm ? "Exam Code እና Course Code ብቻ ያስገቡ።" : "Enter Exam Code and Course Code only.");
+      return;
     }
+
+    setExamLoading(true);
+    try {
+      const res = await fetch(
+        `${API_BASE}/student/exams/start?examCode=${encodeURIComponent(eCode)}&courseCode=${encodeURIComponent(cCode)}`,
+        { headers }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setExamResult(data.message || (isAm ? "ፈተና መጀመር አልተቻለም።" : "Could not start exam."));
+        return;
+      }
+      setExamStarted(true);
+    } catch (err) {
+      setExamResult(err.message || "Network error");
+    } finally {
+      setExamLoading(false);
+    }
+  }
+
+  async function handleSubmitExam(e) {
+    e.preventDefault();
+    setExamLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/student/exams/submit`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          examCode: examCode.trim(),
+          courseCode: examCourseCode.trim(),
+          studentId: activeStudentId || lookupStudentId.trim(),
+          answers: examAnswers,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setExamResult(data.message || (isAm ? "ፈተና ማስገባት አልተቻለም።" : "Submit failed."));
+        return;
+      }
+      setExamStarted(false);
+      setExamAnswers({ q1: "", q2: "" });
+      setExamResult(
+        data.message || (isAm ? "ፈተናው በስኬት ተልኳል።" : "Exam submitted successfully.")
+      );
+    } catch (err) {
+      setExamResult(err.message || "Network error");
+    } finally {
+      setExamLoading(false);
+    }
+  }
+
+  // AI Chat handler
+  async function handleSendAiChat(e) {
+    e.preventDefault();
+    const promptText = aiInput.trim();
+    if (!promptText) return;
+
+    setAiMessages((prev) => [...prev, { id: Date.now() + "_u", sender: "student", text: promptText }]);
+    setAiInput("");
+    setAiLoading(true);
+
+    try {
+      const res = await fetch(`${API_BASE}/ai/chat`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          message: promptText,
+          studentId: activeStudentId,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      const reply =
+        data.reply ||
+        data.response ||
+        data.message ||
+        (isAm ? "ምላሽ ተመልሷል።" : "Response received.");
+      setAiMessages((prev) => [...prev, { id: Date.now() + "_a", sender: "ai", text: reply }]);
+    } catch (err) {
+      setAiMessages((prev) => [
+        ...prev,
+        { id: Date.now() + "_e", sender: "ai", text: err.message || "AI error" },
+      ]);
+    } finally {
+      setAiLoading(false);
+    }
+  }
+
+  // Telegram Chat handler
+  async function handleSendTelegramChat(e) {
+    e.preventDefault();
+    const msgText = tgInput.trim();
+    if (!msgText) return;
+
+    setTgMessages((prev) => [...prev, { id: Date.now() + "_t", sender: "student", text: msgText }]);
+    setTgInput("");
+    setTgLoading(true);
+
+    try {
+      const res = await fetch(`${API_BASE}/telegram/send`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          message: msgText,
+          studentId: activeStudentId,
+          bot: "@ethio_uni_hub_1483_bot",
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      const reply =
+        data.reply ||
+        data.message ||
+        (isAm ? "ወደ Telegram ተልኳል።" : "Sent to Telegram.");
+      setTgMessages((prev) => [...prev, { id: Date.now() + "_tr", sender: "bot", text: reply }]);
+    } catch (err) {
+      setTgMessages((prev) => [
+        ...prev,
+        { id: Date.now() + "_te", sender: "bot", text: err.message || "Telegram error" },
+      ]);
+    } finally {
+      setTgLoading(false);
+    }
+  }
+
+  const neuralBgStyle = {
+    backgroundColor: "#040b16",
+    backgroundImage:
+      "radial-gradient(circle at 50% 42%, rgba(24, 158, 255, 0.22), rgba(4, 11, 22, 0.96) 62%), " +
+      "repeating-linear-gradient(120deg, rgba(56, 189, 248, 0.05) 0px, rgba(56, 189, 248, 0.05) 1px, transparent 1px, transparent 36px)",
+  };
+
+  // Login screen using ONLY Student ID & Password (no top extra bar)
+  if (!sessionUser) {
+    return (
+      <div style={neuralBgStyle} className="min-h-screen flex items-center justify-center p-4 text-sky-50">
+        <form
+          onSubmit={handleIdPasswordLogin}
+          className="w-full max-w-md bg-[#071529]/90 border border-sky-400/25 rounded-2xl p-6 shadow-2xl space-y-4"
+        >
+          <div>
+            <label className="block text-xs text-sky-200/80 mb-1">
+              {isAm ? "Student ID" : "Student ID"}
+            </label>
+            <input
+              type="text"
+              value={loginId}
+              onChange={(e) => setLoginId(e.target.value)}
+              placeholder="Student ID"
+              required
+              className="w-full rounded-xl bg-[#040d1a] border border-sky-500/30 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-400"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs text-sky-200/80 mb-1">
+              {isAm ? "Password" : "Password"}
+            </label>
+            <input
+              type="password"
+              value={loginPassword}
+              onChange={(e) => setLoginPassword(e.target.value)}
+              placeholder="Password"
+              required
+              className="w-full rounded-xl bg-[#040d1a] border border-sky-500/30 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-400"
+            />
+          </div>
+
+          {authError && (
+            <div className="text-xs text-rose-300 bg-rose-950/70 border border-rose-500/40 rounded-xl px-3 py-2">
+              {authError}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={authLoading}
+            className="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm transition"
+          >
+            {authLoading ? (isAm ? "በመግባት ላይ..." : "Signing in...") : isAm ? "ግባ" : "Login"}
+          </button>
+        </form>
+      </div>
+    );
   }
 
   return (
-    <div style={pageWrapStyle}>
-<div className="mb-3 d-flex flex-wrap gap-2">
-        <a
-          href="https://t.me/ethio_uni_hub_1483_bot"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="btn btn-outline-info btn-sm fw-semibold"
-        >
-          Telegram Bot (@ethio_uni_hub_1483_bot)
-        </a>
-</div>
-      <header style={headerCardStyle}>
-        <div>
-          <span style={roleBadgeStyle}>
-            {isAm
-              ? "ሚና፦ ተማሪ (STUDENT PORTAL)"
-              : "ROLE: STUDENT PORTAL"}
-          </span>
-          <h2 style={titleStyle}>
-            {isAm
-              ? "የተማሪ አካዳሚክ ፖርታል (Student Dashboard)"
-              : "Student Academic Portal"}
-          </h2>
-          <p style={mutedStyle}>
-            {user?.full_name} • {user?.institution_student_id} • {user?.department} • Year{" "}
-            {user?.year_of_study || 1} / Sem {user?.semester || 1}
-          </p>
-        </div>
-
-        
-      </header>
-
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 18 }}>
-
-<div className="d-flex flex-wrap gap-2 mb-3">
-  <button type="button" onClick={() => setTab("results")}
-    type="button"
-    className={`btn btn-sm ${tab === "results" ? "btn-info fw-semibold" : "btn-outline-info"}`}
-   style={tabBtn(tab === "results")}>
-    {isAm ? "ውጤት ይመለከቱ" : "View Results"}
-  </button>
-  <button type="button" onClick={() => setTab("exams")}
-    type="button"
-    className={`btn btn-sm ${tab === "exams" ? "btn-info fw-semibold" : "btn-outline-info"}`}
-   style={tabBtn(tab === "exams")}>
-    {isAm ? "ኦንላይን ፈተና" : "Online Exams"}
-  </button>
-  <button type="button" onClick={() => setTab("ai")}
-    type="button"
-    className={`btn btn-sm ${tab === "ai" ? "btn-info fw-semibold" : "btn-outline-info"}`}
-   style={tabBtn(tab === "ai")}>
-    {isAm ? "AI ረዳት" : "Campus AI"}
-  </button>
-  <button type="button" onClick={() => setTab("password")}
-    type="button"
-    className={`btn btn-sm ${tab === "password" ? "btn-info fw-semibold" : "btn-outline-info"}`}
-   style={tabBtn(tab === "password")}>
-    {isAm ? "የይለፍ ቃል ቀይር" : "Change Password"}
-  </button>
-</div>
-
-
-
-
-
-
-
-
-
-        
-        
-        
-        
-      </div>
-
-
-      {tab === "results" && (
-        <div style={cardStyle}>
-          <h3 style={sectionHeading}>
-            {isAm ? "የሴሚስተር ውጤቶች" : "Semester Results"}
-          </h3>
-          {!resultsData?.released ? (
-            <p style={mutedStyle}>
-              {resultsData?.message ||
-                (isAm ? "ውጤት ገና አልተለቀቀም።" : "Grades have not been released yet.")}
-            </p>
-          ) : (
-            <div style={{ overflowX: "auto" }}>
-              <table style={tableStyle}>
-                <thead>
-                  <tr>
-                    <th style={thStyle}>Course</th>
-                    <th style={thStyle}>Mid</th>
-                    <th style={thStyle}>Assignment</th>
-                    <th style={thStyle}>Final</th>
-                    <th style={thStyle}>Total</th>
-                    <th style={thStyle}>Grade</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(resultsData.results || []).map((r, idx) => (
-                    <tr key={r.grade_id || idx}>
-                      <td style={tdStyle}>
-                        {r.code} - {r.title}
-                      </td>
-                      <td style={tdStyle}>{r.mid_score ?? "-"}</td>
-                      <td style={tdStyle}>{r.assignment_score ?? "-"}</td>
-                      <td style={tdStyle}>{r.final_score ?? "-"}</td>
-                      <td style={tdStyle}>{r.score ?? "-"}</td>
-                      <td style={tdStyle}>
-                        <strong style={{ color: "#facc15" }}>{r.grade || "-"}</strong>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
-
-      {tab === "exams" && (
-        <div style={cardStyle}>
-          {!activeExam ? (
-            <div>
-              <h3 style={sectionHeading}>
-                {isAm ? "ኦንላይን ፈተናዎች" : "Online Exams"}
-              </h3>
-              <input
-                placeholder={
-                  isAm
-                    ? "የፈተና ኮድ ያስገቡ (Verification Code)"
-                    : "Enter Verification Code"
-                }
-                value={verifyCode}
-                onChange={(e) => setVerifyCode(e.target.value)}
-                style={{ ...inputStyle, maxWidth: 320, marginBottom: 12 }}
-              />
-              {exams.length === 0 ? (
-                <p style={mutedStyle}>
-                  {isAm
-                    ? "በአሁኑ ሰዓት የተዘጋጀ ፈተና የለም።"
-                    : "No online exams available right now."}
-                </p>
-              ) : (
-                exams.map((ex) => (
-                  <div key={ex.exam_id} style={courseRowStyle}>
-                    <span>
-                      {ex.title} ({ex.duration_minutes}{" "}
-                      {isAm ? "ደቂቃ" : "mins"})
-                    </span>
-                    <button type="button" onClick={() => startExam(ex.exam_id)} style={primaryBtn}>
-                      {isAm ? "ፈተና ጀምር" : "Start Exam"}
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-          ) : (
-            <div style={subBoxStyle}>
-              <h3 style={sectionHeading}>
-                {activeExam.title} (Screen Exits: {tabExits}/3)
-              </h3>
-              {(activeExam.questions || []).map((q, qIdx) => {
-                const keyIdx = q.index ?? qIdx;
-                return (
-                  <div key={keyIdx} style={{ marginBottom: 14 }}>
-                    <p style={{ color: "#f8fafc", marginBottom: 6 }}>
-                      {keyIdx + 1}. {q.prompt}
-                    </p>
-                    {q.type === "blank" ? (
-                      <input
-                        value={answers[keyIdx] || ""}
-                        onChange={(e) =>
-                          setAnswers({ ...answers, [keyIdx]: e.target.value })
-                        }
-                        style={{ ...inputStyle, maxWidth: 360 }}
-                      />
-                    ) : (
-                      ["A", "B", "C", "D"].map((opt) => (
-                        <label
-                          key={opt}
-                          style={{
-                            display: "block",
-                            marginBottom: 4,
-                            color: "#e2e8f0",
-                            cursor: "pointer",
-                          }}
-                        >
-                          <input
-                            type="radio"
-                            name={`q_${keyIdx}`}
-                            checked={answers[keyIdx] === opt}
-                            onChange={() =>
-                              setAnswers({ ...answers, [keyIdx]: opt })
-                            }
-                          />{" "}
-                          {opt}. {q[`option_${opt.toLowerCase()}`]}
-                        </label>
-                      ))
-                    )}
-                  </div>
-                );
-              })}
-              <button type="button" onClick={() => submitExam(false)} style={primaryBtn}>
-                {isAm ? "ፈተና አስረክብ (Submit)" : "Submit Exam"}
+    <div style={neuralBgStyle} className="min-h-screen text-sky-50 p-4 md:p-7">
+      <div className="max-w-5xl mx-auto space-y-5">
+        {/* Clean Navigation Bar (no extra banner above) */}
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#071529]/85 border border-sky-400/20 rounded-2xl p-3">
+          <div className="flex flex-wrap gap-2">
+            {[
+              { id: "grades", label: isAm ? "Mid / Final / Assignment" : "Grades & Assignments" },
+              { id: "exam", label: isAm ? "Online Exam" : "Online Exam" },
+              { id: "ai", label: "AI Chat" },
+              { id: "telegram", label: "Telegram Chat" },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`px-4 py-2 rounded-xl text-xs md:text-sm font-semibold border transition ${
+                  activeTab === t.id
+                    ? "bg-sky-400 text-slate-950 border-sky-300"
+                    : "bg-[#040d1a] text-sky-100 border-sky-500/25 hover:border-sky-400/50"
+                }`}
+              >
+                {t.label}
               </button>
-            </div>
-          )}
-        </div>
-      )}
-
-            {tab === "ai" && (
-        <CampusAiAssistant isAm={isAm} user={user} />
-      )}
-
-      {tab === "status" && (
-        <div style={cardStyle}>
-          <h3 style={sectionHeading}>{isAm ? "My Status (\u12e8\u1270\u121b\u122a \u1201\u1294\u1273)" : "My Status"}</h3>
-          <p style={{ margin: "6px 0" }}><strong>{isAm ? "\u1235\u121d:" : "Name:"}</strong> {user?.full_name || user?.name || "-"}</p>
-          <p style={{ margin: "6px 0" }}><strong>Student ID:</strong> {user?.institution_student_id || user?.student_id || "-"}</p>
-          <p style={{ margin: "6px 0" }}><strong>Status:</strong> {user?.status || (isAm ? "\u1295\u1243 (Active)" : "Active")}</p>
-        </div>
-      )}
-
-      {tab === "grade" && (
-        <div style={cardStyle}>
-          <h3 style={sectionHeading}>{isAm ? "My Grade (\u12e8\u12cd\u1324\u1275 \u1218\u1228\u1303)" : "My Grade"}</h3>
-          {Array.isArray(results) && results.length > 0 ? (
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
-                <thead>
-                  <tr style={{ borderBottom: "1px solid #334155", textAlign: "left" }}>
-                    <th style={{ padding: 8 }}>{isAm ? "\u12ae\u122d\u1235" : "Course"}</th>
-                    <th style={{ padding: 8 }}>Mid</th>
-                    <th style={{ padding: 8 }}>Final</th>
-                    <th style={{ padding: 8 }}>Total</th>
-                    <th style={{ padding: 8 }}>Grade</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {results.map((r, i) => (
-                    <tr key={r.id || i} style={{ borderBottom: "1px solid #1e293b" }}>
-                      <td style={{ padding: 8 }}>{r.course_title || r.course_code || r.title || "-"}</td>
-                      <td style={{ padding: 8 }}>{r.mid_exam ?? r.mid ?? "-"}</td>
-                      <td style={{ padding: 8 }}>{r.final_exam ?? r.final ?? "-"}</td>
-                      <td style={{ padding: 8 }}>{r.total ?? "-"}</td>
-                      <td style={{ padding: 8 }}><strong>{r.grade || "-"}</strong></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p>{isAm ? "\u12e8\u1270\u1218\u12d8\u1308\u1260 \u12cd\u1324\u1275 \u12a0\u1208\u1270\u1308\u1208\u1338\u121d\u1361" : "No grade records found."}</p>
-          )}
-        </div>
-      )}
-
-      {tab === "dormitory" && (
-        <div style={cardStyle}>
-          <h3 style={sectionHeading}>{isAm ? "My Dormitory (\u12e8\u12f6\u122d\u121d \u1218\u1228\u1303)" : "My Dormitory"}</h3>
-          <p style={{ margin: "6px 0" }}><strong>{isAm ? "\u1265\u120e\u12ad (Block):" : "Block:"}</strong> {user?.dorm_block || user?.block || (isAm ? "\u1260\u1228\u1302\u1235\u1270\u122d\u122b\u122d \u12ed\u1270\u1218\u1228\u1223\u120d" : "Assigned by Registrar")}</p>
-          <p style={{ margin: "6px 0" }}><strong>{isAm ? "\u12ad\u134d\u120d (Room):" : "Room:"}</strong> {user?.dorm_room || user?.room || "-"}</p>
-        </div>
-      )}
-
-      {tab === "inu" && (
-        <div style={cardStyle}>
-          <h3 style={sectionHeading}>INU Web Site</h3>
-          <p style={{ margin: "8px 0" }}><a href="https://www.inu.edu.et" target="_blank" rel="noreferrer" style={{ color: "#38bdf8", fontWeight: 700 }}>https://www.inu.edu.et</a></p>
-          <p style={{ margin: "8px 0" }}><a href="https://ethio-uni-hub.onrender.com" target="_blank" rel="noreferrer" style={{ color: "#facc15", fontWeight: 600 }}>https://ethio-uni-hub.onrender.com</a></p>
-        </div>
-      )}
-
-      {tab === "password" && (
-        <form onSubmit={changePassword} style={{ ...cardStyle, maxWidth: 440 }}>
-          <h3 style={sectionHeading}>
-            {isAm ? "የይለፍ ቃል መቀየሪያ" : "Change Password"}
-          </h3>
-          <div style={{ display: "grid", gap: 10 }}>
-            <input
-              type="password"
-              placeholder={isAm ? "የአሁኑ የይለፍ ቃል" : "Current Password"}
-              value={passwords.current_password}
-              onChange={(e) =>
-                setPasswords({ ...passwords, current_password: e.target.value })
-              }
-              style={inputStyle}
-              required
-            />
-            <input
-              type="password"
-              placeholder={isAm ? "አዲስ የይለፍ ቃል" : "New Password"}
-              value={passwords.new_password}
-              onChange={(e) =>
-                setPasswords({ ...passwords, new_password: e.target.value })
-              }
-              style={inputStyle}
-              required
-            />
-            <button type="submit" style={primaryBtn}>
-              {isAm ? "አዘምን" : "Update Password"}
-            </button>
+            ))}
           </div>
-        </form>
-      )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setSessionUser(null);
+              setSessionToken("");
+              if (typeof onLogout === "function") onLogout();
+            }}
+            className="px-3.5 py-2 rounded-xl bg-rose-600/80 hover:bg-rose-500 text-white text-xs font-semibold"
+          >
+            {isAm ? "ውጣ" : "Logout"}
+          </button>
+        </div>
+
+        {/* 1. VIEW MID, FINAL, OR ASSIGNMENT USING ONLY COURSE CODE & STUDENT ID */}
+        {activeTab === "grades" && (
+          <div className="bg-[#071529]/85 border border-sky-400/20 rounded-2xl p-5 space-y-4">
+            <form onSubmit={handleLookupGrades} className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <input
+                type="text"
+                value={lookupCourseCode}
+                onChange={(e) => setLookupCourseCode(e.target.value)}
+                placeholder="Course Code"
+                required
+                className="rounded-xl bg-[#040d1a] border border-sky-500/30 px-3.5 py-2.5 text-sm text-white"
+              />
+              <input
+                type="text"
+                value={lookupStudentId}
+                onChange={(e) => setLookupStudentId(e.target.value)}
+                placeholder="Student ID"
+                required
+                className="rounded-xl bg-[#040d1a] border border-sky-500/30 px-3.5 py-2.5 text-sm text-white"
+              />
+              <select
+                value={gradeTypeFilter}
+                onChange={(e) => setGradeTypeFilter(e.target.value)}
+                className="rounded-xl bg-[#040d1a] border border-sky-500/30 px-3.5 py-2.5 text-sm text-white"
+              >
+                <option value="ALL">Mid / Final / Assignment</option>
+                <option value="mid">Mid</option>
+                <option value="final">Final</option>
+                <option value="assignment">Assignment</option>
+              </select>
+              <button
+                type="submit"
+                disabled={gradeLoading}
+                className="rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-bold text-sm px-4 py-2.5"
+              >
+                {gradeLoading ? "..." : isAm ? "አሳይ" : "View"}
+              </button>
+            </form>
+
+            {gradeMsg && <div className="text-xs text-sky-200/90">{gradeMsg}</div>}
+
+            {gradeRecords.length > 0 && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm border-collapse">
+                  <thead>
+                    <tr className="border-b border-sky-500/20 text-sky-300">
+                      <th className="py-2 px-3">Course</th>
+                      <th className="py-2 px-3">Student ID</th>
+                      <th className="py-2 px-3">Type</th>
+                      <th className="py-2 px-3">Score</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {gradeRecords.map((g, idx) => (
+                      <tr key={g.id || idx} className="border-b border-sky-500/10">
+                        <td className="py-2 px-3">{g.courseCode || g.course_code || lookupCourseCode}</td>
+                        <td className="py-2 px-3">{g.studentId || g.student_id || lookupStudentId}</td>
+                        <td className="py-2 px-3">{g.componentName || g.type || "-"}</td>
+                        <td className="py-2 px-3 font-bold text-sky-300">{g.score ?? "-"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 2. TAKE ONLINE EXAM USING ONLY EXAM CODE & COURSE CODE */}
+        {activeTab === "exam" && (
+          <div className="bg-[#071529]/85 border border-sky-400/20 rounded-2xl p-5 space-y-4">
+            <form onSubmit={handleStartExam} className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <input
+                type="text"
+                value={examCode}
+                onChange={(e) => setExamCode(e.target.value)}
+                placeholder="Exam Code"
+                required
+                className="rounded-xl bg-[#040d1a] border border-sky-500/30 px-3.5 py-2.5 text-sm text-white"
+              />
+              <input
+                type="text"
+                value={examCourseCode}
+                onChange={(e) => setExamCourseCode(e.target.value)}
+                placeholder="Course Code"
+                required
+                className="rounded-xl bg-[#040d1a] border border-sky-500/30 px-3.5 py-2.5 text-sm text-white"
+              />
+              <button
+                type="submit"
+                disabled={examLoading}
+                className="rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-bold text-sm px-4 py-2.5"
+              >
+                {examLoading ? "..." : isAm ? "ፈተና ጀምር" : "Start Exam"}
+              </button>
+            </form>
+
+            {examStarted && (
+              <form onSubmit={handleSubmitExam} className="space-y-3 pt-3 border-t border-sky-500/20">
+                <input
+                  type="text"
+                  value={examAnswers.q1}
+                  onChange={(e) => setExamAnswers({ ...examAnswers, q1: e.target.value })}
+                  placeholder="Answer 1"
+                  required
+                  className="w-full rounded-xl bg-[#040d1a] border border-sky-500/30 px-3.5 py-2.5 text-sm text-white"
+                />
+                <input
+                  type="text"
+                  value={examAnswers.q2}
+                  onChange={(e) => setExamAnswers({ ...examAnswers, q2: e.target.value })}
+                  placeholder="Answer 2"
+                  required
+                  className="w-full rounded-xl bg-[#040d1a] border border-sky-500/30 px-3.5 py-2.5 text-sm text-white"
+                />
+                <button
+                  type="submit"
+                  disabled={examLoading}
+                  className="px-5 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-sm"
+                >
+                  {isAm ? "ፈተና አስገባ" : "Submit Exam"}
+                </button>
+              </form>
+            )}
+
+            {examResult && <div className="text-xs text-sky-200">{examResult}</div>}
+          </div>
+        )}
+
+        {/* 3. AI CHAT */}
+        {activeTab === "ai" && (
+          <div className="bg-[#071529]/85 border border-sky-400/20 rounded-2xl p-5 space-y-4">
+            <div className="max-h-80 overflow-y-auto space-y-2 pr-1">
+              {aiMessages.map((m) => (
+                <div
+                  key={m.id}
+                  className={`rounded-xl px-3.5 py-2.5 text-sm ${
+                    m.sender === "student"
+                      ? "bg-sky-500/20 border border-sky-400/30 text-white ml-8"
+                      : "bg-[#040d1a] border border-sky-500/20 text-sky-100 mr-8"
+                  }`}
+                >
+                  {m.text}
+                </div>
+              ))}
+            </div>
+            <form onSubmit={handleSendAiChat} className="flex gap-2">
+              <input
+                type="text"
+                value={aiInput}
+                onChange={(e) => setAiInput(e.target.value)}
+                placeholder="AI Chat..."
+                className="flex-1 rounded-xl bg-[#040d1a] border border-sky-500/30 px-3.5 py-2.5 text-sm text-white"
+              />
+              <button
+                type="submit"
+                disabled={aiLoading}
+                className="px-5 py-2.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-bold text-sm"
+              >
+                {aiLoading ? "..." : isAm ? "ላክ" : "Send"}
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* 4. TELEGRAM CHAT */}
+        {activeTab === "telegram" && (
+          <div className="bg-[#071529]/85 border border-sky-400/20 rounded-2xl p-5 space-y-4">
+            <div className="max-h-80 overflow-y-auto space-y-2 pr-1">
+              {tgMessages.map((m) => (
+                <div
+                  key={m.id}
+                  className={`rounded-xl px-3.5 py-2.5 text-sm ${
+                    m.sender === "student"
+                      ? "bg-sky-500/20 border border-sky-400/30 text-white ml-8"
+                      : "bg-[#040d1a] border border-sky-500/20 text-sky-100 mr-8"
+                  }`}
+                >
+                  {m.text}
+                </div>
+              ))}
+            </div>
+            <form onSubmit={handleSendTelegramChat} className="flex gap-2">
+              <input
+                type="text"
+                value={tgInput}
+                onChange={(e) => setTgInput(e.target.value)}
+                placeholder="Telegram message..."
+                className="flex-1 rounded-xl bg-[#040d1a] border border-sky-500/30 px-3.5 py-2.5 text-sm text-white"
+              />
+              <button
+                type="submit"
+                disabled={tgLoading}
+                className="px-5 py-2.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-bold text-sm"
+              >
+                {tgLoading ? "..." : isAm ? "ላክ" : "Send"}
+              </button>
+            </form>
+          </div>
+        )}
+      </div>
     </div>
   );
-}
-
-const pageWrapStyle = {
-  padding: "12px 16px 40px",
-  maxWidth: 1120,
-  margin: "0 auto",
-  width: "100%",
-  color: "#f8fafc",
-};
-
-const headerCardStyle = {
-  background: "#0b1f3a",
-  border: "1px solid #1e3a5f",
-  borderRadius: 16,
-  padding: 20,
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  flexWrap: "wrap",
-  gap: 12,
-  marginBottom: 16,
-};
-
-const cardStyle = {
-  background: "#0b1f3a",
-  border: "1px solid #1e3a5f",
-  borderRadius: 16,
-  padding: 20,
-  marginBottom: 16,
-};
-
-const subBoxStyle = {
-  background: "#061529",
-  border: "1px solid #17355c",
-  borderRadius: 12,
-  padding: 14,
-  marginTop: 12,
-  color: "#e2e8f0",
-  lineHeight: 1.6,
-};
-
-const roleBadgeStyle = {
-  display: "inline-block",
-  background: "#0284c7",
-  color: "#fff",
-  padding: "3px 10px",
-  borderRadius: 999,
-  fontSize: 11,
-  fontWeight: 800,
-  letterSpacing: 0.4,
-};
-
-const titleStyle = {
-  margin: "8px 0 4px",
-  fontSize: 22,
-  fontWeight: 800,
-  color: "#fff",
-};
-
-const sectionHeading = {
-  margin: "0 0 12px",
-  fontSize: 17,
-  fontWeight: 700,
-  color: "#facc15",
-};
-
-const mutedStyle = {
-  margin: 0,
-  fontSize: 13,
-  color: "#94a3b8",
-};
-
-const courseRowStyle = {
-  background: "#061529",
-  border: "1px solid #17355c",
-  padding: "12px 14px",
-  marginBottom: 10,
-  borderRadius: 10,
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  flexWrap: "wrap",
-  gap: 10,
-  fontSize: 14,
-};
-
-const statusPillStyle = {
-  background: "#065f46",
-  color: "#ecfdf5",
-  padding: "5px 10px",
-  borderRadius: 999,
-  fontSize: 12,
-  fontWeight: 700,
-};
-
-const inputStyle = {
-  width: "100%",
-  padding: "9px 12px",
-  borderRadius: 10,
-  border: "1px solid #1e3a5f",
-  background: "#061426",
-  color: "#f8fafc",
-  fontSize: 14,
-  boxSizing: "border-box",
-};
-
-const tableStyle = {
-  width: "100%",
-  borderCollapse: "collapse",
-  fontSize: 13,
-};
-
-const thStyle = {
-  textAlign: "left",
-  padding: "9px 10px",
-  borderBottom: "1px solid #1e3a5f",
-  background: "#061529",
-  color: "#facc15",
-};
-
-const tdStyle = {
-  padding: "9px 10px",
-  borderBottom: "1px solid #122947",
-  color: "#e2e8f0",
-};
-
-const successBanner = {
-  background: "#065f46",
-  color: "#ecfdf5",
-  padding: "10px 14px",
-  borderRadius: 10,
-  marginBottom: 14,
-  fontSize: 13,
-};
-
-const dangerBanner = {
-  background: "#991b1b",
-  color: "#fef2f2",
-  padding: "10px 14px",
-  borderRadius: 10,
-  marginBottom: 14,
-  fontSize: 13,
-};
-
-const primaryBtn = {
-  background: "#0284c7",
-  color: "#fff",
-  border: "none",
-  borderRadius: 9,
-  padding: "8px 14px",
-  fontWeight: 700,
-  fontSize: 13,
-  cursor: "pointer",
-};
-
-const goldBtn = {
-  background: "#eab308",
-  color: "#051324",
-  border: "none",
-  borderRadius: 9,
-  padding: "8px 14px",
-  fontWeight: 800,
-  fontSize: 13,
-  cursor: "pointer",
-};
-
-const disabledBtn = {
-  background: "#334155",
-  color: "#94a3b8",
-  border: "none",
-  borderRadius: 9,
-  padding: "8px 14px",
-  fontWeight: 700,
-  fontSize: 13,
-  cursor: "not-allowed",
-};
-
-const logoutBtnStyle = {
-  background: "#dc2626",
-  color: "#fff",
-  padding: "8px 16px",
-  border: "none",
-  borderRadius: 9,
-  fontWeight: 700,
-  fontSize: 13,
-  cursor: "pointer",
-};
-
-function tabBtn(active) {
-  return {
-    padding: "10px 18px",
-    borderRadius: "10px",
-    border: active ? "1px solid #38bdf8" : "1px solid rgba(56, 189, 248, 0.35)",
-    background: active
-      ? "linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%)"
-      : "rgba(15, 23, 42, 0.88)",
-    color: active ? "#ffffff" : "#e0f2fe",
-    fontWeight: active ? 700 : 600,
-    fontSize: "0.95rem",
-    cursor: "pointer",
-    boxShadow: active
-      ? "0 6px 18px rgba(14, 165, 233, 0.45)"
-      : "0 2px 8px rgba(0, 0, 0, 0.35)",
-    transition: "all 0.18s ease",
-    display: "inline-flex",
-    alignItems: "center",
-    gap: "6px"
-  };
 }
