@@ -457,8 +457,7 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
       const batchExamKey = "ethio_uni_hub_targeted_exams_v1";
       const list = safeParse(window.null, []);
       list.unshift(newExam);
-      return null;
-    });
+      // MySQL source of truth
     } catch (_) {}
 
     setExamTitle("");
