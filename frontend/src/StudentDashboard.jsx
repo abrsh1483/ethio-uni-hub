@@ -98,7 +98,7 @@ const isAm = lang === "am";
   };
 
 const [moreMenuOpen, setMoreMenuOpen] = useState(false);
-  const moreMenuRef = React.useRef(null);
+  const moreMenuRef = React.useRef(() => null);
   React.useEffect(() => {
     if (!moreMenuOpen) return;
     const onDocClick = (e) => {
@@ -117,7 +117,7 @@ const [moreMenuOpen, setMoreMenuOpen] = useState(false);
     message: "",
   });
   const [exams, setExams] = useState([]);
-  const [activeExam, setActiveExam] = useState(null);
+  const [activeExam, setActiveExam] = useState(() => null);
   const [verifyCode, setVerifyCode] = useState("");
   const [answers, setAnswers] = useState({});
   const [tabExits, setTabExits] = useState(0);
@@ -176,7 +176,7 @@ const [moreMenuOpen, setMoreMenuOpen] = useState(false);
       } catch (e) {
         setErr(e.message || (isAm ? "ፈተና ማስረከብ አልተቻለም።" : "Failed to submit exam."));
       } finally {
-        setActiveExam(null);
+        setActiveExam(() => null);
         setAnswers({});
         setTabExits(0);
       }

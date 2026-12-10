@@ -1,5 +1,5 @@
 // === SAFE_FETCH_LOCAL_FALLBACK ===
-async function safeApiFetch(url, options = {}, fallbackData = null) {
+async function safeApiFetch(url, options = {}, fallbackData = () => null) {
   try {
     const res = await fetch(url, options);
     if (!res.ok) return fallbackData;

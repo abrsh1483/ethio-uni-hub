@@ -1,5 +1,5 @@
 // === SAFE_FETCH_LOCAL_FALLBACK ===
-async function safeApiFetch(url, options = {}, fallbackData = null) {
+async function safeApiFetch(url, options = {}, fallbackData = () => null) {
   try {
     const res = await fetch(url, options);
     if (!res.ok) return fallbackData;
@@ -83,7 +83,7 @@ export default function DeanDashboard({
   const clearStorageKey = `dean_cleared_courses_${deanKey}`;
 
   // Closed by default so forms and tables only show when their button is clicked
-  const [activeDeanAction, setActiveDeanAction] = useState(null);
+  const [activeDeanAction, setActiveDeanAction] = useState(() => null);
 
   // Assign / Edit Department Head state
   const [editingCode, setEditingCode] = useState("");

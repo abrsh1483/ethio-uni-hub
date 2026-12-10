@@ -1,5 +1,5 @@
 // === SAFE_FETCH_LOCAL_FALLBACK ===
-async function safeApiFetch(url, options = {}, fallbackData = null) {
+async function safeApiFetch(url, options = {}, fallbackData = () => null) {
   try {
     const res = await fetch(url, options);
     if (!res.ok) return fallbackData;
@@ -66,7 +66,7 @@ export default function AdminDashboard({
   const [idPrefix, setIdPrefix] = useState(governance?.id_prefix || "IU2026");
 
   // Admin can assign Registrar Staff ('staff') or Dean ('dean')
-  const [editingId, setEditingId] = useState(null);
+  const [editingId, setEditingId] = useState(() => null);
   const [staffCode, setStaffCode] = useState("");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -134,7 +134,8 @@ export default function AdminDashboard({
     const data = await res.json().catch(() => ({}));
     alert(data.message || data.error || (res.ok ? "Saved" : "Failed"));
     if (res.ok && data.staff) {
-      null);
+      return null;
+    });
       setCurrentPassword("");
       setNewPassword("");
       if (onRefresh) await onRefresh();
@@ -142,7 +143,7 @@ export default function AdminDashboard({
   };
 
   const resetAuthorityForm = () => {
-    setEditingId(null);
+    setEditingId(() => null);
     setStaffCode("");
     setFullName("");
     setEmail("");

@@ -1,5 +1,5 @@
 // === SAFE_FETCH_LOCAL_FALLBACK ===
-async function safeApiFetch(url, options = {}, fallbackData = null) {
+async function safeApiFetch(url, options = {}, fallbackData = () => null) {
   try {
     const res = await fetch(url, options);
     if (!res.ok) return fallbackData;
@@ -104,7 +104,7 @@ export function TeacherPortalPanel({
 
   // 3. Student Marks (Mid + Assignment + Final), Edit, Send to Head & Notify/Publish Results
   const [gradeRows, setGradeRows] = useState([]);
-  const [editingGradeId, setEditingGradeId] = useState(null);
+  const [editingGradeId, setEditingGradeId] = useState(() => null);
   const [selectedStudentId, setSelectedStudentId] = useState("");
   const [selectedCourseId, setSelectedCourseId] = useState("");
   const [midScore, setMidScore] = useState("");
@@ -386,7 +386,7 @@ export function TeacherPortalPanel({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) return setStatusMsg(data.error || "Failed to save score");
       setStatusMsg(data.message || "Student score saved!");
-      setEditingGradeId(null);
+      setEditingGradeId(() => null);
       setMidScore("");
       setAssignmentScore("");
       setFinalScore("");
@@ -792,7 +792,7 @@ export function TeacherPortalPanel({
               <button
                 type="button"
                 onClick={() => {
-                  setEditingGradeId(null);
+                  setEditingGradeId(() => null);
                   setMidScore("");
                   setAssignmentScore("");
                   setFinalScore("");
@@ -875,7 +875,7 @@ export function StudentExamVerificationBox({ token, onVerified }) {
   const [studentId, setStudentId] = useState("");
   const [fullName, setFullName] = useState("");
   const [error, setError] = useState("");
-  const [verifiedData, setVerifiedData] = useState(null);
+  const [verifiedData, setVerifiedData] = useState(() => null);
 
   async function handleVerify(e) {
     e.preventDefault();

@@ -1,5 +1,5 @@
 // === SAFE_FETCH_LOCAL_FALLBACK ===
-async function safeApiFetch(url, options = {}, fallbackData = null) {
+async function safeApiFetch(url, options = {}, fallbackData = () => null) {
   try {
     const res = await fetch(url, options);
     if (!res.ok) return fallbackData;
@@ -100,7 +100,7 @@ export default function StudentExamPortal({
   );
   const [fullNameInput, setFullNameInput] = useState(student?.full_name || "");
 
-  const [activeExam, setActiveExam] = useState(null);
+  const [activeExam, setActiveExam] = useState(() => null);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers] = useState({});
   const [exitCount, setExitCount] = useState(0);
@@ -163,7 +163,7 @@ export default function StudentExamPortal({
       });
       releaseExamLock();
       setFinished(true);
-      setActiveExam(null);
+      setActiveExam(() => null);
       setStatusType(isAuto ? "warning" : "success");
       setStatusMsg(
         reasonText ||
@@ -178,7 +178,7 @@ export default function StudentExamPortal({
     } catch {
       releaseExamLock();
       setFinished(true);
-      setActiveExam(null);
+      setActiveExam(() => null);
       setStatusType("danger");
       setStatusMsg(
         isAm

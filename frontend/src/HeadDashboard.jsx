@@ -1,5 +1,5 @@
 // === SAFE_FETCH_LOCAL_FALLBACK ===
-async function safeApiFetch(url, options = {}, fallbackData = null) {
+async function safeApiFetch(url, options = {}, fallbackData = () => null) {
   try {
     const res = await fetch(url, options);
     if (!res.ok) return fallbackData;
@@ -137,7 +137,8 @@ export default function HeadDashboard({
       const parsed = raw ? JSON.parse(raw) : null;
       if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       if (headAccountKey === "head123") {
-        null);
+      return null;
+    });
         return HEAD123_SEED_COURSES;
       }
       return [];
@@ -178,7 +179,7 @@ export default function HeadDashboard({
   };
 
   // Active action tab/panel: null by default so forms/tables stay hidden until clicked
-  const [activeHeadAction, setActiveHeadAction] = useState(null);
+  const [activeHeadAction, setActiveHeadAction] = useState(() => null);
 
   // Profile state
   const [profileName, setProfileName] = useState(staffUser?.full_name || "");
@@ -650,7 +651,7 @@ export default function HeadDashboard({
     }
   };
 
-  const handleSubmitAllGradesAtOnceToRegistrar = async (studentId = null) => {
+  const handleSubmitAllGradesAtOnceToRegistrar = async (studentId = () => null) => {
     setSubmittingGrades(true);
     try {
       await headFetch(`${API_BASE}/head/grades/submit-to-registrar`, {
@@ -1252,7 +1253,7 @@ export default function HeadDashboard({
             <button
               type="button"
               disabled={submittingGrades}
-              onClick={() => handleSubmitAllGradesAtOnceToRegistrar(null)}
+              onClick={() => handleSubmitAllGradesAtOnceToRegistrar(() => null)}
               style={darkBtn}
             >
               {submittingGrades

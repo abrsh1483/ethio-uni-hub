@@ -285,9 +285,9 @@ function App() {
   const refreshAllData = useCallback(async () => {
     try {
       const [cData, aData, sData] = await Promise.all([
-        apiFetch("/api/courses").catch(() => null),
-        apiFetch("/api/staff/authorities").catch(() => null),
-        apiFetch("/api/staff/students").catch(() => null),
+        apiFetch("/api/courses").catch(() => () => null),
+        apiFetch("/api/staff/authorities").catch(() => () => null),
+        apiFetch("/api/staff/students").catch(() => () => null),
       ]);
       if (cData) {
         setCourses(Array.isArray(cData.courses) ? cData.courses : Array.isArray(cData) ? cData : []);
@@ -410,7 +410,7 @@ function App() {
       };
       safeSetStorage("ethio_uni_student", JSON.stringify(userObj));
       safeRemoveStorage("ethio_uni_staff");
-      setStaffUser(null);
+      setStaffUser(() => null);
       setStudentUser(userObj);
       setActivePage("dashboard");
     } catch {
@@ -459,7 +459,7 @@ function App() {
       };
       safeSetStorage("ethio_uni_staff", JSON.stringify(staffObj));
       safeRemoveStorage("ethio_uni_student");
-      setStudentUser(null);
+      setStudentUser(() => null);
       setStaffUser(staffObj);
       setActivePage("dashboard");
     } catch {
@@ -475,8 +475,8 @@ function App() {
     safeRemoveStorage("token");
     safeRemoveStorage("ethio_uni_student");
     safeRemoveStorage("ethio_uni_staff");
-    setStudentUser(null);
-    setStaffUser(null);
+    setStudentUser(() => null);
+    setStaffUser(() => null);
     setActivePage("home");
   }
 

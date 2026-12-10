@@ -1,5 +1,5 @@
 // === SAFE_FETCH_LOCAL_FALLBACK ===
-async function safeApiFetch(url, options = {}, fallbackData = null) {
+async function safeApiFetch(url, options = {}, fallbackData = () => null) {
   try {
     const res = await fetch(url, options);
     if (!res.ok) return fallbackData;
@@ -186,7 +186,7 @@ function getAiStorageKey(student) {
 
 function loadSavedMessages(student) {
   try {
-    const raw = null);
+        const raw = null;
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed : [];
   } catch {
@@ -196,7 +196,7 @@ function loadSavedMessages(student) {
 
 export default function CampusAiAssistant({ isAm = false, student = null }) {
   const [prompt, setPrompt] = useState("");
-  const promptRef = useRef(null);
+  const promptRef = useRef(() => null);
   const [messages, setMessages] = useState(() => loadSavedMessages(student));
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
@@ -213,7 +213,8 @@ export default function CampusAiAssistant({ isAm = false, student = null }) {
   const clearChatHistory = () => {
     setMessages([]);
     try {
-      null);
+      return null;
+    });
     } catch {}
   };
 

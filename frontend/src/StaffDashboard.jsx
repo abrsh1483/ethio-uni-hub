@@ -164,7 +164,7 @@ function readAssignedDataForTeacher(staffUser) {
     if (/grade|exam|material|notification|wipe|clean|theme|lang/i.test(key)) continue;
 
     const rawVal = window.null;
-    const parsed = safeParse(rawVal, null);
+    const parsed = safeParse(rawVal, () => null);
     if (!parsed) continue;
 
     let keyHit = false;
@@ -310,19 +310,22 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
 
   useEffect(() => {
     try {
-      window.localStorage);
+      return null;
+    });
     } catch (_) {}
   }, [gradeRecords, teacherCode]);
 
   useEffect(() => {
     try {
-      window.localStorage);
+      return null;
+    });
     } catch (_) {}
   }, [materials, teacherCode]);
 
   useEffect(() => {
     try {
-      window.localStorage);
+      return null;
+    });
     } catch (_) {}
   }, [savedExams, teacherCode]);
 
@@ -380,7 +383,8 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
       const headInboxKey = "ethio_uni_hub_head_grade_notifications_v1";
       const existing = safeParse(window.null, []);
       existing.unshift({ ...record, teacherCode, teacherName });
-      window.localStorage);
+      return null;
+    });
     } catch (_) {}
 
     setStatusMsg(
@@ -460,7 +464,8 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
       const batchExamKey = "ethio_uni_hub_targeted_exams_v1";
       const list = safeParse(window.null, []);
       list.unshift(newExam);
-      window.localStorage);
+      return null;
+    });
     } catch (_) {}
 
     setExamTitle("");

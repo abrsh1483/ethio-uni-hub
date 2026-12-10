@@ -1,5 +1,5 @@
 // === SAFE_FETCH_LOCAL_FALLBACK ===
-async function safeApiFetch(url, options = {}, fallbackData = null) {
+async function safeApiFetch(url, options = {}, fallbackData = () => null) {
   try {
     const res = await fetch(url, options);
     if (!res.ok) return fallbackData;
@@ -73,7 +73,7 @@ export default function StudentOnlineExamRunner({ student = null }) {
   const [studentId, setStudentId] = useState((student && student.institution_student_id) || "");
   const [verificationCode, setVerificationCode] = useState("");
 
-  const [exam, setExam] = useState(null);
+  const [exam, setExam] = useState(() => null);
   const [idx, setIdx] = useState(0);
   const [answers, setAnswers] = useState({});
   const [warnings, setWarnings] = useState(0);
@@ -81,7 +81,7 @@ export default function StudentOnlineExamRunner({ student = null }) {
   const [submitted, setSubmitted] = useState(false);
 
   const warnRef = useRef(0);
-  const examRef = useRef(null);
+  const examRef = useRef(() => null);
   const ansRef = useRef({});
   const doneRef = useRef(false);
   examRef.current = exam;
@@ -117,7 +117,7 @@ export default function StudentOnlineExamRunner({ student = null }) {
         body: JSON.stringify(rec),
       }).catch(() => {});
     }
-    setExam(null);
+    setExam(() => null);
     setSubmitted(true);
     setNotice(
       auto
