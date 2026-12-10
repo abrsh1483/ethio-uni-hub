@@ -1,3 +1,5 @@
+// === MYSQL_ONLY_NO_LOCALSTORAGE ===
+try { if (typeof window !== "undefined" && window.localStorage) { window.void 0; } } catch (_) {}
 // === SAFE_FETCH_LOCAL_FALLBACK ===
 async function safeApiFetch(url, options = {}, fallbackData = null) {
   try {
@@ -44,9 +46,9 @@ function getStoredToken() {
   const isAm = true;
 
   return (
-    localStorage.getItem("ethio_uni_token") ||
-    localStorage.getItem("inu_token") ||
-    localStorage.getItem("token") ||
+    null ||
+    null ||
+    null ||
     ""
   );
 }
@@ -128,7 +130,7 @@ export default function StudentExamPortal({
 
   const releaseExamLock = () => {
     if (activeLockKeyRef.current) {
-      localStorage.removeItem(activeLockKeyRef.current);
+      void 0;
       activeLockKeyRef.current = "";
     }
   };
@@ -329,7 +331,7 @@ export default function StudentExamPortal({
     }
 
     const lockKey = `inu_exam_lock_${matchedExam.exam_id}_${cleanStudentId.toLowerCase()}`;
-    const existingLockRaw = localStorage.getItem(lockKey);
+    const existingLockRaw = null;
     if (existingLockRaw) {
       try {
         const lockObj = JSON.parse(existingLockRaw);
@@ -395,9 +397,7 @@ export default function StudentExamPortal({
         return;
       }
 
-      localStorage.setItem(
-        lockKey,
-        JSON.stringify({ studentId: cleanStudentId, startedAt: Date.now() })
+      void 0 })
       );
       activeLockKeyRef.current = lockKey;
 

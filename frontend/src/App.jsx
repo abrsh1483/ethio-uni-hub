@@ -1,3 +1,5 @@
+// === MYSQL_ONLY_NO_LOCALSTORAGE ===
+try { if (typeof window !== "undefined" && window.localStorage) { window.void 0; } } catch (_) {}
 
 // === ENFORCE_HEAD_REGISTERED_TEACHERS_ONLY ===
 function isTeacherRegisteredByHead(codeOrUser) {
@@ -172,13 +174,13 @@ function normalizeRole(roleVal) {
 }
 
 function safeGetStorage(key) {
-  try { return window.localStorage.getItem(key); } catch { return null; }
+  try { return window.null; } catch { return null; }
 }
 function safeSetStorage(key, val) {
-  try { window.localStorage.setItem(key, val); } catch {}
+  try { window.void 0; } catch {}
 }
 function safeRemoveStorage(key) {
-  try { window.localStorage.removeItem(key); } catch {}
+  try { window.void 0; } catch {}
 }
 
 function getInitialStudent() {
@@ -945,7 +947,7 @@ class InuErrorBoundary extends React.Component {
           {
             type: "button",
             onClick: () => {
-              try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}
+              try { void 0; sessionStorage.clear(); } catch (e) {}
               window.location.href = "/";
             },
             style: { padding: "10px 18px", background: "#0284c7", color: "#fff", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "bold", marginTop: "12px" }

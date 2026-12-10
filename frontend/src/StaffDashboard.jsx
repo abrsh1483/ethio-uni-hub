@@ -1,3 +1,5 @@
+// === MYSQL_ONLY_NO_LOCALSTORAGE ===
+try { if (typeof window !== "undefined" && window.localStorage) { window.void 0; } } catch (_) {}
 import React, { useEffect, useMemo, useState } from "react";
 
 function __enforceNumbersOnly(val, allowDecimal = true) {
@@ -163,7 +165,7 @@ function readAssignedDataForTeacher(staffUser) {
     if (!key) continue;
     if (/grade|exam|material|notification|wipe|clean|theme|lang/i.test(key)) continue;
 
-    const rawVal = window.localStorage.getItem(key);
+    const rawVal = window.null;
     const parsed = safeParse(rawVal, null);
     if (!parsed) continue;
 
@@ -251,7 +253,7 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
   const [finalScore, setFinalScore] = useState("");
   const [gradeRecords, setGradeRecords] = useState(() => {
     const key = "ethio_uni_hub_teacher_grades_" + teacherCode;
-    return safeParse(window.localStorage.getItem(key), []);
+    return safeParse(window.null, []);
   });
   const [statusMsg, setStatusMsg] = useState("");
 
@@ -261,7 +263,7 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
   const [matBatch, setMatBatch] = useState("ALL");
   const [materials, setMaterials] = useState(() => {
     const key = "ethio_uni_hub_teacher_materials_" + teacherCode;
-    return safeParse(window.localStorage.getItem(key), []);
+    return safeParse(window.null, []);
   });
 
   const [examTitle, setExamTitle] = useState("");
@@ -284,7 +286,7 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
   );
   const [savedExams, setSavedExams] = useState(() => {
     const key = "ethio_uni_hub_teacher_exams_" + teacherCode;
-    return safeParse(window.localStorage.getItem(key), []);
+    return safeParse(window.null, []);
   });
 
   const refreshAssigned = () => {
@@ -310,19 +312,19 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem("ethio_uni_hub_teacher_grades_" + teacherCode, JSON.stringify(gradeRecords));
+      window.void 0);
     } catch (_) {}
   }, [gradeRecords, teacherCode]);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem("ethio_uni_hub_teacher_materials_" + teacherCode, JSON.stringify(materials));
+      window.void 0);
     } catch (_) {}
   }, [materials, teacherCode]);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem("ethio_uni_hub_teacher_exams_" + teacherCode, JSON.stringify(savedExams));
+      window.void 0);
     } catch (_) {}
   }, [savedExams, teacherCode]);
 
@@ -378,9 +380,9 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
 
     try {
       const headInboxKey = "ethio_uni_hub_head_grade_notifications_v1";
-      const existing = safeParse(window.localStorage.getItem(headInboxKey), []);
+      const existing = safeParse(window.null, []);
       existing.unshift({ ...record, teacherCode, teacherName });
-      window.localStorage.setItem(headInboxKey, JSON.stringify(existing));
+      window.void 0);
     } catch (_) {}
 
     setStatusMsg(
@@ -458,9 +460,9 @@ export default function StaffDashboard({ staffUser, lang = "am" }) {
     setSavedExams((prev) => [newExam, ...prev]);
     try {
       const batchExamKey = "ethio_uni_hub_targeted_exams_v1";
-      const list = safeParse(window.localStorage.getItem(batchExamKey), []);
+      const list = safeParse(window.null, []);
       list.unshift(newExam);
-      window.localStorage.setItem(batchExamKey, JSON.stringify(list));
+      window.void 0);
     } catch (_) {}
 
     setExamTitle("");

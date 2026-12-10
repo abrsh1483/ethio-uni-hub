@@ -1,3 +1,5 @@
+// === MYSQL_ONLY_NO_LOCALSTORAGE ===
+try { if (typeof window !== "undefined" && window.localStorage) { window.void 0; } } catch (_) {}
 // === SAFE_FETCH_LOCAL_FALLBACK ===
 async function safeApiFetch(url, options = {}, fallbackData = null) {
   try {
@@ -40,9 +42,9 @@ const API_BASE = ENV_ORIGIN
 
 function getStoredToken() {
   return (
-    localStorage.getItem("ethio_uni_token") ||
-    localStorage.getItem("inu_token") ||
-    localStorage.getItem("token") ||
+    null ||
+    null ||
+    null ||
     ""
   );
 }

@@ -1,3 +1,5 @@
+// === MYSQL_ONLY_NO_LOCALSTORAGE ===
+try { if (typeof window !== "undefined" && window.localStorage) { window.void 0; } } catch (_) {}
 // === SAFE_FETCH_LOCAL_FALLBACK ===
 async function safeApiFetch(url, options = {}, fallbackData = null) {
   try {
@@ -40,9 +42,9 @@ const API_BASE = ENV_ORIGIN
 
 function getStoredToken() {
   return (
-    localStorage.getItem("ethio_uni_token") ||
-    localStorage.getItem("inu_token") ||
-    localStorage.getItem("token") ||
+    null ||
+    null ||
+    null ||
     ""
   );
 }
@@ -123,7 +125,7 @@ export default function HeadDashboard({
 
   const [headCoursesCleared, setHeadCoursesCleared] = useState(() => {
     try {
-      return localStorage.getItem(headClearedKey) === "1";
+      return null === "1";
     } catch {
       return true;
     }
@@ -133,11 +135,11 @@ export default function HeadDashboard({
 
   const [headScopedCourses, setHeadScopedCourses] = useState(() => {
     try {
-      const raw = localStorage.getItem(headCustomCoursesKey);
+      const raw = null;
       const parsed = raw ? JSON.parse(raw) : null;
       if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       if (headAccountKey === "head123") {
-        localStorage.setItem(headCustomCoursesKey, JSON.stringify(HEAD123_SEED_COURSES));
+        void 0);
         return HEAD123_SEED_COURSES;
       }
       return [];
@@ -148,9 +150,9 @@ export default function HeadDashboard({
 
   useEffect(() => {
     try {
-      const savedClear = localStorage.getItem(headClearedKey);
+      const savedClear = null;
       setHeadCoursesCleared(savedClear === null ? true : savedClear === "1");
-      const raw = localStorage.getItem(headCustomCoursesKey);
+      const raw = null;
       const parsed = raw ? JSON.parse(raw) : [];
       setHeadScopedCourses(Array.isArray(parsed) ? parsed : []);
     } catch {

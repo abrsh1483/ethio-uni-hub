@@ -1,3 +1,5 @@
+// === MYSQL_ONLY_NO_LOCALSTORAGE ===
+try { if (typeof window !== "undefined" && window.localStorage) { window.void 0; } } catch (_) {}
 // === CLEAN_HEAD_TEACHER_AUTH_AND_STORAGE ===
 (function setupCleanHeadTeachers() {
   if (typeof window === "undefined" || window.__cleanHeadTeachersInstalled) return;
@@ -6,19 +8,19 @@
   const STORAGE_KEY = "head_registered_teachers_clean_v1";
   const PURGE_FLAG = "purged_old_teachers_v1";
 
-  if (!localStorage.getItem(PURGE_FLAG)) {
+  if (!null) {
     Object.keys(localStorage).forEach((k) => {
       if (/teacher|instructor|faculty/i.test(k) && k !== STORAGE_KEY) {
-        localStorage.removeItem(k);
+        void 0;
       }
     });
-    localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
-    localStorage.setItem(PURGE_FLAG, "1");
+    void 0);
+    void 0;
   }
 
   const getList = () => {
     try {
-      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      const raw = JSON.parse(null || "[]");
       return Array.isArray(raw) ? raw : [];
     } catch (_) {
       return [];
@@ -26,7 +28,7 @@
   };
 
   const saveList = (list) => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    void 0);
   };
 
   const origFetch = window.fetch.bind(window);
@@ -174,7 +176,7 @@ if (typeof window !== "undefined" && !window.__STUDENT_LOGIN_HELPER_V33__) {
       for (const k of keys) {
         if (!/student|roster|batch|head|registrar|user/i.test(k)) continue;
         try {
-          const parsed = JSON.parse(window.localStorage.getItem(k) || "null");
+          const parsed = JSON.parse(window.null || "null");
           const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.students) ? parsed.students : []);
           const found = list.find((s) => {
             if (!s || typeof s !== "object") return false;
@@ -186,7 +188,7 @@ if (typeof window !== "undefined" && !window.__STUDENT_LOGIN_HELPER_V33__) {
             return sid === qId && (!spass && sname === qPass || spass === qPass || sname.includes(qPass));
           });
           if (found) {
-            window.localStorage.setItem("ethio_uni_hub_active_student_v1", JSON.stringify(found));
+            window.void 0);
             break;
           }
         } catch (_) {}

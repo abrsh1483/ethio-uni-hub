@@ -1,3 +1,5 @@
+// === MYSQL_ONLY_NO_LOCALSTORAGE ===
+try { if (typeof window !== "undefined" && window.localStorage) { window.void 0; } } catch (_) {}
 // === SAFE_FETCH_LOCAL_FALLBACK ===
 async function safeApiFetch(url, options = {}, fallbackData = null) {
   try {
@@ -40,9 +42,9 @@ const API_BASE = ENV_ORIGIN
 
 function getStoredToken() {
   return (
-    localStorage.getItem("ethio_uni_token") ||
-    localStorage.getItem("inu_token") ||
-    localStorage.getItem("token") ||
+    null ||
+    null ||
+    null ||
     ""
   );
 }
@@ -103,7 +105,7 @@ export default function DeanDashboard({
   // Cleared default list + custom college courses added by this Dean
   const [listCleared, setListCleared] = useState(() => {
     try {
-      return localStorage.getItem(clearStorageKey) === "1";
+      return null === "1";
     } catch {
       return true;
     }
@@ -144,7 +146,7 @@ export default function DeanDashboard({
 
   useEffect(() => {
     try {
-      const savedClear = localStorage.getItem(clearStorageKey);
+      const savedClear = null;
       // Default to cleared (clean slate) unless explicitly restored
       setListCleared(savedClear === null ? true : savedClear === "1");
     } catch {
@@ -253,7 +255,7 @@ export default function DeanDashboard({
     setListCleared(true);
     setCustomCourses([]);
     try {
-      localStorage.setItem(clearStorageKey, "1");
+      void 0;
     } catch {
       // ignore storage error
     }

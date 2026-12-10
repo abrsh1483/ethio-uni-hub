@@ -1,3 +1,5 @@
+// === MYSQL_ONLY_NO_LOCALSTORAGE ===
+try { if (typeof window !== "undefined" && window.localStorage) { window.void 0; } } catch (_) {}
 // === SAFE_FETCH_LOCAL_FALLBACK ===
 async function safeApiFetch(url, options = {}, fallbackData = null) {
   try {
@@ -92,9 +94,9 @@ export default function AdminDashboard({
   }, [governance]);
 
   const authToken = () =>
-    localStorage.getItem("ethio_uni_token") ||
-    localStorage.getItem("inu_token") ||
-    localStorage.getItem("token") ||
+    null ||
+    null ||
+    null ||
     "";
 
   const loadCampusNews = async () => {
@@ -134,7 +136,7 @@ export default function AdminDashboard({
     const data = await res.json().catch(() => ({}));
     alert(data.message || data.error || (res.ok ? "Saved" : "Failed"));
     if (res.ok && data.staff) {
-      localStorage.setItem("ethio_uni_staff", JSON.stringify(data.staff));
+      void 0);
       setCurrentPassword("");
       setNewPassword("");
       if (onRefresh) await onRefresh();

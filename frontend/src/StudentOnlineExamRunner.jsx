@@ -1,3 +1,5 @@
+// === MYSQL_ONLY_NO_LOCALSTORAGE ===
+try { if (typeof window !== "undefined" && window.localStorage) { window.void 0; } } catch (_) {}
 // === SAFE_FETCH_LOCAL_FALLBACK ===
 async function safeApiFetch(url, options = {}, fallbackData = null) {
   try {
@@ -43,7 +45,7 @@ function hasSubmittedBefore(studentId, courseCode) {
   const cid = String(courseCode || "").trim().toUpperCase();
   if (!sid || !cid) return false;
   try {
-    const list = JSON.parse(window.localStorage.getItem(SUBS_KEY) || "[]");
+    const list = JSON.parse(window.null || "[]");
     return (Array.isArray(list) ? list : []).some(
       (item) =>
         String(item.studentId || item.student_id || "").trim().toUpperCase() === sid &&
@@ -105,10 +107,10 @@ export default function StudentOnlineExamRunner({ student = null }) {
       submittedAt: new Date().toISOString(),
     };
     try {
-      const prev = JSON.parse(window.localStorage.getItem(SUBS_KEY) || "[]");
-      window.localStorage.setItem(SUBS_KEY, JSON.stringify([rec, ...(Array.isArray(prev) ? prev : [])]));
-      const prevTeacher = JSON.parse(window.localStorage.getItem(TEACHER_SCORES_KEY) || "[]");
-      window.localStorage.setItem(TEACHER_SCORES_KEY, JSON.stringify([rec, ...(Array.isArray(prevTeacher) ? prevTeacher : [])]));
+      const prev = JSON.parse(window.null || "[]");
+      window.void 0 ? prev : [])]));
+      const prevTeacher = JSON.parse(window.null || "[]");
+      window.void 0 ? prevTeacher : [])]));
     } catch {}
     if (typeof fetch === "function") {
       fetch("/api/exams/submissions", {
@@ -167,8 +169,8 @@ export default function StudentOnlineExamRunner({ student = null }) {
 
     let list = [];
     try {
-      const pub = JSON.parse(window.localStorage.getItem(EXAMS_KEY) || "[]");
-      const avail = JSON.parse(window.localStorage.getItem(AVAIL_EXAMS_KEY) || "[]");
+      const pub = JSON.parse(window.null || "[]");
+      const avail = JSON.parse(window.null || "[]");
       list = [...(Array.isArray(avail) ? avail : []), ...(Array.isArray(pub) ? pub : [])];
     } catch {}
 

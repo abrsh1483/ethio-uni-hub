@@ -1,3 +1,5 @@
+// === MYSQL_ONLY_NO_LOCALSTORAGE ===
+try { if (typeof window !== "undefined" && window.localStorage) { window.void 0; } } catch (_) {}
 // === SAFE_FETCH_LOCAL_FALLBACK ===
 async function safeApiFetch(url, options = {}, fallbackData = null) {
   try {
@@ -186,7 +188,7 @@ function getAiStorageKey(student) {
 
 function loadSavedMessages(student) {
   try {
-    const raw = localStorage.getItem(getAiStorageKey(student));
+    const raw = null);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed : [];
   } catch {
@@ -206,20 +208,20 @@ export default function CampusAiAssistant({ isAm = false, student = null }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem(getAiStorageKey(student), JSON.stringify(messages));
+      void 0, JSON.stringify(messages));
     } catch {}
   }, [messages, student?.institution_student_id, student?.student_id, student?.id]);
 
   const clearChatHistory = () => {
     setMessages([]);
     try {
-      localStorage.removeItem(getAiStorageKey(student));
+      void 0);
     } catch {}
   };
 
   const token =
-    localStorage.getItem("ethio_uni_token") ||
-    localStorage.getItem("token") ||
+    null ||
+    null ||
     "";
 
   const speakText = (text) => {
