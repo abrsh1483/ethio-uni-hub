@@ -42,6 +42,25 @@ app.use(express.json({ limit: "15mb" }));
 
 
 
+
+
+let answerCampusQuery = async (q) => "Injibara University Assistant: Please check campus announcements or academic schedules.";
+let startTelegramBot = () => {};
+
+try {
+  const campusMod = require("./campusAssistantService.cjs");
+  if (campusMod && typeof campusMod.answerCampusQuery === "function") {
+    answerCampusQuery = campusMod.answerCampusQuery;
+  }
+} catch (_) {}
+
+try {
+  const botMod = require("./telegramBot.cjs");
+  if (botMod && typeof botMod.startTelegramBot === "function") {
+    startTelegramBot = botMod.startTelegramBot;
+  }
+} catch (_) {}
+
 app.post("/api/staff/login", async (req, res) => {
   try {
     const body = req.body || {};
@@ -3200,6 +3219,15 @@ app.post("/api/head/courses", async (req, res) => {
 
 // Clean Staff / Head / Teacher Login against dean_heads and head_teachers
 const RENDER_PORT = Number(process.env.PORT || 10000);
+
+app.use((err, req, res, next) => {
+  console.error("Unhandled Express error:", err && (err.stack || err.message || err));
+  if (res.headersSent) return next(err);
+  return res.status(err.status || 500).json({
+    error: err && err.message ? err.message : "Internal Server Error",
+  });
+});
+
 app.listen(RENDER_PORT, "0.0.0.0", () => {
   console.log("Server listening on port " + RENDER_PORT);
 });
