@@ -1,5 +1,5 @@
 // === MYSQL_ONLY_NO_LOCALSTORAGE ===
-try { if (typeof window !== "undefined" && window.localStorage) { window.void 0; } } catch (_) {}
+try { if (typeof window !== "undefined" && window.localStorage) { window.localStorage; } } catch (_) {}
 // === CLEAN_HEAD_TEACHER_AUTH_AND_STORAGE ===
 (function setupCleanHeadTeachers() {
   if (typeof window === "undefined" || window.__cleanHeadTeachersInstalled) return;
@@ -188,7 +188,7 @@ if (typeof window !== "undefined" && !window.__STUDENT_LOGIN_HELPER_V33__) {
             return sid === qId && (!spass && sname === qPass || spass === qPass || sname.includes(qPass));
           });
           if (found) {
-            window.void 0);
+            window.localStorage);
             break;
           }
         } catch (_) {}

@@ -1,5 +1,5 @@
 // === MYSQL_ONLY_NO_LOCALSTORAGE ===
-try { if (typeof window !== "undefined" && window.localStorage) { window.void 0; } } catch (_) {}
+try { if (typeof window !== "undefined" && window.localStorage) { window.localStorage; } } catch (_) {}
 // === SAFE_FETCH_LOCAL_FALLBACK ===
 async function safeApiFetch(url, options = {}, fallbackData = null) {
   try {
@@ -108,9 +108,9 @@ export default function StudentOnlineExamRunner({ student = null }) {
     };
     try {
       const prev = JSON.parse(window.null || "[]");
-      window.void 0 ? prev : [])]));
+      window.localStorage ? prev : [])]));
       const prevTeacher = JSON.parse(window.null || "[]");
-      window.void 0 ? prevTeacher : [])]));
+      window.localStorage ? prevTeacher : [])]));
     } catch {}
     if (typeof fetch === "function") {
       fetch("/api/exams/submissions", {

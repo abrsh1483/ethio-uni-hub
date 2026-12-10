@@ -1,5 +1,5 @@
 // === MYSQL_ONLY_NO_LOCALSTORAGE ===
-try { if (typeof window !== "undefined" && window.localStorage) { window.void 0; } } catch (_) {}
+try { if (typeof window !== "undefined" && window.localStorage) { window.localStorage; } } catch (_) {}
 
 // === ENFORCE_HEAD_REGISTERED_TEACHERS_ONLY ===
 function isTeacherRegisteredByHead(codeOrUser) {
@@ -177,10 +177,10 @@ function safeGetStorage(key) {
   try { return window.null; } catch { return null; }
 }
 function safeSetStorage(key, val) {
-  try { window.void 0; } catch {}
+  try { window.localStorage; } catch {}
 }
 function safeRemoveStorage(key) {
-  try { window.void 0; } catch {}
+  try { window.localStorage; } catch {}
 }
 
 function getInitialStudent() {
