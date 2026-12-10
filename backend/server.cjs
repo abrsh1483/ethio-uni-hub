@@ -827,9 +827,7 @@ app.post("/api/auth/login", handleStudentLogin);
 
 const IT_STUDENT_ROSTER = [
   {
-    "institution_student_id": "INU1600659",
-    "full_name": "ABEBAW YIHUN WORKNEH"
-  },
+    {},
   {
     "institution_student_id": "INU1600700",
     "full_name": "ABRHAM BIRHAN GETAHUN"
@@ -2395,7 +2393,6 @@ app.get("/api/assessments/lookup", async (req, res) => {
 
 
 const SEED_2ND_II_STUDENTS = [
-  { student_id: "INU1600659", full_name: "ABEBAW YIHUN WORKNEH", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
   { student_id: "INU1600700", full_name: "ABRHAM BIRHAN GETAHUN", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
   { student_id: "INU1600702", full_name: "ABRHAM MINALE BELETE", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
   { student_id: "INU1600723", full_name: "ADDISU AYNIE BEYENE", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
@@ -2437,7 +2434,6 @@ const SEED_2ND_II_STUDENTS = [
 
 
 const IT_2ND_II_STUDENTS = [
-  { student_id: "INU1600659", full_name: "ABEBAW YIHUN WORKNEH", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
   { student_id: "INU1600700", full_name: "ABRHAM BIRHAN GETAHUN", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
   { student_id: "INU1600702", full_name: "ABRHAM MINALE BELETE", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
   { student_id: "INU1600723", full_name: "ADDISU AYNIE BEYENE", gender: "M", year_of_study: 2, semester: 2, department: "Information Technology", password: "student123" },
