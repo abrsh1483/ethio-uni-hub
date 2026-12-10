@@ -44,15 +44,6 @@ app.use(express.json({ limit: "15mb" }));
 
 
 
-let answerCampusQuery = async (q) => "Injibara University Assistant: Please check campus announcements or academic schedules.";
-let startTelegramBot = () => {};
-
-try {
-  const campusMod = require("./campusAssistantService.cjs");
-  if (campusMod && typeof campusMod.answerCampusQuery === "function") {
-    answerCampusQuery = campusMod.answerCampusQuery;
-  }
-} catch (_) {}
 
 try {
   const botMod = require("./telegramBot.cjs");
